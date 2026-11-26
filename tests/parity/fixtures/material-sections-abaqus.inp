@@ -1,0 +1,44 @@
+*Heading
+Abaqus formatting fixture
+*Node
+1,0,0,0
+2,1,0,0
+3,1,1,0
+4,0,1,0
+5,0,0,1
+6,1,0,1
+7,1,1,1
+8,0,1,1
+9,3,0,0
+10,4,0,0
+11,4,1,0
+12,3,1,0
+13,3,0,1
+14,4,0,1
+15,4,1,1
+16,3,1,1
+*Element, elset=BLOCK, type=C3D8
+1,1,2,3,4,5,6,7,8
+2,9,10,11,12,13,14,15,16
+*NSET,NSET=LEFT
+1,4,5,8
+*ELSET, ELSET=FIRST
+1
+*ELSET, ELSET=SECOND
+2
+*Material, name=Steel
+*Density
+7.85e-9
+*Elastic
+210000,0.3
+*Material, name=Hot
+*Elastic
+70000,0.33,20
+68000,0.32,100
+*Density
+2.7e-9,20
+2.6e-9,100
+*Solid Section, material=Steel, elset=FIRST
+,
+*Solid Section, elset=SECOND, material=Hot
+1

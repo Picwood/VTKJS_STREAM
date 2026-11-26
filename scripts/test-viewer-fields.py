@@ -12,13 +12,15 @@ import sys
 import urllib.request
 import zipfile
 
-dotnet, project, server = sys.argv[1:]
+dotnet, project, server, *options = sys.argv[1:]
+assert options in ([], ['--view-only'])
+reuse_geometry = bool(options)
 repo = Path(__file__).resolve().parent.parent
 before = Path(project).read_bytes()
 with zipfile.ZipFile(project) as archive:
     binary = 'results.bin' in archive.namelist()
 process = subprocess.Popen([dotnet, str(repo / 'portable/PrePoMax.ViewerHost/bin/Release/net10.0/PrePoMax.ViewerHost.dll'),
-    project, dotnet, server], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    project, dotnet, server, *options], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
     text=True, start_new_session=True)
 def exchange(value=None):
     if value is not None:
@@ -38,12 +40,20 @@ try:
     displacement = [f for f in fields if f['Name'] == 'DISP' and f['Component'] == 'U1']
     assert len(displacement) == 2
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    for field in displacement:
+    last_scene = initial['scene']
+    for index, field in enumerate(displacement):
         reply = exchange({'command': 'field', 'field': field})
         assert reply['ok']
         assert reply['resultAccess']['CacheHit'] and reply['resultAccess']['Load']['DecodeMilliseconds'] == 0
         assert reply['resultAccess']['DecodedFieldRecords'] == (1 if binary else 0)
+        assert (reply['resultAccess']['ProjectedNodeCount'] > 0) == binary
         assert reply['publication']['SceneBytes'] > 0
+        assert reply['publication']['ReusedGeometry'] == (reuse_geometry and index > 0)
+        if reuse_geometry and index > 0:
+            assert reply['scene']['SceneId'] == last_scene['SceneId'] and reply['scene']['SceneRevision'] > last_scene['SceneRevision']
+        else:
+            assert reply['scene']['SceneId'] != last_scene['SceneId']
+        last_scene = reply['scene']
         assert all(reply['publication'][key] >= 0 for key in ('ExportMilliseconds', 'UploadMilliseconds', 'SessionMilliseconds', 'TotalMilliseconds'))
         session = json.loads(exchange(ready)['bootstrap'])
         base = initial['address'].split('?')[0].rstrip('/')
@@ -65,6 +75,10 @@ try:
         rejected = exchange({'command': 'field', 'field': {**field, 'Component': 'unknown'}})
         assert not rejected['ok']
         assert json.loads(exchange(ready)['bootstrap']) == session, 'Rejected field invalidated existing bootstrap'
+    for field in displacement:
+        reply = exchange({'command': 'field', 'field': field, 'deformationScale': 100})
+        assert reply['ok'] and not reply['publication']['ReusedGeometry'], 'A new deformed frame must replace geometry'
+        assert (reply['resultAccess']['ProjectedNodeCount'] > 0) == binary
     for scale in (100, -100, 0):
         field = displacement[-1]
         assert exchange({'command': 'field', 'field': field, 'deformationScale': scale})['ok']
@@ -82,8 +96,8 @@ try:
     assert Path(project).read_bytes() == before
     assert not exchange({'command': 'fields'})['resultAccess']['CacheHit'], 'Geometry reset retained decoded results'
     assert exchange({'command': 'fields'})['resultAccess']['CacheHit']
-    assert exchange({'command': 'open', 'path': project})['ok']
-    assert not exchange({'command': 'fields'})['resultAccess']['CacheHit'], 'Project reopen retained decoded results'
+    assert exchange({'command': 'open', 'path': project})['ok'] != reuse_geometry
+    assert exchange({'command': 'fields'})['resultAccess']['CacheHit'] == reuse_geometry
     # A failed project switch must keep both the existing view and its valid result session.
     assert not exchange({'command': 'open', 'path': project + '.missing'})['ok']
     assert exchange({'command': 'fields'})['resultAccess']['CacheHit']

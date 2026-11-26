@@ -6,12 +6,14 @@ import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { launchViewer } from './linux-viewer.mjs';
+import { launchViewer, waitForScene } from './linux-viewer.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
+const warmScalars = args.at(-1) === '--warm-scalar';
+if (warmScalars) args.pop();
 if (args.length !== 11) {
-  console.error('Usage: node scripts/capture-linux-result-reference.mjs DOTNET PROJECT.pma RENDER_SERVER.dll CLIENT_DIST OUTPUT_DIR FIELD COMPONENT STEP INCREMENT TIME DEFORMATION_SCALE');
+  console.error('Usage: node scripts/capture-linux-result-reference.mjs DOTNET PROJECT.pma RENDER_SERVER.dll CLIENT_DIST OUTPUT_DIR FIELD COMPONENT STEP INCREMENT TIME DEFORMATION_SCALE [--warm-scalar]');
   process.exit(2);
 }
 
@@ -40,19 +42,40 @@ await mkdir(temporary);
 const sourceSha256 = await sha256File(project);
 let viewer;
 try {
-  viewer = await launchViewer({ dotnet, project, server, clientRoot, headless: true, software: true });
+  const openStart = performance.now();
+  viewer = await launchViewer({ dotnet, project, server, clientRoot, headless: true, software: true,
+    startupTimeoutMs: 120_000 });
   await waitForScene(viewer, viewer.scene.SceneId);
+  const firstFrameMilliseconds = performance.now() - openStart;
 
+  const catalogStart = performance.now();
   const catalog = await viewer.command({ command: 'fields' });
+  const catalogMilliseconds = performance.now() - catalogStart;
   assert.equal(catalog.ok, true, catalog.error ?? 'Unable to read the field catalog.');
   const matches = catalog.fields.filter(field => field.Name === name && field.Component === component &&
     field.Step === step && field.Increment === increment && Object.is(field.Time, time));
   assert.equal(matches.length, 1, 'The requested field/frame is absent or ambiguous.');
 
-  const before = viewer.applied.length;
-  const reply = await viewer.command({ command: 'field', field: selected, deformationScale });
-  assert.equal(reply.ok, true, reply.error ?? 'Unable to publish the selected field.');
-  const acknowledged = await waitForScene(viewer, reply.scene.SceneId, before);
+  const warmSamples = [];
+  let result, initialField;
+  if (warmScalars) {
+    const alternate = catalog.fields.find(field => field.Name === name && field.Component !== component &&
+      field.Step === step && field.Increment === increment && Object.is(field.Time, time));
+    assert(alternate, 'A second component in the selected field and frame is required.');
+    const initial = await displayField(viewer, selected, deformationScale);
+    initialField = { milliseconds: initial.milliseconds, ResultAccess: initial.reply.resultAccess,
+      Publication: initial.reply.publication };
+    for (let index = 0; index < 20; index++) {
+      result = await displayField(viewer, index % 2 === 0 ? alternate : selected, deformationScale);
+      assert.equal(result.reply.publication.ReusedGeometry, true);
+      assert.equal(result.reply.scene.SceneId, initial.reply.scene.SceneId);
+      warmSamples.push({ milliseconds: result.milliseconds, uploadBytes: result.reply.publication.SceneBytes,
+        selectedDecodeMilliseconds: result.reply.resultAccess?.SelectedDecodeMilliseconds,
+        selectedAllocatedBytes: result.reply.resultAccess?.SelectedAllocatedBytes,
+        projectedNodeCount: result.reply.resultAccess?.ProjectedNodeCount });
+    }
+  } else result = await displayField(viewer, selected, deformationScale);
+  const { reply, acknowledged, milliseconds: fieldFrameMilliseconds } = result;
 
   await viewer.page.locator('#camera-view').selectOption('isometric');
   await viewer.page.locator('#reset-camera').click();
@@ -60,6 +83,15 @@ try {
   await viewer.page.evaluate(() => new Promise(requestAnimationFrame));
 
   const diagnostics = JSON.parse(await viewer.page.locator('#diagnostics').textContent());
+  const renderedResources = await viewer.page.evaluate(async sceneId => {
+    const response = await fetch(`/api/v1/scenes/${sceneId}/manifest`);
+    if (!response.ok) throw new Error(`Unable to read the scene manifest (${response.status}).`);
+    const { resources } = await response.json();
+    return resources.map(resource => `${resource.semantic}/${resource.byteLength}/${resource.sha256}`).sort();
+  }, reply.scene.SceneId);
+  if (warmScalars) {
+    assert.equal(diagnostics.scalarUpdateBytes, 20 * reply.scene.Points * Float32Array.BYTES_PER_ELEMENT);
+  }
   const screenshot = resolve(temporary, 'frame.png');
   const diagnosticsPath = resolve(temporary, 'diagnostics.json');
   await viewer.page.screenshot({ path: screenshot, clip: { x: 0, y: 0, width: 940, height: 800 } });
@@ -82,7 +114,14 @@ try {
       ScreenshotClip: { X: 0, Y: 0, Width: 940, Height: 800 }, SoftwareWebGL: true },
     Scene: reply.scene,
     StableFrame: acknowledged,
+    CatalogAccess: catalog.resultAccess,
+    RenderedResources: renderedResources,
     ResultFingerprint: fingerprint,
+    Timings: { FirstFrameMilliseconds: firstFrameMilliseconds, CatalogMilliseconds: catalogMilliseconds,
+      FieldFrameMilliseconds: fieldFrameMilliseconds },
+    ResultAccess: reply.resultAccess,
+    Publication: reply.publication,
+    ...(warmScalars ? { InitialField: initialField, WarmScalarSamples: warmSamples, BrowserScalarBytes: diagnostics.scalarUpdateBytes } : {}),
     Runtime: { Platform: process.platform, Architecture: process.arch, Node: process.version,
       Browser: await viewer.browser.version() },
     Artifacts: {
@@ -121,13 +160,13 @@ async function requireFile(path, label) {
   if (!(await stat(path)).isFile()) throw new Error(`${label} is not a file: ${path}`);
 }
 
-async function waitForScene(viewer, sceneId, after = 0) {
-  for (let index = 0; index < 900; index++) {
-    const match = viewer.applied.slice(after).find(value => value.sceneId === sceneId);
-    if (match) return match;
-    await viewer.page.waitForTimeout(100);
-  }
-  throw new Error(`Browser did not acknowledge scene ${sceneId}.`);
+async function displayField(viewer, field, deformationScale) {
+  const before = viewer.applied.length;
+  const started = performance.now();
+  const reply = await viewer.command({ command: 'field', field, deformationScale });
+  assert.equal(reply.ok, true, reply.error ?? 'Unable to publish the selected field.');
+  const acknowledged = await waitForScene(viewer, reply.scene.SceneId, before, reply.scene.SceneRevision);
+  return { reply, acknowledged, milliseconds: performance.now() - started };
 }
 
 async function sha256File(path) {

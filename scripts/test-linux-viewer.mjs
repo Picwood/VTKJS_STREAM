@@ -22,6 +22,9 @@ try {
   const fields = await viewer.command({ command: 'fields' });
   assert.equal(fields.ok, true);
   assert(Array.isArray(fields.fields));
+  const reopen = await viewer.command({ command: 'open', path: project });
+  assert.deepEqual(reopen, { ok: false, error: 'This viewer is read-only.' });
+  assert.deepEqual(await viewer.command({ command: 'fields' }).then(reply => reply.fields), fields.fields);
   const diagnostics = JSON.parse(await viewer.page.locator('#diagnostics').textContent());
   assert.equal(diagnostics.renderer.pipelinePoints, 16);
   assert.equal(diagnostics.renderer.pipelinePolys, 24);

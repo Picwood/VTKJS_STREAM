@@ -6,10 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
-export async function launchViewer({ dotnet, project, server, clientRoot, headless = false, software = false }) {
+export async function launchViewer({ dotnet, project, server, clientRoot, headless = false, software = false,
+  startupTimeoutMs = 45_000, benchmark = false, cacheHome = process.env.XDG_CACHE_HOME,
+  viewport = { width: 1200, height: 800 } }) {
   const host = spawn(resolve(dotnet), [resolve(repo, 'portable/PrePoMax.ViewerHost/bin/Release/net10.0/PrePoMax.ViewerHost.dll'),
-    resolve(project), resolve(dotnet), resolve(server)], {
-    cwd: repo, detached: true, env: { ...process.env, PREPOMAX_RENDER_CLIENT_ROOT: resolve(clientRoot) },
+    resolve(project), resolve(dotnet), resolve(server), '--view-only', ...(benchmark ? ['--benchmark'] : [])], {
+    cwd: repo, detached: true, env: { ...process.env, PREPOMAX_RENDER_CLIENT_ROOT: resolve(clientRoot),
+      ...(cacheHome === undefined ? {} : { XDG_CACHE_HOME: cacheHome }) },
     stdio: ['pipe', 'pipe', 'pipe']
   });
   host.stderr.on('data', () => {});
@@ -33,11 +36,11 @@ export async function launchViewer({ dotnet, project, server, clientRoot, headle
       if (result.code !== 0) throw new Error('Viewer companion failed.');
     }
   };
-  const startup = setTimeout(kill, 45000);
+  const startup = setTimeout(kill, startupTimeoutMs);
   try {
     const initial = await lines.next();
     if (initial.done) throw new Error('Viewer companion did not become ready.');
-    const { address, scene } = JSON.parse(initial.value);
+    const { address, scene, publication } = JSON.parse(initial.value);
     let serial = Promise.resolve();
     const command = value => {
       const operation = serial.then(async () => {
@@ -51,7 +54,7 @@ export async function launchViewer({ dotnet, project, server, clientRoot, headle
       return operation;
     };
     browser = await chromium.launch({ headless, args: software ? ['--use-angle=swiftshader', '--enable-webgl'] : [] });
-    const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+    const page = await browser.newPage({ viewport });
     const origin = new URL(address).origin;
     await page.route('**/*', route => {
       const request = route.request(), url = new URL(request.url());
@@ -87,10 +90,19 @@ export async function launchViewer({ dotnet, project, server, clientRoot, headle
     clearTimeout(startup);
     // If the companion dies during an interactive session, close its browser too.
     void exited.then(() => { if (!closed) void browser.close(); });
-    return { page, browser, address, scene, applied, command, close };
+    return { page, browser, address, scene, publication, applied, command, close };
   } catch (error) {
     clearTimeout(startup);
     try { await close(); } catch {}
     throw error;
   }
+}
+
+export async function waitForScene(viewer, sceneId, after = 0, revision = 0) {
+  for (let index = 0; index < 900; index++) {
+    const match = viewer.applied.slice(after).find(value => value.sceneId === sceneId && (!revision || value.sceneRevision === revision));
+    if (match) return match;
+    await viewer.page.waitForTimeout(100);
+  }
+  throw new Error(`Browser did not acknowledge scene ${sceneId}.`);
 }
