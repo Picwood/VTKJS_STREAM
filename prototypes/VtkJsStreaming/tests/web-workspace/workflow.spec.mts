@@ -1,14 +1,50 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import playwrightTest from '../../src/client/node_modules/@playwright/test/index.js';
+import playwrightTest, { type Page } from '../../src/client/node_modules/@playwright/test/index.js';
 const { test, expect } = playwrightTest;
 const fixtures = fileURLToPath(new URL('../../../../portable/tests/fixtures/calculix/', import.meta.url));
+
+/** Ensure a collapsible tree branch (<details data-key="...">) is open. */
+async function expandBranch(page: Page, key: string): Promise<void> {
+  const details = page.locator(`#model-tree details[data-key="${key}"]`);
+  if ((await details.getAttribute('open')) === null) {
+    await details.locator(':scope > summary').click();
+  }
+}
+
+/** Click the inline "+" create button on a collection branch. */
+async function clickCollectionAdd(page: Page, key: string): Promise<void> {
+  await page.locator(`#model-tree summary[data-key="${key}"] .tree-add-btn`).click();
+}
+
+/** Open a right-click context menu on a tree leaf button and choose a menuitem. */
+async function chooseItemContextAction(page: Page, itemName: string, menuLabel: string): Promise<void> {
+  await page.locator('#model-tree').getByRole('button', { name: itemName, exact: true }).click({ button: 'right' });
+  await expect(page.locator('#tree-context-menu')).toBeVisible();
+  await page.locator('#tree-context-menu').getByRole('menuitem', { name: menuLabel, exact: true }).click();
+}
+
+/** Select a leaf item in the tree and click one of its contextual inspector buttons. */
+async function clickItemAction(page: Page, itemName: string, actionKind: string): Promise<void> {
+  await page.locator('#model-tree').getByRole('button', { name: itemName, exact: true }).click();
+  await page.locator(`#object-actions button[data-action="${actionKind}"]`).click();
+}
+
+/** Select a step branch in the tree and click one of its contextual inspector buttons. */
+async function clickStepAction(page: Page, stepName: string, actionKind: string): Promise<void> {
+  await page.locator(`#model-tree summary[data-key="model/steps/${encodeURIComponent(stepName)}"]`).click();
+  await page.locator(`#object-actions button[data-action="${actionKind}"]`).click();
+}
 
 test('prepare a model, download input and inspect external results in the browser', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   await expect(page.locator('#web-status')).toContainText('Workspace ready');
+  // Verify the global action dropdown and permanent right sidebar are gone.
+  await expect(page.locator('#edit-action')).toHaveCount(0);
+  await expect(page.locator('#editor-drawer')).toBeHidden();
+
   await page.getByRole('button', { name: 'Open / import', exact: true }).click();
   const cube = (await readFile(fixtures + 'cube.inp', 'utf8')).split('*MATERIAL')[0]!;
   await page.locator('#import-file').setInputFiles({ name: 'cube-mesh.inp', mimeType: 'application/octet-stream', buffer: Buffer.from(cube) });
@@ -30,8 +66,11 @@ test('prepare a model, download input and inspect external results in the browse
   await expect(page.locator('#camera')).toHaveValue('top');
   await expect(page.locator('#web-viewport canvas')).toHaveCount(1);
   page.off('request', trackScene);
-  await page.locator('#model-tree').getByRole('button', { name: 'ELASTIC', exact: true }).click();
-  await expect(page.locator('#edit-action')).toHaveValue('material-save');
+
+  // Double-click material in the tree to open the floating non-modal editor directly.
+  await page.locator('#model-tree').getByRole('button', { name: 'ELASTIC', exact: true }).dblclick();
+  await expect(page.locator('#editor-drawer')).toBeVisible();
+  await expect(page.locator('#editor-drawer')).toHaveAttribute('data-action', 'material-save');
   await page.locator('#editor-fields input[name=e]').fill('2000');
   const commandResponse = page.waitForResponse(response => response.url().endsWith('/api/workspace/commands/material'));
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
@@ -40,8 +79,12 @@ test('prepare a model, download input and inspect external results in the browse
   expect(command.receipt.sourceRevision).toBe(1);
   expect(command.receipt.committedRevision).toBe(2);
   await expect(page.locator('#web-status')).toContainText('Saved model revision 2');
+  await expect(page.locator('#editor-drawer')).toBeHidden();
   const materialId = command.receipt.materialId;
-  await page.locator('#edit-action').selectOption('material-rename');
+
+  // Use right-click context menu on the material to rename it.
+  await chooseItemContextAction(page, 'ELASTIC', 'Rename material');
+  await expect(page.locator('#editor-drawer')).toHaveAttribute('data-action', 'material-rename');
   await page.locator('#editor-fields input[name=newName]').fill('Browser-alloy');
   const renameResponse = page.waitForResponse(response => response.url().endsWith('/api/workspace/commands/material/rename'));
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
@@ -49,6 +92,7 @@ test('prepare a model, download input and inspect external results in the browse
   expect(rename.receipt.materialId).toBe(materialId);
   await expect(page.locator('#web-status')).toContainText('Saved model revision 3');
   await expect(page.locator('#model-tree').getByRole('button', { name: 'Browser-alloy', exact: true })).toBeVisible();
+
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export CalculiX input' }).click();
   const download = await downloadPromise;
@@ -56,6 +100,7 @@ test('prepare a model, download input and inspect external results in the browse
   const deck = await readFile((await download.path())!, 'utf8');
   expect(deck).toContain('2000');
   expect(deck).toContain('Material=Browser-alloy');
+
   await page.getByRole('button', { name: '02 Results', exact: true }).click();
   await page.locator('#result-file').setInputFiles(fixtures + 'cube.frd');
   await expect(page.locator('#web-status')).toContainText('External results attached');
@@ -106,7 +151,10 @@ test('create, assign and remove an unused material through shared commands', asy
   await page.locator('#import-nu').fill('0');
   await page.getByRole('button', { name: 'Open in workspace', exact: true }).click();
   await expect(page.locator('#web-status')).toContainText('Project opened');
-  await page.locator('#edit-action').selectOption('material-add');
+
+  // Click inline "+" on Materials collection to create a material.
+  await clickCollectionAdd(page, 'model/materials');
+  await expect(page.locator('#editor-drawer')).toHaveAttribute('data-action', 'material-add');
   await page.locator('#editor-fields input[name=name]').fill('Browser-new');
   await page.locator('#editor-fields input[name=e]').fill('500');
   await page.locator('#editor-fields input[name=nu]').fill('.2');
@@ -116,21 +164,33 @@ test('create, assign and remove an unused material through shared commands', asy
   expect(created.receipt.kind).toBe('material.elastic.create/1');
   await expect(page.locator('#web-status')).toContainText('Saved model revision 2');
   await expect(page.locator('#model-tree').getByRole('button', { name: 'Browser-new', exact: true })).toBeVisible();
-  await page.locator('#edit-action').selectOption('section-assign');
+
+  // Assign new material via the Sections branch.
+  await expandBranch(page, 'model/sections');
+  const firstSection = await page.locator('#model-tree details[data-key="model/sections"] .tree-item-btn').first().textContent();
+  await clickItemAction(page, firstSection!, 'section-assign');
   await page.locator('#editor-fields select[name=region]').selectOption('Browser-new');
   const assignResponse = page.waitForResponse(response => response.url().endsWith('/api/workspace/commands/material/assign'));
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
   const assigned = await (await assignResponse).json();
   expect(assigned.receipt.materialId).toBe(created.receipt.materialId);
   await expect(page.locator('#web-status')).toContainText('Saved model revision 3');
-  await page.locator('#edit-action').selectOption('material-remove');
-  await expect(page.locator('#editor-fields select[name=name] option[value="Browser-new"]')).toHaveCount(0);
-  await page.locator('#edit-action').selectOption('section-assign');
+
+  // Assigned material cannot be removed; drawer disables Apply and explains why.
+  await clickItemAction(page, 'Browser-new', 'material-remove');
+  await expect(page.locator('#apply-edit')).toBeDisabled();
+  await expect(page.locator('#editor-fields')).toContainText('assigned to a section');
+  // Escape dismisses the floating editor cleanly.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#editor-drawer')).toBeHidden();
+
+  // Reassign section back to ELASTIC, then remove Browser-new.
+  await clickItemAction(page, firstSection!, 'section-assign');
   await page.locator('#editor-fields select[name=region]').selectOption('ELASTIC');
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
   await expect(page.locator('#web-status')).toContainText('Saved model revision 4');
-  await page.locator('#edit-action').selectOption('material-remove');
-  await page.locator('#editor-fields select[name=name]').selectOption('Browser-new');
+
+  await chooseItemContextAction(page, 'Browser-new', 'Remove unused material');
   const removeResponse = page.waitForResponse(response => response.url().endsWith('/api/workspace/commands/material/remove'));
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
   const removed = await (await removeResponse).json();
@@ -163,32 +223,33 @@ test('create, rename, deactivate and remove a solid section through shared comma
     await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
     return (await response).json();
   };
-  await page.locator('#edit-action').selectOption('section-add');
+
+  await clickCollectionAdd(page, 'model/sections');
   await page.locator('#editor-fields input[name=name]').fill('Browser-section');
   const created = await apply('create');
   expect(created.receipt.kind).toBe('section.solid.create/1');
   await expect(page.locator('#web-status')).toContainText('Saved model revision 2');
-  // The Sections branch is collapsed by default; the tree keeps it open across refreshes.
-  await page.locator('#model-tree summary', { hasText: /^Sections$/ }).click();
+
+  // Sections branch is collapsed by default; expand it and keep it open across refreshes.
+  await expandBranch(page, 'model/sections');
   await expect(page.locator('#model-tree').getByRole('button', { name: 'Browser-section', exact: true })).toHaveCount(1);
-  await page.locator('#edit-action').selectOption('section-rename');
-  await page.locator('#editor-fields select[name=name]').selectOption('Browser-section');
+  await clickItemAction(page, 'Browser-section', 'section-rename');
   await page.locator('#editor-fields input[name=newName]').fill('Browser-renamed');
   const renamed = await apply('rename');
   expect(renamed.receipt.sectionId).toBe(created.receipt.sectionId);
   expect(renamed.receipt.previousName).toBe('Browser-section');
   await expect(page.locator('#web-status')).toContainText('Saved model revision 3');
   await expect(page.locator('#model-tree').getByRole('button', { name: 'Browser-renamed', exact: true })).toHaveCount(1);
-  await page.locator('#edit-action').selectOption('section-active');
-  await page.locator('#editor-fields select[name=name]').selectOption('Browser-renamed');
+
+  await clickItemAction(page, 'Browser-renamed', 'section-active');
   await expect(page.locator('#editor-fields select[name=active]')).toHaveValue('Inactive');
   const deactivated = await apply('active');
   expect(deactivated.receipt.command.active).toBe(false);
   await expect(page.locator('#web-status')).toContainText('Saved model revision 4');
   const inactive = await (await page.request.get('/api/workspace')).json();
   expect(inactive.sections.find((item: { id: string }) => item.id === created.receipt.sectionId).active).toBe(false);
-  await page.locator('#edit-action').selectOption('section-remove');
-  await page.locator('#editor-fields select[name=name]').selectOption('Browser-renamed');
+
+  await clickItemAction(page, 'Browser-renamed', 'section-remove');
   const removed = await apply('remove');
   expect(removed.receipt.sectionId).toBe(created.receipt.sectionId);
   await expect(page.locator('#web-status')).toContainText('Saved model revision 5');
@@ -214,13 +275,14 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   await expect(page.locator('#web-status')).toContainText('Project opened');
   const total = (await (await page.request.get('/api/workspace')).json()).summary.nodes as number;
   await page.locator('#camera').selectOption('front');
-  await page.locator('#edit-action').selectOption('nodeset-add');
+
+  await clickCollectionAdd(page, 'model/mesh/node-sets');
   const count = page.locator('#selection-count');
   await expect(count).toHaveText('0 nodes selected');
   const box = (await page.locator('#web-viewport').boundingBox())!;
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
-  // Real pointer events on the rendered mesh; the server resolves each pick against the full mesh.
+  // Real pointer events on the rendered mesh with non-modal floating editor open.
   await page.mouse.click(centre.x, centre.y);
   await expect(count).toHaveText('1 node selected');
   await page.locator('#selection-mode').selectOption('face');
@@ -237,7 +299,7 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   await page.mouse.click(centre.x, centre.y);
   await page.keyboard.up('Control');
   await expect(count).toHaveText('0 nodes selected');
-  // A click on the background resolves nothing and leaves the selection alone.
+
   await page.locator('#selection-all').click();
   await expect(count).toHaveText(`${total} nodes selected`);
   await page.mouse.click(box.x + 6, box.y + 6);
@@ -270,7 +332,6 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   await expect(page.locator('#web-error')).toContainText('Unknown mesh node');
   await expect(count).toHaveText('3 nodes selected');
 
-  // Applying a mesh-preserving edit keeps the loaded scene: no new scene request, same canvas, same camera.
   await expect(page.locator('#mesh-edges')).toBeChecked();
   let sceneRequests = 0;
   page.on('request', request => { if (request.url().endsWith('/api/workspace/scene')) sceneRequests += 1; });
@@ -285,9 +346,9 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   expect(saved.summary.nodeSets).toContain('Picked-set');
   expect((await (await page.request.get('/api/workspace/mesh-selection/nodes/set?name=Picked-set')).json()).ids).toEqual([1, 2, 3]);
 
-  // Editing starts from the stored membership and can rename the set.
-  await page.locator('#edit-action').selectOption('nodeset-save');
-  await page.locator('#editor-fields select[name=name]').selectOption('Picked-set');
+  // Edit Picked-set from the tree.
+  await expandBranch(page, 'model/mesh/node-sets');
+  await clickItemAction(page, 'Picked-set', 'nodeset-save');
   await expect(count).toHaveText('3 nodes selected');
   await page.locator('#selection-ids').fill('3');
   await page.locator('#selection-ids-remove').click();
@@ -301,8 +362,8 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   expect(edited.summary.nodeSets).not.toContain('Picked-set');
   expect((await (await page.request.get('/api/workspace/mesh-selection/nodes/set?name=Picked-renamed')).json()).ids).toEqual([1, 2]);
 
-  // Element targets use the same panel: a picked face selects the elements that own it.
-  await page.locator('#edit-action').selectOption('elementset-add');
+  // Element sets via inline "+".
+  await clickCollectionAdd(page, 'model/mesh/element-sets');
   await expect(count).toHaveText('0 elements selected');
   await page.locator('#selection-mode').selectOption('face');
   await page.mouse.click(centre.x, centre.y);
@@ -315,8 +376,8 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   const pickedElementId = withElements.elementSets.find((set: { name: string }) => set.name === 'Picked-elements').id;
   expect(withElements.elementSets.map((item: { name: string }) => item.name)).toContain('Picked-elements');
 
-  // Surfaces: a face pick selects the exterior element face under the pointer; ID entry is not offered.
-  await page.locator('#edit-action').selectOption('surface-add');
+  // Surfaces via inline "+".
+  await clickCollectionAdd(page, 'model/mesh/surfaces');
   await expect(count).toHaveText('0 faces selected');
   await expect(page.locator('#selection-ids')).toBeHidden();
   await page.locator('#selection-mode').selectOption('face');
@@ -336,13 +397,15 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   const withSurface = await (await page.request.get('/api/workspace')).json();
   expect(withSurface.surfaces).toContainEqual(expect.objectContaining({ name: 'Picked-surface', type: 'Element', faces: pickedFaces }));
   const pickedSurfaceId = withSurface.surfaces.find((item: { name: string }) => item.name === 'Picked-surface').id;
-  await page.locator('#edit-action').selectOption('surface-save');
-  await page.locator('#editor-fields select[name=name]').selectOption('Picked-surface');
+
+  await expandBranch(page, 'model/mesh/surfaces');
+  await clickItemAction(page, 'Picked-surface', 'surface-save');
   await expect(count).toHaveText(`${pickedFaces} ${pickedFaces === 1 ? 'face' : 'faces'} selected`);
+  await page.locator('#editor-close').click();
   await expect(page.locator('#web-error')).toBeHidden();
   expect(errors).toEqual([]);
-  await page.locator('#edit-action').selectOption('nodeset-remove');
-  await page.locator('#editor-fields select[name=name]').selectOption('Picked-renamed');
+
+  await clickItemAction(page, 'Picked-renamed', 'nodeset-remove');
   const removedResponse = page.waitForResponse(response => response.url().endsWith('/api/workspace/commands/nodeset/remove'));
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
   const removed = await (await removedResponse).json();
@@ -356,8 +419,9 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   await page.locator('#redo').click();
   await expect(page.locator('#web-status')).toContainText('Restored project revision 8');
   await expect(page.locator('#model-tree').getByRole('button', { name: 'Picked-renamed', exact: true })).toHaveCount(0);
-  await page.locator('#edit-action').selectOption('elementset-save');
-  await page.locator('#editor-fields select[name=name]').selectOption('Picked-elements');
+
+  await expandBranch(page, 'model/mesh/element-sets');
+  await clickItemAction(page, 'Picked-elements', 'elementset-save');
   await expect(count).toHaveText('1 element selected');
   await page.locator('#editor-fields input[name=newName]').fill('Picked-elements-renamed');
   const updateElement = page.waitForResponse(response => response.url().endsWith('/api/workspace/commands/elementset/update'));
@@ -366,8 +430,8 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   expect(updateReply.request().postDataJSON().elementIds).toBeUndefined();
   expect((await updateReply.json()).receipt.elementSetId).toBe(pickedElementId);
   await expect(page.locator('#web-status')).toContainText('Saved model revision 9');
-  await page.locator('#edit-action').selectOption('elementset-remove');
-  await page.locator('#editor-fields select[name=name]').selectOption('Picked-elements-renamed');
+
+  await clickItemAction(page, 'Picked-elements-renamed', 'elementset-remove');
   const removeElement = page.waitForResponse(response => response.url().endsWith('/api/workspace/commands/elementset/remove'));
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
   expect((await (await removeElement).json()).receipt.elementSetId).toBe(pickedElementId);
@@ -380,8 +444,8 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   await page.locator('#redo').click();
   await expect(page.locator('#web-status')).toContainText('Restored project revision 12');
   await expect(page.locator('#model-tree').getByRole('button', { name: 'Picked-elements-renamed', exact: true })).toHaveCount(0);
-  await page.locator('#edit-action').selectOption('surface-save');
-  await page.locator('#editor-fields select[name=name]').selectOption('Picked-surface');
+
+  await clickItemAction(page, 'Picked-surface', 'surface-save');
   await expect(count).toHaveText(`${pickedFaces} ${pickedFaces === 1 ? 'face' : 'faces'} selected`);
   await page.locator('#editor-fields input[name=newName]').fill('Picked-surface-renamed');
   const surfaceUpdate = page.waitForResponse(response => response.url().endsWith('/api/workspace/commands/surface/update'));
@@ -390,8 +454,8 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   expect(surfaceReply.request().postDataJSON().faceIds).toBeUndefined();
   expect((await surfaceReply.json()).receipt.surfaceId).toBe(pickedSurfaceId);
   await expect(page.locator('#web-status')).toContainText('Saved model revision 13');
-  await page.locator('#edit-action').selectOption('surface-remove');
-  await page.locator('#editor-fields select[name=name]').selectOption('Picked-surface-renamed');
+
+  await clickItemAction(page, 'Picked-surface-renamed', 'surface-remove');
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
   await expect(page.locator('#web-status')).toContainText('Saved model revision 14');
   await expect(page.locator('#model-tree').getByRole('button', { name: 'Picked-surface-renamed', exact: true })).toHaveCount(0);
@@ -402,7 +466,6 @@ test('select mesh nodes in the viewport and apply them to a node set', async ({ 
   await page.locator('#redo').click();
   await expect(page.locator('#web-status')).toContainText('Restored project revision 16');
   await expect(page.locator('#model-tree').getByRole('button', { name: 'Picked-surface-renamed', exact: true })).toHaveCount(0);
-
 });
 
 test('import a flat analysis deck and show skipped INP features', async ({ page }) => {
@@ -455,7 +518,7 @@ test('import tabular amplitudes and retain their links in downloaded solver inpu
   await page.locator('#import-file').setInputFiles({ name: 'amplitude.inp', mimeType: 'application/octet-stream', buffer: deck });
   await page.getByRole('button', { name: 'Open in workspace', exact: true }).click();
   await expect(page.locator('#web-status')).toContainText('Supported model data imported');
-  await page.locator('#model-tree').getByText('Amplitudes', { exact: true }).click();
+  await expandBranch(page, 'model/amplitudes');
   await expect(page.locator('#model-tree').getByRole('button', { name: 'Pulse', exact: true })).toBeVisible();
   await expect(page.locator('#import-warnings')).not.toContainText('*AMPLITUDE');
   const imported = await (await page.request.get('/api/workspace')).json();
@@ -479,10 +542,11 @@ test('edit supports through the tree with free, prescribed and fixed modes and u
   await expect(page.locator('#web-status')).toContainText('Supported model data imported');
   const sceneRequests: string[] = [];
   page.on('request', request => { if (request.url().endsWith('/api/workspace/scene')) sceneRequests.push(request.url()); });
-  await page.locator('#model-tree').getByText('Pull', { exact: true }).click();
-  await page.locator('#model-tree').getByText('BCs', { exact: true }).click();
-  await page.locator('#model-tree').getByRole('button', { name: 'Displacement_rotation-1', exact: true }).click();
-  await expect(page.locator('#edit-action')).toHaveValue('boundary-save');
+
+  await expandBranch(page, 'model/steps/Pull');
+  await expandBranch(page, 'model/steps/Pull/bcs');
+  await clickItemAction(page, 'Displacement_rotation-1', 'boundary-save');
+  await expect(page.locator('#editor-drawer')).toHaveAttribute('data-action', 'boundary-save');
   await expect(page.locator('#editor-fields')).toContainText('Amplitude: Ramp');
   await page.locator('#editor-fields [name=newName]').fill('Clamp');
   await page.locator('#editor-fields [name=region]').selectOption('RIGHT');
@@ -498,6 +562,7 @@ test('edit supports through the tree with free, prescribed and fixed modes and u
   expect(current.supports[0]).toMatchObject({ name: 'Clamp', region: 'RIGHT', amplitude: 'Ramp', active: true,
     dofs: [{ mode: 'Prescribed', value: .0002 }, { mode: 'Free', value: null }, { mode: 'Free', value: null }, { mode: 'Prescribed', value: .125 }, { mode: 'Free', value: null }, { mode: 'Free', value: null }] });
   expect(sceneRequests).toEqual([]);
+
   await page.locator('#undo').click();
   await expect(page.locator('#web-status')).toContainText('Restored project revision 3');
   current = await (await page.request.get('/api/workspace')).json();
@@ -505,13 +570,13 @@ test('edit supports through the tree with free, prescribed and fixed modes and u
   await page.locator('#redo').click();
   await expect(page.locator('#web-status')).toContainText('Restored project revision 4');
   sceneRequests.length = 0;
-  await page.locator('#edit-action').selectOption('boundary-rename');
-  await page.locator('#editor-fields [name=name]').selectOption('Clamp');
+
+  await clickItemAction(page, 'Clamp', 'boundary-rename');
   await page.locator('#editor-fields [name=newName]').fill('Renamed-support');
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
   await expect(page.locator('#web-status')).toContainText('Saved model revision 5');
-  await page.locator('#edit-action').selectOption('boundary-remove');
-  await page.locator('#editor-fields [name=name]').selectOption('Renamed-support');
+
+  await clickItemAction(page, 'Renamed-support', 'boundary-remove');
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
   await expect(page.locator('#web-status')).toContainText('Saved model revision 6');
   current = await (await page.request.get('/api/workspace')).json();
@@ -519,7 +584,10 @@ test('edit supports through the tree with free, prescribed and fixed modes and u
   await page.locator('#undo').click();
   await expect(page.locator('#web-status')).toContainText('Restored project revision 7');
   sceneRequests.length = 0;
-  await page.locator('#edit-action').selectOption('boundary-add');
+
+  // Click inline "+" on BCs collection (opens create menu with Displacement / Fixed choices).
+  await clickCollectionAdd(page, 'model/steps/Pull/bcs');
+  await page.locator('#tree-context-menu').getByRole('menuitem', { name: 'Create displacement / rotation support', exact: true }).click();
   await page.locator('#editor-fields [name=name]').fill('UI-support');
   await page.locator('#editor-fields [name=dofMode0]').selectOption('Fixed');
   await page.getByRole('button', { name: 'Apply to model', exact: true }).click();
@@ -540,9 +608,11 @@ test('author amplitudes, preview curves, assign conditions and repair renamed li
   await expect(page.locator('#web-status')).toContainText('Supported model data imported');
   const sceneRequests: string[] = [];
   page.on('request', request => { if (request.url().endsWith('/api/workspace/scene')) sceneRequests.push(request.url()); });
-  const action = page.locator('#edit-action');
   const fields = page.locator('#editor-fields');
-  await action.selectOption('amplitude-add');
+
+  // Create tabular amplitude via Amplitudes "+" menu.
+  await clickCollectionAdd(page, 'model/amplitudes');
+  await page.locator('#tree-context-menu').getByRole('menuitem', { name: 'Create tabular amplitude', exact: true }).click();
   await fields.locator('[name=name]').fill('Browser-ramp');
   await fields.locator('[name=shiftX]').fill('.125');
   await fields.locator('[name=shiftY]').fill('.25');
@@ -552,21 +622,29 @@ test('author amplitudes, preview curves, assign conditions and repair renamed li
   await expect(fields).toContainText('3 points');
   await page.locator('#apply-edit').click();
   await expect(page.locator('#web-status')).toContainText('Saved model revision 2');
+
+  await expandBranch(page, 'model/amplitudes');
+  await clickItemAction(page, 'Browser-ramp', 'amplitude-save');
   await expect(fields.locator('[name=amplitudeRows]')).toHaveValue('0, 0\n0.5, 1\n1, 0.25');
-  await action.selectOption('amplitude-assign');
+
+  // Switch tab inside floating drawer to Assign to condition.
+  await page.locator('#editor-tabs').getByRole('button', { name: 'Assign…', exact: true }).click();
   await fields.locator('[name=step]').selectOption('Load');
   await fields.locator('[name=targetKind]').selectOption('Support');
   await fields.locator('[name=amplitudeName]').selectOption('Browser-ramp');
   await page.locator('#apply-edit').click();
   await expect(page.locator('#web-status')).toContainText('Saved model revision 3');
-  await expect(fields).toContainText('Amplitude: Browser-ramp');
-  await action.selectOption('amplitude-assign');
+
+  // Assign amplitude to NodalForce via Amplitudes "+" menu.
+  await clickCollectionAdd(page, 'model/amplitudes');
+  await page.locator('#tree-context-menu').getByRole('menuitem', { name: 'Assign amplitude to condition', exact: true }).click();
   await fields.locator('[name=targetKind]').selectOption('NodalForce');
   await fields.locator('[name=amplitudeName]').selectOption('Browser-ramp');
   await page.locator('#apply-edit').click();
   await expect(page.locator('#web-status')).toContainText('Saved model revision 4');
-  await page.locator('#model-tree').getByText('Amplitudes', { exact: true }).click();
-  await page.locator('#model-tree').getByRole('button', { name: 'Browser-ramp', exact: true }).click();
+
+  // Edit amplitude curve from tree.
+  await clickItemAction(page, 'Browser-ramp', 'amplitude-save');
   await expect(fields.locator('[name=amplitudeRows]')).toBeVisible();
   await fields.locator('[name=timeSpan]').selectOption('TotalTime');
   await fields.locator('[name=shiftX]').fill('0');
@@ -574,7 +652,8 @@ test('author amplitudes, preview curves, assign conditions and repair renamed li
   await fields.locator('[name=amplitudeRows]').fill('0,0\n.5,.5\n1,1\n2,.25\n3,.5');
   await page.locator('#apply-edit').click();
   await expect(page.locator('#web-status')).toContainText('Saved model revision 5');
-  await action.selectOption('amplitude-rename');
+
+  await clickItemAction(page, 'Browser-ramp', 'amplitude-rename');
   await expect(fields.locator('[name=name]')).toHaveValue('Browser-ramp');
   await fields.locator('[name=newName]').fill('Edited-ramp');
   await page.locator('#apply-edit').click();
@@ -582,18 +661,19 @@ test('author amplitudes, preview curves, assign conditions and repair renamed li
   let state = await (await page.request.get('/api/workspace')).json();
   expect(state.amplitudeTargets.filter((target: { step: string; amplitude: string }) => target.step === 'Load' && target.amplitude === 'Edited-ramp')).toHaveLength(2);
   expect(state.amplitudes.find((curve: { name: string }) => curve.name === 'Edited-ramp').dependents).toHaveLength(2);
-  // Workspace summaries retain counts; table data is loaded only for its editor.
   expect(state.amplitudes.find((curve: { name: string }) => curve.name === 'Edited-ramp').points).toBe(5);
-  await action.selectOption('amplitude-remove');
-  await fields.locator('[name=name]').selectOption('Edited-ramp');
+
+  await clickItemAction(page, 'Edited-ramp', 'amplitude-remove');
   await expect(page.locator('#apply-edit')).toBeDisabled();
   await expect(fields).toContainText('In use by:');
-  await action.selectOption('amplitude-add');
+
+  await clickCollectionAdd(page, 'model/amplitudes');
+  await page.locator('#tree-context-menu').getByRole('menuitem', { name: 'Create tabular amplitude', exact: true }).click();
   await fields.locator('[name=name]').fill('Unused');
   await page.locator('#apply-edit').click();
   await expect(page.locator('#web-status')).toContainText('Saved model revision 7');
-  await action.selectOption('amplitude-remove');
-  await fields.locator('[name=name]').selectOption('Unused');
+
+  await clickItemAction(page, 'Unused', 'amplitude-remove');
   await page.locator('#apply-edit').click();
   await expect(page.locator('#web-status')).toContainText('Saved model revision 8');
   expect(sceneRequests).toEqual([]);
@@ -603,23 +683,28 @@ test('author amplitudes, preview curves, assign conditions and repair renamed li
   expect(state.amplitudes.some((curve: { name: string }) => curve.name === 'Unused')).toBe(true);
   await page.locator('#redo').click();
   await expect(page.locator('#web-status')).toContainText('Restored project revision 10');
-  await action.selectOption('amplitude-save');
-  await fields.locator('[name=name]').selectOption('Edited-ramp');
+
+  await clickItemAction(page, 'Edited-ramp', 'amplitude-save');
   await expect(fields.locator('[name=amplitudeRows]')).toBeVisible();
   await fields.locator('[name=amplitudeRows]').fill('0,0\n0,1');
   await expect(page.locator('#apply-edit')).toBeDisabled();
   await expect(fields).toContainText('strictly increasing');
   await fields.locator('[name=amplitudeRows]').fill('0,0\n1,1');
   await expect(page.locator('#apply-edit')).toBeEnabled();
-  // A delayed table request cannot overwrite a different editor after navigation.
+  await page.locator('#editor-close').click();
+
+  // A delayed amplitude table fetch cannot overwrite another editor opened after it.
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   let started!: () => void;
   const seen = new Promise<void>(resolve => { started = resolve; });
   await page.route('**/api/workspace/amplitude?name=Edited-ramp', async route => { started(); await held; await route.continue().catch(() => {}); });
-  await page.locator('#model-tree').getByRole('button', { name: 'Edited-ramp', exact: true }).click();
+  await clickItemAction(page, 'Edited-ramp', 'amplitude-save');
   await seen;
-  await action.selectOption('force-save');
+  await expandBranch(page, 'model/steps/Load');
+  await expandBranch(page, 'model/steps/Load/loads');
+  const firstLoad = await page.locator('#model-tree details[data-key="model/steps/Load/loads"] .tree-item-btn').first().textContent();
+  await clickItemAction(page, firstLoad!, 'force-save');
   release();
   await expect(fields.locator('[name=f1]')).toBeVisible();
   await expect(fields.locator('[name=amplitudeRows]')).toHaveCount(0);
@@ -636,11 +721,12 @@ test('edit static steps, duplicate independently and replace target conditions',
   await expect(page.locator('#web-status')).toContainText('Supported model data imported');
   const scenes: string[] = [];
   page.on('request', request => { if (request.url().endsWith('/api/workspace/scene')) scenes.push(request.url()); });
-  const action = page.locator('#edit-action'); const fields = page.locator('#editor-fields');
+  const fields = page.locator('#editor-fields');
   const save = async (revision: number) => { await page.locator('#apply-edit').click(); await expect(page.locator('#web-status')).toContainText(`Saved model revision ${revision}`); };
   const state = async () => (await page.request.get('/api/workspace')).json();
-  await page.locator('#model-tree').getByText('Pull', { exact: true }).click();
-  await expect(action).toHaveValue('step-save');
+
+  await clickStepAction(page, 'Pull', 'step-save');
+  await expect(page.locator('#editor-drawer')).toHaveAttribute('data-action', 'step-save');
   await fields.locator('[name=name]').fill('Base');
   await fields.locator('[name=timePeriod]').fill('2');
   await fields.locator('[name=initialTimeIncrement]').fill('.25');
@@ -651,7 +737,8 @@ test('edit static steps, duplicate independently and replace target conditions',
   await fields.locator('[name=outputFrequency]').fill('1');
   await save(2);
   await expect(page.locator('#object-info h2')).toHaveText('Base');
-  await action.selectOption('step-add');
+
+  await clickCollectionAdd(page, 'model/steps');
   await fields.locator('[name=name]').fill('Next');
   await fields.locator('[name=incrementationType]').selectOption('Automatic');
   await fields.locator('[name=initialTimeIncrement]').fill('.5');
@@ -663,18 +750,22 @@ test('edit static steps, duplicate independently and replace target conditions',
   await fields.locator('[name=copyPrevious]').selectOption('Yes');
   await save(3);
   expect((await state()).steps[1]).toMatchObject({ name: 'Next', boundaries: 2, loads: 1, fieldOutputs: 2 });
-  await action.selectOption('force-save');
-  await fields.locator('[name=step]').selectOption('Next');
+
+  // Edit force in Next step via tree.
+  await expandBranch(page, 'model/steps/Next');
+  await expandBranch(page, 'model/steps/Next/loads');
+  await page.locator('#model-tree details[data-key="model/steps/Next/loads"] .tree-item-btn').first().dblclick();
   await fields.locator('[name=f1]').fill('.5');
   await save(4);
   const forces = (await state()).forces;
   expect(forces.find((item: { step: string }) => item.step === 'Base').f1).toBe(.25);
   expect(forces.find((item: { step: string }) => item.step === 'Next').f1).toBe(.5);
-  await action.selectOption('step-duplicate');
-  await fields.locator('[name=step]').selectOption('Base');
+
+  await clickStepAction(page, 'Base', 'step-duplicate');
   await fields.locator('[name=newName]').fill('Base-copy');
   await save(5);
-  await action.selectOption('step-active');
+
+  await clickStepAction(page, 'Base-copy', 'step-active');
   await fields.locator('[name=active]').selectOption('Inactive');
   await save(6);
   expect((await state()).steps[2].active).toBe(false);
@@ -686,42 +777,46 @@ test('edit static steps, duplicate independently and replace target conditions',
   await page.locator('#redo').click();
   await expect(page.locator('#web-status')).toContainText('Restored project revision 8');
   scenes.length = 0;
-  await action.selectOption('step-active');
+
+  await clickStepAction(page, 'Base-copy', 'step-active');
   await fields.locator('[name=active]').selectOption('Active');
   await save(9);
-  await action.selectOption('step-copy-conditions');
-  await fields.locator('[name=step]').selectOption('Next');
+
+  await clickStepAction(page, 'Next', 'step-copy-conditions');
   await fields.locator('[name=targetStep]').selectOption('Base-copy');
   await expect(fields).toContainText('Target settings and output requests stay in place');
   await save(10);
   const copied = await state();
   expect(copied.steps[2]).toMatchObject({ name: 'Base-copy', timePeriod: 2, fieldOutputs: 2, loads: 1 });
   expect(copied.forces.find((item: { step: string }) => item.step === 'Base-copy').f1).toBe(.5);
-  await action.selectOption('step-remove');
+
+  await clickStepAction(page, 'Base-copy', 'step-remove');
   await save(11);
   expect((await state()).steps).toHaveLength(2);
   await page.locator('#undo').click();
   await expect(page.locator('#web-status')).toContainText('Restored project revision 12');
   scenes.length = 0;
-  await action.selectOption('step-save');
-  await fields.locator('[name=step]').selectOption('Base-copy');
+
+  await clickStepAction(page, 'Base-copy', 'step-save');
   await fields.locator('[name=incrementationType]').selectOption('Direct');
   await expect(fields.locator('[name=minTimeIncrement]')).toBeDisabled();
   await expect(fields.locator('[name=maxTimeIncrement]')).toBeDisabled();
   await fields.locator('[name=timePeriod]').fill('1');
   await save(13);
   expect((await state()).steps[2]).toMatchObject({ incrementationType: 'Direct', minTimeIncrement: .00001, maxTimeIncrement: .5 });
-  await action.selectOption('step-add');
+
+  await clickCollectionAdd(page, 'model/steps');
   await fields.locator('[name=name]').fill('Empty');
   await save(14);
   expect((await state()).steps[3]).toMatchObject({ name: 'Empty', boundaries: 0, loads: 0, fieldOutputs: 2 });
-  await action.selectOption('step-remove');
+
+  await clickStepAction(page, 'Empty', 'step-remove');
   await save(15);
   expect((await state()).steps).toHaveLength(3);
   expect(scenes).toEqual([]);
   await expect(page.locator('#web-error')).toBeHidden();
-  await action.selectOption('step-save');
-  await fields.locator('[name=step]').selectOption('Base');
+
+  await clickStepAction(page, 'Base', 'step-save');
   await fields.locator('[name=nlgeom]').selectOption('Yes');
   await page.locator('#apply-edit').click();
   await expect(page.locator('#web-error')).toContainText('NLGEOM');
@@ -749,17 +844,17 @@ test('open editors while tree previews are pending and load set membership from 
     await route.fulfill({ json: { nodes: [1], faces: [] } }).catch(() => {});
     previewDone();
   });
-  await page.locator('details[data-key="model/mesh/parts"] > summary').click();
+  await expandBranch(page, 'model/mesh/parts');
   await page.locator('#model-tree').getByRole('button', { name: part, exact: true }).click();
   await started;
-  await expect(page.locator('#edit-action')).toBeEnabled();
-  await page.locator('#model-tree').getByRole('button', { name: 'ELASTIC', exact: true }).click();
-  await expect(page.locator('#edit-action')).toHaveValue('material-save');
+  // Tree remains immediately responsive while the region preview is in flight.
+  await clickItemAction(page, 'ELASTIC', 'material-save');
+  await expect(page.locator('#editor-drawer')).toHaveAttribute('data-action', 'material-save');
   unblock(); await done;
-  await expect(page.locator('#edit-action')).toHaveValue('material-save');
-  await page.locator('details[data-key="model/mesh/node-sets"] > summary').click();
-  await page.locator('#model-tree').getByRole('button', { name: 'LEFT', exact: true }).click();
-  await expect(page.locator('#edit-action')).toHaveValue('nodeset-save');
+  await expect(page.locator('#editor-drawer')).toHaveAttribute('data-action', 'material-save');
+  await expandBranch(page, 'model/mesh/node-sets');
+  await clickItemAction(page, 'LEFT', 'nodeset-save');
+  await expect(page.locator('#editor-drawer')).toHaveAttribute('data-action', 'nodeset-save');
   await expect(page.locator('#selection-count')).toHaveText('4 nodes selected');
   await expect(page.locator('#web-error')).toBeHidden();
 });

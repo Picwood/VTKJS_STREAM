@@ -17,43 +17,107 @@
     </header>
     <div class="project-bar"><strong id="project-name">Untitled workspace</strong><span id="project-summary">Open a project or import a volume mesh to begin.</span><span id="revision">No project</span><button id="projects-button" type="button">Projects</button><button id="refresh">Refresh</button><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
     <main class="web-workspace">
-      <aside class="tree-panel"><div class="panel-label">MODEL EXPLORER</div><div id="model-tree"><p class="muted">Your model hierarchy will appear here.</p></div></aside>
-      <section class="view-panel" aria-label="Model viewport">
-        <div class="view-toolbar"><button id="fit" disabled>Fit model</button><label>View <select id="camera" disabled><option value="isometric">Isometric</option><option value="front">Front</option><option value="right">Right</option><option value="top">Top</option></select></label><label><input id="scalar-colors" type="checkbox" checked /> Scalar colors</label><label><input id="mesh-edges" type="checkbox" checked /> Mesh edges</label><span id="scene-counts"></span></div>
-        <div id="web-viewport"><div id="empty-state"><span class="empty-mark">FE</span><h1>A workspace for your analysis.</h1><p>Prepare your model here. Run your solver externally.<br />Bring the results back to inspect them in 3D.</p><button id="empty-open" class="primary">Open a project or import mesh</button><small>PMA projects · CalculiX / Abaqus INP · Medit · Gmsh 2.2</small></div></div>
-      </section>
-      <aside class="properties-panel">
-        <details id="import-report" hidden><summary>INP import report</summary><p>Supported mesh, materials, solid sections and supported static-step histories were retained. Review skipped definitions and any generated defaults before solving.</p><ul id="import-warnings"></ul></details>
+      <aside class="explorer-panel">
         <section id="prepare-panel">
-          <div class="panel-label">PREPROCESSING</div>
-          <div id="object-info"><h2>Model properties</h2><p class="muted">Select an object in the model tree to inspect it.</p></div>
-          <label class="field">Action<select id="edit-action" disabled><option value="material-add">Create elastic material</option><option value="material-save">Edit elastic material</option><option value="material-rename">Rename material</option><option value="material-remove">Remove unused material</option><option value="section-assign">Assign section material</option><option value="section-add">Create solid section</option><option value="section-rename">Rename section</option><option value="section-active">Activate / deactivate section</option><option value="section-remove">Remove section</option><option value="nodeset-add">Create node set</option><option value="nodeset-save">Edit node set</option><option value="nodeset-remove">Remove unused node set</option><option value="elementset-add">Create element set</option><option value="elementset-save">Edit element set</option><option value="elementset-remove">Remove unused element set</option><option value="surface-add">Create surface</option><option value="surface-save">Edit surface</option><option value="surface-remove">Remove unused surface</option><option value="amplitude-add">Create tabular amplitude</option><option value="amplitude-save">Edit amplitude</option><option value="amplitude-rename">Rename amplitude</option><option value="amplitude-remove">Remove unused amplitude</option><option value="amplitude-assign">Assign amplitude</option><option value="support-add">Create fixed support</option><option value="boundary-add">Create displacement / rotation support</option><option value="boundary-save">Edit support</option><option value="boundary-rename">Rename support</option><option value="boundary-remove">Remove support</option><option value="force-add">Create nodal force</option><option value="force-save">Edit force</option><option value="step-add">Create static step</option><option value="step-save">Edit static step</option><option value="step-duplicate">Duplicate static step</option><option value="step-active">Activate / deactivate step</option><option value="step-copy-conditions">Replace step supports / loads from another step</option><option value="step-remove">Remove static step</option></select></label>
-          <form id="edit-form"><div id="editor-fields"></div><button id="apply-edit" class="primary" disabled>Apply to model</button></form>
-          <p class="hint">Edits create a project revision and clear its old results. Undo restores the previous revision.</p>
-          <div class="export-card"><h2>Ready for your solver</h2><p>Download the current CalculiX input, run it externally, then upload its FRD results.</p><button id="export-input" disabled>Export CalculiX input ↗</button></div>
+          <div class="panel-label">MODEL EXPLORER</div>
+          <details id="import-report" hidden><summary>INP import report</summary><p>Supported mesh, materials, solid sections and supported static-step histories were retained. Review skipped definitions and any generated defaults before solving.</p><ul id="import-warnings"></ul></details>
+          <div id="model-tree" class="tree-scroll"><p class="muted">Your model hierarchy will appear here.</p></div>
+          <div id="object-inspector" class="object-inspector">
+            <div id="object-info"><h2>Model properties</h2><p class="muted">Select an object in the tree to inspect it, or use + / right-click to create.</p></div>
+            <div id="object-actions" class="object-actions"></div>
+          </div>
+          <div class="export-footer">
+            <button id="export-input" disabled><span class="btn-symbol" data-static-symbol="export" aria-hidden="true"></span>Export CalculiX input</button>
+            <button id="export-handoff" class="secondary-export-btn" disabled>Download handoff bundle (.zip)</button>
+          </div>
         </section>
         <section id="results-panel" hidden>
-          <div class="panel-label">POSTPROCESSING</div><h2>Inspect your results</h2>
+          <div class="panel-label">RESULTS EXPLORER</div>
+          <div class="card-heading">
+            <span class="symbol-badge symbol-badge-md" data-static-symbol="results" aria-hidden="true"></span>
+            <div>
+              <span class="card-kicker">Post-processing</span>
+              <h2>Inspect your results</h2>
+            </div>
+          </div>
           <div id="attach-results">
-            <p class="muted">Upload the FRD from the current model revision. Node coordinates and element connectivity must match.</p>
-            <label class="upload-result">Upload FRD results<input id="result-file" type="file" accept=".frd" disabled /></label>
-            <p class="hint">Use results from your current exported input. FRD does not prove which loads or materials were used.</p>
+            <p class="muted">Upload the FRD (and optional DAT history) from your external solver run.</p>
+            <label class="upload-result"><span class="upload-result-title"><span class="btn-symbol" data-static-symbol="upload" aria-hidden="true"></span>Upload FRD results</span><input id="result-file" type="file" accept=".frd" disabled /></label>
+            <label class="upload-result upload-dat"><span class="upload-result-title"><span class="btn-symbol" data-static-symbol="history-output" aria-hidden="true"></span>Upload DAT histories (optional)</span><input id="result-dat-file" type="file" accept=".dat" disabled /></label>
+            <div id="result-provenance" class="provenance-box" hidden></div>
           </div>
           <p id="read-only-results" class="muted" hidden>Read-only project. Choose a field saved in the PMA.</p>
           <label class="field">Field / component / frame<select id="result-field" disabled><option value="">Mesh geometry</option></select></label>
           <label class="field">Displacement scale<input id="deformation" type="number" value="0" min="-1000000" max="1000000" step="any" disabled /></label>
+          <div class="scale-presets" aria-label="Quick deformation scale">
+            <button type="button" class="scale-preset-btn" data-scale="0">0×</button>
+            <button type="button" class="scale-preset-btn" data-scale="1">1×</button>
+            <button type="button" class="scale-preset-btn" data-scale="10">10×</button>
+            <button type="button" class="scale-preset-btn" data-scale="100">100×</button>
+          </div>
           <button id="show-field" class="primary" disabled>Display selected field</button>
           <div id="field-summary" class="hint"></div>
+          <div id="field-probe-card" class="probe-card" hidden>
+            <div class="probe-stats" id="field-stats"></div>
+            <form id="probe-form" class="probe-row">
+              <input id="probe-node-id" type="number" min="1" step="1" placeholder="Node ID" aria-label="Probe node ID" required />
+              <button id="probe-node-btn" type="submit">Probe</button>
+            </form>
+            <div id="probe-result" class="probe-result"></div>
+          </div>
+          <div id="history-catalog-box" class="history-box" hidden>
+            <div class="history-box-title"><span class="btn-symbol" data-static-symbol="history-output" aria-hidden="true"></span><span>History results (DAT)</span></div>
+            <div id="history-series-list" class="history-series-list"></div>
+          </div>
         </section>
-        <p class="pilot-note">Projects, revisions and managed artifacts are saved durably across server restarts. Sign in via Account to manage owned multi-project workspaces.</p>
+        <p class="pilot-note">Projects, revisions and managed artifacts are saved durably across server restarts.</p>
       </aside>
+      <section class="view-panel" aria-label="Model viewport">
+        <div class="view-toolbar"><button id="fit" disabled>Fit model</button><label>View <select id="camera" disabled><option value="isometric">Isometric</option><option value="front">Front</option><option value="right">Right</option><option value="top">Top</option></select></label><label><input id="scalar-colors" type="checkbox" checked /> Scalar colors</label><label><input id="mesh-edges" type="checkbox" checked /> Mesh edges</label><span id="scene-counts"></span></div>
+        <div id="web-viewport"><div id="empty-state"><div class="empty-card"><span class="empty-mark symbol-badge symbol-badge-lg" data-static-symbol="field-output" aria-hidden="true"></span><h1>A workspace for your analysis.</h1><p>Prepare your model here. Run your solver externally.<br />Bring the results back to inspect them in 3D.</p><button id="empty-open" class="primary">Open a project or import mesh</button><small>PMA projects · CalculiX / Abaqus INP · Standalone FRD · Medit · Gmsh 2.2</small></div></div></div>
+        <aside id="editor-drawer" class="editor-drawer" hidden aria-label="Object editor">
+          <div id="editor-header" class="editor-header">
+            <span id="editor-symbol" class="symbol-badge symbol-badge-md" aria-hidden="true"></span>
+            <div class="editor-header-text">
+              <span id="editor-category" class="editor-category">Model</span>
+              <h2 id="editor-title">Editor</h2>
+            </div>
+            <button id="editor-close" type="button" class="icon-close" aria-label="Close editor" title="Close (Esc)">×</button>
+          </div>
+          <div id="editor-tabs" class="editor-tabs" hidden></div>
+          <form id="edit-form" class="editor-body">
+            <div id="editor-fields"></div>
+            <p class="hint editor-revision-hint">Edits create a new revision and clear stale results. Undo restores the previous revision.</p>
+            <div class="editor-actions"><button id="cancel-edit" type="button">Cancel</button><button id="apply-edit" type="submit" class="primary" disabled>Apply to model</button></div>
+          </form>
+        </aside>
+        <aside id="history-drawer" class="editor-drawer history-drawer" hidden aria-label="History result viewer">
+          <div id="history-header" class="editor-header">
+            <span id="history-symbol" class="symbol-badge symbol-badge-md" data-static-symbol="history-output" aria-hidden="true"></span>
+            <div class="editor-header-text">
+              <span class="editor-category">History Result</span>
+              <h2 id="history-title">Time history</h2>
+            </div>
+            <button id="history-close" type="button" class="icon-close" aria-label="Close history viewer" title="Close (Esc)">×</button>
+          </div>
+          <div class="history-drawer-body">
+            <div id="history-chart" class="history-chart"></div>
+            <div class="history-export-bar">
+              <label>Delimiter <select id="history-delimiter"><option value="comma">Comma (,)</option><option value="semicolon">Semicolon (;)</option><option value="tab">Tab (TSV)</option></select></label>
+              <button id="history-export-btn" type="button" class="primary">Download CSV / TSV</button>
+            </div>
+            <div id="history-table-wrap" class="history-table-wrap"></div>
+          </div>
+        </aside>
+      </section>
     </main>
     <footer><span class="status-dot"></span><output id="web-status" aria-live="polite">Starting workspace…</output><progress id="web-progress" aria-label="Operation progress" value="0" max="1" hidden></progress><button id="stop-upload" type="button" hidden>Cancel import</button></footer>
     <div id="web-error" role="alert" hidden></div>
+    <div id="tree-context-menu" class="context-menu" role="menu" hidden></div>
   </div>
   <dialog id="auth-dialog"><form id="auth-form"><h2>Workspace account</h2><p id="auth-status-text">Sign in or create an account to own durable projects isolated from other users.</p><div id="auth-credentials"><label class="field">Username<input id="auth-username" type="text" autocomplete="username" minlength="3" maxlength="48" placeholder="engineer" required /></label><label class="field">Password<input id="auth-password" type="password" autocomplete="current-password" minlength="8" maxlength="256" required /></label></div><p id="auth-error" class="auth-error" hidden></p><div class="dialog-actions"><button id="auth-cancel" type="button">Close</button><button id="auth-logout" type="button" hidden>Sign out</button><button id="auth-register" type="button">Create account</button><button id="auth-login" type="submit" class="primary">Sign in</button></div></form></dialog>
   <dialog id="projects-dialog"><div class="projects-modal"><h2>Your projects</h2><p id="projects-usage" class="muted"></p><form id="project-create-form" class="project-create-row"><input id="new-project-name" type="text" maxlength="80" placeholder="New project name" /><button type="submit" class="primary">New project</button></form><ul id="project-list" class="project-list"></ul><details id="project-artifacts-box"><summary>Managed artifacts (active project)</summary><ul id="artifact-list" class="artifact-list"></ul></details><div class="dialog-actions"><button id="projects-close" type="button">Close</button></div></div></dialog>
-  <dialog id="import-dialog"><form id="import-form"><h2>Open a project or import a mesh</h2><p>PMA restores a supported project. INP retains supported materials and solid sections. Missing assignments in mesh-only imports use the entered defaults; a static step is generated only when no STEP is declared.</p><label class="field">File<input id="import-file" type="file" accept=".pma,.inp,.mesh,.msh" required /></label><label class="field">INP history rules<select id="import-dialect"><option value="Calculix">CalculiX</option><option value="Abaqus">Abaqus</option></select></label><div class="numeric-pair"><label class="field">Fallback elastic modulus<input id="import-e" type="number" step="any" value="210000" required /></label><label class="field">Poisson ratio<input id="import-nu" type="number" step="any" value="0.3" required /></label></div><p class="hint">PMA uploads can be up to 1 GiB. Projects above 64 MiB on disk or 128 MiB expanded open in read-only mode. INP imports allow 64 MiB and other mesh imports allow 32 MiB. Use a consistent unit system. INP import reports skipped features. It supports a single untransformed part instance. Undo restores the previous project.</p><div class="dialog-actions"><button id="cancel-import" type="button">Cancel</button><button type="submit" class="primary">Open in workspace</button></div></form></dialog>
+  <dialog id="import-dialog"><form id="import-form"><h2>Open a project, mesh or standalone FRD</h2><p>PMA restores a supported project. FRD opens standalone static nodal results directly. INP retains supported materials, solid sections and static histories.</p><label class="field">File<input id="import-file" type="file" accept=".pma,.inp,.mesh,.msh,.frd" required /></label><label class="field">INP history rules<select id="import-dialect"><option value="Calculix">CalculiX</option><option value="Abaqus">Abaqus</option></select></label><div class="numeric-pair"><label class="field">Fallback elastic modulus<input id="import-e" type="number" step="any" value="210000" required /></label><label class="field">Poisson ratio<input id="import-nu" type="number" step="any" value="0.3" required /></label></div><p class="hint">PMA uploads can be up to 1 GiB. Projects above 64 MiB on disk or 128 MiB expanded open in read-only mode. INP imports allow 64 MiB and other mesh imports allow 32 MiB. Use a consistent unit system. INP import reports skipped features. It supports a single untransformed part instance. Undo restores the previous project.</p><div class="dialog-actions"><button id="cancel-import" type="button">Cancel</button><button type="submit" class="primary">Open in workspace</button></div></form></dialog>
   <script type="module" src="/src/workspace.ts"></script>
 </body>
 </html>

@@ -34,7 +34,8 @@ test('M02 durable account, multi-project switch, persisted tree selection and cr
   const selReply = page.waitForResponse(response => response.url().endsWith('/api/workspace/selection-state') && response.ok());
   await page.locator('#model-tree').getByRole('button', { name: 'ELASTIC', exact: true }).click();
   await selReply;
-  await expect(page.locator('#edit-action')).toHaveValue('material-save');
+  await expect(page.locator('#object-actions button[data-action="material-save"]')).toBeVisible();
+  await expect(page.locator('#editor-drawer')).toBeHidden();
 
   // Reload browser page: durable session restores Alice, project revision, 3D scene and selected tree object.
   await page.reload();
@@ -42,6 +43,7 @@ test('M02 durable account, multi-project switch, persisted tree selection and cr
   await expect(page.locator('#revision')).toContainText('Revision 1');
   await expect(page.locator('#model-tree').getByRole('button', { name: 'ELASTIC', exact: true })).toHaveClass(/selected/);
   await expect(page.locator('#object-info')).toContainText('ELASTIC');
+  await expect(page.locator('#object-actions button[data-action="material-save"]')).toBeVisible();
 
   // Open Projects dialog: check managed artifact entry and create a second owned project.
   await page.locator('#projects-button').click();

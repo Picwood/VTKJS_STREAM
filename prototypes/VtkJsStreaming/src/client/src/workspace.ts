@@ -7,56 +7,127 @@ import { decodeResource, verifySha256 } from './resourceDecoder';
 import { VtkSceneView, type CameraView } from './vtkSceneView';
 import type { ResourceDescriptor, SceneManifest } from './protocol';
 import { MeshSelection, selectionOperation, type SelectionOperation } from './meshSelection';
+import { actionTitle, collectionActions, itemActions, primaryItemAction, type ActionTreeNode, type ContextualAction } from './treeActions';
+import { actionCategory, actionMenuSymbol, actionSymbol, createSymbolElement, nodeCategory, nodeSymbol, setSymbolBadge, type SymbolId } from './symbols';
+import {
+  isStaticAuthoringAction, renderStaticAuthoringEditor, staticAuthoringPayload,
+  type MaterialPlasticityView, type PressureLoadView, type GravityLoadView, type CentrifugalLoadView,
+  type ReferencePointView, type ConstraintView, type SurfaceInteractionView, type ContactPairView,
+  type FieldOutputEditorDataView, type HistoryOutputEditorDataView,
+} from './staticAuthoringEditor';
+import {
+  formatMetric, renderHistoryChart, renderHistoryTable,
+  type FieldSummaryResponse, type HistoryResultCatalog, type HistoryResultTable,
+  type HistorySeriesSummary, type NodeProbeResponse,
+} from './resultsHistory';
 
-interface TreeNode {
-  key: string; kind: string; name: string; step: string | null; details: string;
-  editor: string | null; creator: string | null; regionKind: string | null; children: TreeNode[];
-}
-interface Material { id: string; name: string; youngsModulus: number; poissonsRatio: number }
-interface Force { name: string; step: string; region: string; f1: number; f2: number; f3: number }
+type TreeNode = ActionTreeNode;
+interface Material { id: string; name: string; youngsModulus: number; poissonsRatio: number; density?: number | null }
+interface Force { name: string; step: string; kind: string; region: string; f1: number; f2: number; f3: number; active?: boolean }
 interface SupportDof { mode: 'Free' | 'Fixed' | 'Prescribed'; value: number | null }
 interface Support { step: string; name: string; kind: string; region: string; amplitude: string; coordinateSystem: string; active: boolean; dofs: SupportDof[]; editingError: string | null }
 interface ResultField { name: string; component: string; step: number; increment: number; time: number }
-let stopAmplitudeEditor: (() => void) | null = null;
 interface OwnerInfo { id: string; username: string; isLocalPilot: boolean }
 interface ArtifactInfo { id: string; kind: string; fileName: string; sha256: string; byteLength: number; revision: number; createdUtc: string }
 interface ProjectSummary { projectId: string; name: string; revision: number; hasProject: boolean; readOnly: boolean; createdUtc: string; updatedUtc: string; diskBytes: number; artifactCount: number; active: boolean }
 interface UsageInfo { ownerDiskBytes: number; maxOwnerDiskBytes: number; historyLimit?: number }
+interface HandoffRecord { revision: number; inputFileName: string; inputSha256: string; inputBytes: number; unitSystem: string; exportedUtc: string }
 interface State {
   projectId?: string; projectName?: string; owner?: OwnerInfo | null; selectedKey?: string | null;
   revision: number; hasProject: boolean; readOnly?: boolean; canUndo?: boolean; canRedo?: boolean;
   summary?: { name: string; nodes: number; elements: number; nodeSets: string[]; canSolve: boolean };
   surfaces?: { id: string; name: string; type: string; faces: number; dependents: string[] }[];
-  tree?: TreeNode[]; materials?: Material[];
+  tree?: TreeNode[]; materials?: Material[]; plasticity?: MaterialPlasticityView[];
   sections?: { id: string; section: string; material: string; region: string; regionType: string; active: boolean }[];
   sectionRegions?: { name: string; regionType: string; elements: number }[];
   amplitudes?: AmplitudeSummary[]; amplitudeTargets?: AmplitudeTarget[]; amplitudeEditingError?: string | null;
-  steps?: StaticStepView[]; stepEditingError?: string | null; supports?: Support[]; forces?: Force[]; fields?: ResultField[];
+  steps?: StaticStepView[]; stepEditingError?: string | null; supports?: Support[]; forces?: Force[];
+  pressures?: PressureLoadView[]; pressureSurfaces?: string[];
+  gravityLoads?: GravityLoadView[]; centrifugalLoads?: CentrifugalLoadView[]; bodyLoadRegions?: string[];
+  referencePoints?: ReferencePointView[]; constraints?: ConstraintView[];
+  surfaceInteractions?: SurfaceInteractionView[]; contactPairs?: ContactPairView[];
+  fieldOutputs?: FieldOutputEditorDataView; historyOutputs?: HistoryOutputEditorDataView;
+  fields?: ResultField[]; hasFrd?: boolean; hasDat?: boolean;
+  unitSystem?: string; lastHandoff?: HandoffRecord | null; provenanceNote?: string;
   materialIdentities?: { id: string; name: string }[];
   nodeSets?: { id: string; name: string; nodes: number; membershipLocked: boolean; dependents: string[] }[];
   elementSets?: { id: string; name: string; elements: number; createdFromParts: boolean; membershipLocked: boolean; dependents: string[] }[];
   artifacts?: ArtifactInfo[]; usage?: UsageInfo;
 }
 
+let stopAmplitudeEditor: (() => void) | null = null;
+
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   const value = document.getElementById(id);
   if (!value) throw new Error(`Missing workspace element ${id}.`);
   return value as T;
 }
-const action = element<HTMLSelectElement>('edit-action');
+
 const fieldSelect = element<HTMLSelectElement>('result-field');
 const status = element<HTMLOutputElement>('web-status');
 const viewport = element('web-viewport');
 const progress = element<HTMLProgressElement>('web-progress');
+const editorDrawer = element('editor-drawer');
+const editorHeader = element('editor-header');
+const editorSymbol = element('editor-symbol');
+const editorCategory = element('editor-category');
+const editorTitle = element('editor-title');
+const editorTabs = element('editor-tabs');
+const contextMenu = element('tree-context-menu');
+const historyDrawer = element('history-drawer');
+let activeHistorySeries: HistorySeriesSummary | null = null;
+
+function hydrateStaticSymbols(root: ParentNode = document): void {
+  root.querySelectorAll<HTMLElement>('[data-static-symbol]').forEach(slot => {
+    const id = slot.dataset.staticSymbol as SymbolId;
+    if (slot.classList.contains('symbol-badge')) setSymbolBadge(slot, id);
+    else slot.replaceChildren(createSymbolElement(id, 'ppm-symbol'));
+  });
+}
+
+function renderInspectorCard(symbol: SymbolId, category: string, heading: string, description: string, noteText?: string): void {
+  const head = document.createElement('div');
+  head.className = 'inspector-head';
+  const badge = document.createElement('span');
+  badge.className = 'symbol-badge symbol-badge-sm';
+  badge.setAttribute('aria-hidden', 'true');
+  setSymbolBadge(badge, symbol);
+  const meta = document.createElement('div');
+  meta.className = 'inspector-meta';
+  const cat = document.createElement('span');
+  cat.className = 'inspector-category';
+  cat.textContent = category;
+  const title = document.createElement('h2');
+  title.textContent = heading;
+  const details = document.createElement('p');
+  details.className = 'muted';
+  details.textContent = description;
+  meta.append(cat, title, details);
+  head.append(badge, meta);
+  const nodes: HTMLElement[] = [head];
+  if (noteText) {
+    const note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = noteText;
+    nodes.push(note);
+  }
+  element('object-info').replaceChildren(...nodes);
+}
+
+hydrateStaticSymbols();
+renderInspectorCard('model', 'Workspace', 'Model properties', 'Select an object in the tree to inspect it, or use + / right-click to create.');
+
 let state: State = { revision: 0, hasProject: false };
 let view: VtkSceneView | null = null;
 let selectedKey: string | null = null;
+let activeAction: string | null = null;
 let displayingField = false;
 let busy = false;
 let importing: XMLHttpRequest | null = null;
 let loading: AbortController | null = null;
 let treePreview: AbortController | null = null;
-// Provisional selection of the open node-set, element-set or surface editor. It is applied to the model only by Apply.
+
+// Provisional selection of the open node-set, element-set or surface editor. Applied to the model only by Apply.
 let meshSelection = new MeshSelection();
 let selectionKey = '';
 let displayedSceneKey = '';
@@ -66,7 +137,6 @@ let selectionMode = 'node';
 let selectionAngle = 30;
 let selectionRectangle = false;
 let selectionQueue: Promise<void> = Promise.resolve();
-// Nodes of every face the server has resolved, to highlight a face selection.
 const faceNodes = new Map<number, readonly number[]>();
 
 async function api(path: string, init: RequestInit = {}): Promise<Response> {
@@ -105,7 +175,10 @@ async function run(task: () => Promise<void>): Promise<void> {
     document.querySelectorAll<HTMLElement>('.web-header,.project-bar,.web-workspace,dialog').forEach(node => { node.inert = false; });
   }
 }
+
 function tab(results: boolean): void {
+  if (results) closeEditor();
+  else closeHistoryDrawer();
   element('prepare-panel').hidden = results;
   element('results-panel').hidden = !results;
   element('prepare-tab').classList.toggle('active', !results);
@@ -113,11 +186,13 @@ function tab(results: boolean): void {
 }
 element('prepare-tab').onclick = () => tab(false);
 element('results-tab').onclick = () => tab(true);
+
 const importDialog = element<HTMLDialogElement>('import-dialog');
 const authDialog = element<HTMLDialogElement>('auth-dialog');
 const projectsDialog = element<HTMLDialogElement>('projects-dialog');
 const emptyViewportHtml = viewport.innerHTML;
 let authenticated = false;
+
 element('open-project').onclick = element('empty-open').onclick = () => importDialog.showModal();
 element('cancel-import').onclick = () => importDialog.close();
 
@@ -134,6 +209,7 @@ function formatBytes(bytes: number): string {
 }
 
 function resetViewportToEmpty(): void {
+  closeEditor();
   loading?.abort(); loading = null;
   treePreview?.abort(); treePreview = null;
   displayedManifest = null;
@@ -150,14 +226,12 @@ function resetViewportToEmpty(): void {
 
 function updateAccountBadge(): void {
   const button = element<HTMLButtonElement>('account-button');
-  if (!authenticated || !state.owner) {
-    button.textContent = 'Sign in';
-    return;
-  }
+  if (!authenticated || !state.owner) { button.textContent = 'Sign in'; return; }
   button.textContent = state.owner.isLocalPilot ? 'Local session' : state.owner.username;
 }
 
 function openAuthDialog(message?: string): void {
+  closeContextMenu();
   const err = element('auth-error');
   err.hidden = !message;
   err.textContent = message ?? '';
@@ -181,6 +255,7 @@ async function persistSelectionKey(key: string | null): Promise<void> {
 }
 
 async function openProjectsDialog(): Promise<void> {
+  closeContextMenu();
   if (!authenticated) { openAuthDialog('Sign in to manage projects.'); return; }
   const data = await (await api('/api/projects')).json() as {
     activeProjectId?: string; projects: ProjectSummary[]; usage: UsageInfo;
@@ -191,6 +266,10 @@ async function openProjectsDialog(): Promise<void> {
   for (const project of data.projects) {
     const item = document.createElement('li');
     item.className = 'project-item' + (project.active ? ' active' : '');
+    const badge = document.createElement('span');
+    badge.className = 'symbol-badge symbol-badge-sm';
+    badge.setAttribute('aria-hidden', 'true');
+    setSymbolBadge(badge, 'project');
     const meta = document.createElement('div');
     meta.className = 'project-item-meta';
     const title = document.createElement('strong');
@@ -198,7 +277,7 @@ async function openProjectsDialog(): Promise<void> {
     const details = document.createElement('span');
     details.textContent = `Rev ${project.revision} · ${project.hasProject ? formatBytes(project.diskBytes) : 'Empty'} · ${project.artifactCount} artifacts`;
     meta.append(title, details);
-    item.append(meta);
+    item.append(badge, meta);
     if (!project.active) {
       const openBtn = document.createElement('button');
       openBtn.type = 'button';
@@ -315,6 +394,8 @@ element('auth-logout').onclick = () => {
     state = { revision: 0, hasProject: false };
     resetViewportToEmpty();
     element('model-tree').innerHTML = '<p class="muted">Sign in to inspect your projects.</p>';
+    renderInspectorCard('model', 'Account', 'Model properties', 'Sign in to inspect or edit a project.');
+    element('object-actions').replaceChildren();
     element('project-name').textContent = 'Signed out';
     element('project-summary').textContent = 'Sign in or create an account to continue.';
     element('revision').textContent = 'No project';
@@ -344,6 +425,235 @@ element<HTMLFormElement>('project-create-form').onsubmit = event => {
   });
 };
 
+// --- Context menu ---
+function closeContextMenu(): void {
+  contextMenu.hidden = true;
+  contextMenu.replaceChildren();
+}
+
+function showContextMenu(x: number, y: number, title: string, actions: ContextualAction[], target: TreeNode): void {
+  if (!actions.length || state.readOnly || !state.hasProject) return;
+  contextMenu.replaceChildren();
+  const heading = document.createElement('div');
+  heading.className = 'context-menu-title';
+  const headingIcon = document.createElement('span');
+  headingIcon.className = 'tree-icon';
+  headingIcon.setAttribute('aria-hidden', 'true');
+  headingIcon.append(createSymbolElement(nodeSymbol(target), 'ppm-symbol'));
+  const headingText = document.createElement('span');
+  headingText.textContent = title;
+  heading.append(headingIcon, headingText);
+  contextMenu.append(heading);
+  for (const item of actions) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('role', 'menuitem');
+    const icon = document.createElement('span');
+    icon.className = 'tree-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.append(createSymbolElement(actionMenuSymbol(item.action), 'ppm-symbol'));
+    const label = document.createElement('span');
+    label.textContent = item.label;
+    button.append(icon, label);
+    if (item.danger) button.className = 'danger';
+    button.onclick = () => {
+      closeContextMenu();
+      openEditor(item.action, target);
+    };
+    contextMenu.append(button);
+  }
+  contextMenu.hidden = false;
+  const rect = contextMenu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+  const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
+  contextMenu.style.left = `${left}px`;
+  contextMenu.style.top = `${top}px`;
+}
+
+window.addEventListener('pointerdown', event => {
+  if (!contextMenu.hidden && !contextMenu.contains(event.target as Node)) closeContextMenu();
+});
+function closeHistoryDrawer(): void {
+  historyDrawer.hidden = true;
+  activeHistorySeries = null;
+}
+element('history-close').onclick = () => closeHistoryDrawer();
+
+window.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  if (!contextMenu.hidden) { closeContextMenu(); return; }
+  if (!historyDrawer.hidden) { closeHistoryDrawer(); return; }
+  if (!editorDrawer.hidden && !importDialog.open && !authDialog.open && !projectsDialog.open) closeEditor();
+});
+
+// --- Non-modal draggable floating editor drawer ---
+let drawerDrag: { pointerId: number; offsetX: number; offsetY: number } | null = null;
+editorHeader.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
+  if (window.matchMedia('(max-width: 800px)').matches) return;
+  const panelRect = editorDrawer.parentElement!.getBoundingClientRect();
+  const drawerRect = editorDrawer.getBoundingClientRect();
+  drawerDrag = { pointerId: event.pointerId, offsetX: event.clientX - drawerRect.left, offsetY: event.clientY - drawerRect.top };
+  editorDrawer.style.left = `${drawerRect.left - panelRect.left}px`;
+  editorDrawer.style.top = `${drawerRect.top - panelRect.top}px`;
+  editorDrawer.style.right = 'auto';
+  try { editorHeader.setPointerCapture(event.pointerId); } catch { /* synthetic */ }
+});
+editorHeader.addEventListener('pointermove', event => {
+  if (!drawerDrag || event.pointerId !== drawerDrag.pointerId) return;
+  const panelRect = editorDrawer.parentElement!.getBoundingClientRect();
+  const drawerRect = editorDrawer.getBoundingClientRect();
+  const minTop = 44;
+  const maxLeft = Math.max(8, panelRect.width - drawerRect.width - 8);
+  const maxTop = Math.max(minTop, panelRect.height - Math.min(drawerRect.height, 140) - 8);
+  const left = Math.max(8, Math.min(event.clientX - panelRect.left - drawerDrag.offsetX, maxLeft));
+  const top = Math.max(minTop, Math.min(event.clientY - panelRect.top - drawerDrag.offsetY, maxTop));
+  editorDrawer.style.left = `${left}px`;
+  editorDrawer.style.top = `${top}px`;
+});
+editorHeader.addEventListener('pointerup', event => {
+  if (!drawerDrag || event.pointerId !== drawerDrag.pointerId) return;
+  if (editorHeader.hasPointerCapture(event.pointerId)) editorHeader.releasePointerCapture(event.pointerId);
+  drawerDrag = null;
+});
+editorHeader.addEventListener('pointercancel', () => { drawerDrag = null; });
+
+function resetDrawerPosition(): void {
+  editorDrawer.style.left = '';
+  editorDrawer.style.top = '';
+  editorDrawer.style.right = '';
+}
+
+function closeEditor(): void {
+  stopAmplitudeEditor?.();
+  stopAmplitudeEditor = null;
+  activeAction = null;
+  selectionKey = '';
+  editorDrawer.hidden = true;
+  editorDrawer.removeAttribute('data-action');
+  editorTabs.hidden = true;
+  editorTabs.replaceChildren();
+  element('editor-fields').replaceChildren();
+  showSelection();
+}
+element('editor-close').onclick = () => closeEditor();
+element('cancel-edit').onclick = () => closeEditor();
+
+function openEditor(actionKind: string, target?: TreeNode): void {
+  if (!state.hasProject || state.readOnly) return;
+  closeContextMenu();
+  const wasClosed = editorDrawer.hidden;
+  tab(false);
+  activeAction = actionKind;
+  editorDrawer.dataset.action = actionKind;
+  setSymbolBadge(editorSymbol, actionSymbol(actionKind));
+  editorCategory.textContent = actionCategory(actionKind);
+  editorTitle.textContent = actionTitle(actionKind, target?.kind === 'collection' ? null : target?.name);
+  renderEditorTabs(actionKind, target);
+  if (wasClosed) resetDrawerPosition();
+  editorDrawer.hidden = false;
+  renderEditor(actionKind, target);
+}
+
+function renderEditorTabs(currentAction: string, target?: TreeNode): void {
+  editorTabs.replaceChildren();
+  const actions = target && target.kind !== 'collection' && target.kind !== 'model' ? itemActions(target) : [];
+  if (actions.length <= 1 || currentAction.endsWith('-add')) {
+    editorTabs.hidden = true;
+    return;
+  }
+  editorTabs.hidden = false;
+  for (const item of actions) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = item.shortLabel ?? item.label;
+    btn.classList.toggle('active', item.action === currentAction);
+    if (item.danger) btn.classList.add('danger');
+    btn.onclick = () => openEditor(item.action, target);
+    editorTabs.append(btn);
+  }
+}
+
+function findTreeNode(key: string | null, nodes: TreeNode[] = state.tree ?? []): TreeNode | undefined {
+  if (!key) return undefined;
+  for (const node of nodes) {
+    if (node.key === key) return node;
+    const child = findTreeNode(key, node.children);
+    if (child) return child;
+  }
+  return undefined;
+}
+
+function requestRegionPreview(node: TreeNode): void {
+  treePreview?.abort();
+  treePreview = null;
+  if (!node.regionKind || !view || selectionEditing()) return;
+  const preview = new AbortController();
+  treePreview = preview;
+  const revision = state.revision;
+  void (async () => {
+    try {
+      const selection = await (await api('/api/workspace/selection?key=' + encodeURIComponent(node.key),
+        { signal: preview.signal })).json() as { nodes: number[] };
+      if (!preview.signal.aborted && selectedKey === node.key && state.revision === revision && !selectionEditing())
+        view?.setSelection('node', selection.nodes, [], [], []);
+    } catch (error) {
+      if (!preview.signal.aborted && selectedKey === node.key && state.revision === revision) {
+        const hint = document.createElement('p');
+        hint.className = 'hint';
+        hint.textContent = 'Preview unavailable: ' + (error instanceof Error ? error.message : String(error));
+        element('object-info').append(hint);
+      }
+    }
+  })();
+}
+
+function updateTreeSelectionHighlight(): void {
+  element('model-tree').querySelectorAll<HTMLElement>('.tree-item-row').forEach(row => {
+    const match = row.dataset.key === selectedKey;
+    row.classList.toggle('selected', match);
+    row.querySelector('.tree-item-btn')?.classList.toggle('selected', match);
+  });
+  element('model-tree').querySelectorAll<HTMLElement>('summary[data-key]').forEach(summary => {
+    summary.classList.toggle('selected', summary.dataset.key === selectedKey);
+  });
+}
+
+function inspect(node: TreeNode, persist = false): void {
+  const changed = selectedKey !== node.key;
+  selectedKey = node.key;
+  if (persist && changed) void persistSelectionKey(selectedKey);
+  updateTreeSelectionHighlight();
+
+  const actions = itemActions(node);
+  const noteText = !actions.length && node.kind !== 'collection' && node.kind !== 'model'
+    ? 'Inspectable object. Dedicated editing is not yet available in this workspace.'
+    : undefined;
+  renderInspectorCard(
+    nodeSymbol(node),
+    nodeCategory(node),
+    node.name,
+    (node.active === false ? 'Inactive · ' : '') + (node.details || node.kind),
+    noteText,
+  );
+
+  const actionsContainer = element('object-actions');
+  actionsContainer.replaceChildren();
+  if (actions.length) {
+    for (const item of actions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = item.shortLabel ?? item.label;
+      btn.dataset.action = item.action;
+      if (item.primary) btn.className = 'primary';
+      else if (item.danger) btn.className = 'danger';
+      btn.disabled = !state.hasProject || !!state.readOnly;
+      btn.onclick = () => openEditor(item.action, node);
+      actionsContainer.append(btn);
+    }
+  }
+}
+
 async function refresh(): Promise<void> {
   const wasReadOnly = state.readOnly;
   state = await (await api('/api/workspace')).json() as State;
@@ -355,119 +665,224 @@ async function refresh(): Promise<void> {
   element('project-name').textContent = summary?.name ?? state.projectName ?? 'Untitled workspace';
   element('project-summary').textContent = summary ? `${summary.nodes.toLocaleString()} nodes · ${summary.elements.toLocaleString()} elements` : 'Open a project or import a volume mesh to begin.';
   element('revision').textContent = state.hasProject ? `Revision ${state.revision}${state.readOnly ? ' · Read-only' : ''}` : 'No project';
-  for (const id of ['save-project', 'export-input', 'apply-edit', 'edit-action', 'result-file', 'result-field', 'deformation', 'show-field'])
+  for (const id of ['save-project', 'export-input', 'export-handoff', 'apply-edit', 'result-file', 'result-dat-file', 'result-field', 'deformation', 'show-field'])
     (element(id) as HTMLButtonElement | HTMLInputElement).disabled = !state.hasProject;
+  document.querySelectorAll<HTMLButtonElement>('.scale-preset-btn').forEach(btn => { btn.disabled = !state.hasProject; });
   if (state.readOnly) {
-    for (const id of ['export-input', 'apply-edit', 'edit-action', 'result-file'])
+    closeEditor();
+    closeHistoryDrawer();
+    for (const id of ['export-input', 'export-handoff', 'apply-edit', 'result-file', 'result-dat-file'])
       (element(id) as HTMLButtonElement | HTMLInputElement).disabled = true;
     if (!wasReadOnly) {
       tab(true);
       element<HTMLInputElement>('mesh-edges').checked = false;
     }
   }
+  renderProvenanceAndHistories();
   element<HTMLButtonElement>('prepare-tab').disabled = !!state.readOnly;
   element('attach-results').hidden = !!state.readOnly;
   element('read-only-results').hidden = !state.readOnly;
   element<HTMLButtonElement>('undo').disabled = !state.canUndo;
   element<HTMLButtonElement>('redo').disabled = !state.canRedo;
+
   const oldField = fieldSelect.value;
   fieldSelect.replaceChildren(new Option('Mesh geometry', ''));
   (state.fields ?? []).forEach((field, index) => fieldSelect.add(new Option(`${field.name} · ${field.component} · step ${field.step}, inc ${field.increment} · t=${field.time}`, String(index))));
   if (Array.from(fieldSelect.options).some(option => option.value === oldField)) fieldSelect.value = oldField;
-  const expanded = new Set(Array.from(element('model-tree').querySelectorAll<HTMLDetailsElement>('details[open]')).map(node => node.dataset.key));
+
   const tree = element('model-tree');
+  const expanded = new Set(Array.from(tree.querySelectorAll<HTMLDetailsElement>('details[open]')).map(node => node.dataset.key));
   const initial = tree.querySelector('details') === null;
   tree.replaceChildren();
+  if (!state.hasProject) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = 'Your model hierarchy will appear here.';
+    tree.append(empty);
+    renderInspectorCard('model', 'Workspace', 'Model properties', 'Open a project or import a mesh to explore and edit the model tree.');
+    element('object-actions').replaceChildren();
+    return;
+  }
   if (state.readOnly) {
     const note = document.createElement('p');
     note.className = 'muted';
     note.textContent = 'Large project open for viewing. Choose a field in Results to inspect the surface.';
     tree.append(note);
+    element('object-actions').replaceChildren();
     return;
   }
+
   function containsSelected(node: TreeNode): boolean {
     if (!selectedKey) return false;
     return node.key === selectedKey || node.children.some(containsSelected);
   }
+
   function append(nodes: TreeNode[], parent: HTMLElement): void {
     for (const node of nodes) {
-      if (node.kind === 'collection' || node.children.length > 0 || node.kind === 'model') {
+      const isBranch = node.kind === 'collection' || node.children.length > 0 || node.kind === 'model';
+      if (isBranch) {
         const details = document.createElement('details');
         details.dataset.key = node.key;
         details.open = (initial ? ['model', 'model/mesh', 'model/materials', 'model/steps'].includes(node.key) : expanded.has(node.key))
           || (restoredSelection && containsSelected(node));
-        const title = document.createElement('summary'); title.textContent = node.name;
-        if (node.editor === 'step') title.onclick = () => { if (!busy) inspect(node, true, true); };
-        title.addEventListener('click', () => { if (node.creator) inspect(node, true, true); });
-        details.append(title); append(node.children, details); parent.append(details);
+        const title = document.createElement('summary');
+        title.dataset.key = node.key;
+        if (node.active === false) title.classList.add('inactive');
+        title.classList.toggle('selected', node.key === selectedKey);
+        const icon = document.createElement('span');
+        icon.className = 'tree-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.append(createSymbolElement(nodeSymbol(node), 'ppm-symbol'));
+        const label = document.createElement('span');
+        label.className = 'tree-label';
+        label.textContent = node.name;
+        title.append(icon, label);
+        if (node.kind === 'collection' && node.children.length > 0) {
+          const count = document.createElement('span');
+          count.className = 'tree-count';
+          count.textContent = String(node.children.length);
+          title.append(count);
+        }
+        const creates = collectionActions(node);
+        if (creates.length > 0) {
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'tree-action-btn tree-add-btn';
+          addBtn.textContent = '+';
+          addBtn.title = creates.length === 1 ? creates[0]!.label : `Add to ${node.name}`;
+          addBtn.setAttribute('aria-label', creates.length === 1 ? creates[0]!.label : `Add to ${node.name}`);
+          addBtn.onclick = event => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (busy) return;
+            if (creates.length === 1) openEditor(creates[0]!.action, node);
+            else {
+              const rect = addBtn.getBoundingClientRect();
+              showContextMenu(rect.right + 4, rect.top, node.name, creates, node);
+            }
+          };
+          title.append(addBtn);
+        }
+        const branchActions = node.editor === 'step' ? itemActions(node) : creates;
+        if (node.editor === 'step') {
+          const moreBtn = document.createElement('button');
+          moreBtn.type = 'button';
+          moreBtn.className = 'tree-action-btn tree-more-btn';
+          moreBtn.textContent = '⋯';
+          moreBtn.title = `Actions for ${node.name}`;
+          moreBtn.setAttribute('aria-label', `Actions for ${node.name}`);
+          moreBtn.onclick = event => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (busy) return;
+            inspect(node, true);
+            const rect = moreBtn.getBoundingClientRect();
+            showContextMenu(rect.right + 4, rect.top, node.name, branchActions, node);
+          };
+          title.append(moreBtn);
+          title.onclick = () => { if (!busy) inspect(node, true); };
+          title.ondblclick = event => {
+            event.preventDefault();
+            if (!busy) { inspect(node, true); openEditor('step-save', node); }
+          };
+        } else if (creates.length > 0) {
+          title.onclick = () => { if (!busy) inspect(node, false); };
+        }
+        if (branchActions.length > 0) {
+          title.oncontextmenu = event => {
+            event.preventDefault();
+            if (busy) return;
+            if (node.editor === 'step') inspect(node, true);
+            showContextMenu(event.clientX, event.clientY, node.name, branchActions, node);
+          };
+        }
+        details.append(title);
+        append(node.children, details);
+        parent.append(details);
       } else {
-        const button = document.createElement('button'); button.textContent = node.name;
+        const row = document.createElement('div');
+        row.className = 'tree-item-row';
+        row.dataset.key = node.key;
+        row.classList.toggle('selected', node.key === selectedKey);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'tree-item-btn';
+        if (node.active === false) button.classList.add('inactive');
+        const icon = document.createElement('span');
+        icon.className = 'tree-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.append(createSymbolElement(nodeSymbol(node), 'ppm-symbol'));
+        const label = document.createElement('span');
+        label.className = 'tree-item-label';
+        label.textContent = node.name;
+        button.append(icon, label);
         button.dataset.key = node.key;
         button.classList.toggle('selected', node.key === selectedKey);
         button.onclick = () => {
           if (busy) return;
-          treePreview?.abort(); treePreview = null;
-          inspect(node, true, true);
-          // Region editors load complete membership themselves. A second preview
-          // duplicates work and can overwrite their provisional selection.
-          if (!node.regionKind || !view || selectionEditing()) return;
-          const preview = new AbortController(); treePreview = preview;
-          const revision = state.revision;
-          void (async () => {
-            try {
-              const selection = await (await api('/api/workspace/selection?key=' + encodeURIComponent(node.key),
-                { signal: preview.signal })).json() as { nodes: number[] };
-              if (!preview.signal.aborted && selectedKey === node.key && state.revision === revision && !selectionEditing())
-                view?.setSelection('node', selection.nodes, [], [], []);
-            } catch (error) {
-              if (!preview.signal.aborted && selectedKey === node.key && state.revision === revision) {
-                const hint = document.createElement('p'); hint.className = 'hint';
-                hint.textContent = 'Preview unavailable: ' + (error instanceof Error ? error.message : String(error));
-                element('object-info').append(hint);
-              }
-            }
-          })();
+          inspect(node, true);
+          requestRegionPreview(node);
         };
-        parent.append(button);
+        const actions = itemActions(node);
+        const primary = primaryItemAction(node);
+        if (primary) {
+          button.ondblclick = () => {
+            if (busy) return;
+            inspect(node, true);
+            openEditor(primary.action, node);
+          };
+        }
+        row.append(button);
+        if (actions.length > 0) {
+          const moreBtn = document.createElement('button');
+          moreBtn.type = 'button';
+          moreBtn.className = 'tree-action-btn tree-more-btn';
+          moreBtn.textContent = '⋯';
+          moreBtn.title = `Actions for ${node.name}`;
+          moreBtn.setAttribute('aria-label', `Actions for ${node.name}`);
+          moreBtn.onclick = event => {
+            event.stopPropagation();
+            if (busy) return;
+            inspect(node, true);
+            const rect = moreBtn.getBoundingClientRect();
+            showContextMenu(rect.right + 4, rect.top, node.name, actions, node);
+          };
+          row.append(moreBtn);
+          row.oncontextmenu = event => {
+            event.preventDefault();
+            if (busy) return;
+            inspect(node, true);
+            showContextMenu(event.clientX, event.clientY, node.name, actions, node);
+          };
+        }
+        parent.append(row);
       }
     }
   }
   append(state.tree ?? [], tree);
-  if (selectedKey) {
-    const walk = (nodes: TreeNode[]): TreeNode[] => nodes.flatMap(node => [node, ...walk(node.children)]);
-    const selected = walk(state.tree ?? []).find(node => node.key === selectedKey);
-    if (selected) inspect(selected, false);
-    else { selectedKey = null; element('object-info').textContent = 'Select an object in the model tree to inspect it.'; renderEditor(); }
-  } else renderEditor();
-}
 
-function inspect(node: TreeNode, navigate = true, persist = false): void {
-  const changed = selectedKey !== node.key;
-  selectedKey = node.key;
-  if (persist && changed) void persistSelectionKey(selectedKey);
-  if (navigate) tab(false);
-  element('model-tree').querySelectorAll('button').forEach(button => button.classList.toggle('selected', button.dataset.key ? button.dataset.key === node.key : button.textContent === node.name));
-  const title = document.createElement('h2'); title.textContent = node.name;
-  const details = document.createElement('p'); details.className = 'muted'; details.textContent = node.details || node.kind;
-  element('object-info').replaceChildren(title, details);
-  const target = node.editor === 'material' ? 'material-save' : node.kind === 'section' ? 'section-assign' : node.editor === 'force' ? 'force-save'
-    : node.editor === 'step' ? 'step-save' : node.editor === 'amplitude' ? 'amplitude-save' : node.creator === 'amplitude' ? 'amplitude-add'
-    : node.editor === 'boundary' ? 'boundary-save' : node.creator === 'boundary' ? 'boundary-add'
-    : node.editor === 'node-set' ? 'nodeset-save' : node.creator === 'node-set' ? 'nodeset-add'
-    : node.editor === 'element-set' ? 'elementset-save' : node.creator === 'element-set' ? 'elementset-add'
-    : node.editor === 'surface' ? 'surface-save' : node.creator === 'surface' ? 'surface-add' : node.creator === 'material' ? 'material-add' : node.creator === 'step' ? 'step-add' : null;
-  if (target) { action.value = target; renderEditor(node); }
-  else {
-    const note = document.createElement('p'); note.className = 'hint'; note.textContent = 'This object is inspectable. Its full editor is not available in this web pilot.';
-    element('object-info').append(note);
-    renderEditor();
+  if (selectedKey) {
+    const selected = findTreeNode(selectedKey);
+    if (selected) inspect(selected, false);
+    else {
+      selectedKey = null;
+      renderInspectorCard('model', 'Workspace', 'Model properties', 'Select an object in the tree to inspect it, or use + / right-click to create.');
+      element('object-actions').replaceChildren();
+    }
+  } else {
+    renderInspectorCard('model', 'Workspace', 'Model properties', 'Select an object in the tree to inspect it, or use + / right-click to create.');
+    element('object-actions').replaceChildren();
   }
 }
 
-function renderEditor(selected?: TreeNode): void {
-  stopAmplitudeEditor?.(); stopAmplitudeEditor = null;
-  const parent = element('editor-fields'); parent.replaceChildren();
-  element<HTMLButtonElement>('apply-edit').disabled = !state.hasProject;
+function renderEditor(kind: string, selected?: TreeNode): void {
+  stopAmplitudeEditor?.();
+  stopAmplitudeEditor = null;
+  const parent = element('editor-fields');
+  parent.replaceChildren();
+  const applyButton = element<HTMLButtonElement>('apply-edit');
+  applyButton.disabled = !state.hasProject;
+
   function input(name: string, label: string, value: string | number = '', type = 'text', container: HTMLElement = parent): HTMLInputElement {
     const wrapper = document.createElement('label'); wrapper.className = 'field'; wrapper.textContent = label;
     const control = document.createElement('input'); control.name = name; control.required = true; control.type = type; control.value = String(value);
@@ -477,14 +892,16 @@ function renderEditor(selected?: TreeNode): void {
   function select(name: string, label: string, options: string[], value?: string, container: HTMLElement = parent): HTMLSelectElement {
     const wrapper = document.createElement('label'); wrapper.className = 'field'; wrapper.textContent = label;
     const control = document.createElement('select'); control.name = name; control.required = true;
-    options.forEach(option => control.add(new Option(option, option))); if (value) control.value = value;
+    options.forEach(option => control.add(new Option(option, option))); if (value && options.includes(value)) control.value = value;
     wrapper.append(control); container.append(wrapper); return control;
   }
-  const kind = action.value;
-  if (kind.startsWith('step-')) {
-    renderStepEditor(parent, kind, state.steps ?? [], selected, state.stepEditingError, element<HTMLButtonElement>('apply-edit'));
+
+  if (isStaticAuthoringAction(kind)) {
+    renderStaticAuthoringEditor(parent, kind, state, selected, applyButton);
+  } else if (kind.startsWith('step-')) {
+    renderStepEditor(parent, kind, state.steps ?? [], selected, state.stepEditingError, applyButton);
   } else if (kind.startsWith('amplitude-')) {
-    stopAmplitudeEditor = renderAmplitudeEditor(parent, kind, state, selected, api, () => state.revision, element<HTMLButtonElement>('apply-edit'));
+    stopAmplitudeEditor = renderAmplitudeEditor(parent, kind, state, selected, api, () => state.revision, applyButton);
   } else if (kind.startsWith('boundary-')) {
     const chosen = state.supports?.find(item => item.name === selected?.name && item.step === selected?.step) ?? state.supports?.[0];
     const steps = select('step', 'Analysis step', (state.steps ?? []).map(item => item.name), selected?.step ?? chosen?.step);
@@ -494,7 +911,7 @@ function renderEditor(selected?: TreeNode): void {
     const details = () => {
       panel.replaceChildren();
       const current = kind === 'boundary-add' ? undefined : state.supports?.find(item => item.step === steps.value && item.name === names.value);
-      element<HTMLButtonElement>('apply-edit').disabled = !state.hasProject || (kind !== 'boundary-add' && !current) || (kind === 'boundary-save' && !!current?.editingError);
+      applyButton.disabled = !state.hasProject || (kind !== 'boundary-add' && !current) || (kind === 'boundary-save' && !!current?.editingError);
       if (kind === 'boundary-remove') {
         const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = 'Remove this support from this step. Undo restores it.'; panel.append(hint); return;
       }
@@ -528,10 +945,19 @@ function renderEditor(selected?: TreeNode): void {
   } else if (kind === 'material-remove') {
     const assigned = new Set((state.sections ?? []).map(item => item.material.toLowerCase()));
     const unused = (state.materialIdentities ?? []).filter(item => !assigned.has(item.name.toLowerCase()));
-    select('name', 'Unused material', unused.map(item => item.name), selected?.name);
-    const hint = document.createElement('p'); hint.className = 'hint';
-    hint.textContent = unused.length ? 'Remove this unused material. Undo restores it.' : 'All materials are assigned. Reassign their sections before removal.';
-    parent.append(hint);
+    const targetInUse = selected?.editor === 'material' && assigned.has(selected.name.toLowerCase());
+    if (targetInUse) {
+      const hint = document.createElement('p'); hint.className = 'hint';
+      hint.textContent = `${selected!.name} is assigned to a section. Reassign its sections before removal.`;
+      parent.append(hint);
+      applyButton.disabled = true;
+    } else {
+      select('name', 'Unused material', unused.map(item => item.name), selected?.name);
+      const hint = document.createElement('p'); hint.className = 'hint';
+      hint.textContent = unused.length ? 'Remove this unused material. Undo restores it.' : 'All materials are assigned. Reassign their sections before removal.';
+      parent.append(hint);
+      applyButton.disabled = unused.length === 0;
+    }
   } else if (kind === 'material-rename') {
     const materials = state.materialIdentities ?? [];
     select('name', 'Material', materials.map(item => item.name), selected?.name);
@@ -548,14 +974,18 @@ function renderEditor(selected?: TreeNode): void {
     input('e', 'Elastic modulus', kind === 'material-save' ? material?.youngsModulus ?? 210000 : 210000, 'number');
     input('nu', 'Poisson ratio', kind === 'material-save' ? material?.poissonsRatio ?? .3 : .3, 'number');
   } else if (kind === 'section-assign') {
-    select('name', 'Solid section', (state.sections ?? []).map(item => item.section), selected?.name);
-    select('region', 'Material', (state.materials ?? []).map(item => item.name));
+    const chosenSection = state.sections?.find(item => item.section === selected?.name) ?? state.sections?.[0];
+    const secSelect = select('name', 'Solid section', (state.sections ?? []).map(item => item.section), chosenSection?.section);
+    const matSelect = select('region', 'Material', (state.materials ?? []).map(item => item.name), chosenSection?.material);
+    secSelect.onchange = () => {
+      const cur = state.sections?.find(item => item.section === secSelect.value);
+      if (cur) matSelect.value = cur.material;
+    };
   } else if (kind === 'section-add') {
     input('name', 'Section name', 'New-section');
     select('material', 'Material', (state.materialIdentities ?? []).map(item => item.name));
     const regions = state.sectionRegions ?? [];
     const region = select('region', 'Part or element set', []);
-    // Parts and element sets may share a name, so the option value carries the region type.
     regions.forEach(item => region.add(new Option(`${item.name} · ${item.regionType === 'PartName' ? 'part' : 'element set'} · ${item.elements} elements`, `${item.regionType}:${item.name}`)));
   } else if (kind === 'section-rename') {
     select('name', 'Solid section', (state.sections ?? []).map(item => item.section), selected?.name);
@@ -572,11 +1002,21 @@ function renderEditor(selected?: TreeNode): void {
     const update = () => { stateControl.value = sections.find(item => item.section === control.value)?.active ? 'Inactive' : 'Active'; };
     control.onchange = update; update();
   } else if (kind === 'nodeset-remove' || kind === 'elementset-remove' || kind === 'surface-remove') {
-    const unused = (kind === 'nodeset-remove' ? state.nodeSets ?? [] : kind === 'surface-remove' ? state.surfaces ?? [] : state.elementSets ?? []).filter(set => set.dependents.length === 0);
-    select('name', kind === 'nodeset-remove' ? 'Unused node set' : kind === 'surface-remove' ? 'Unused surface' : 'Unused element set', unused.map(set => set.name), selected?.name);
-    const hint = document.createElement('p'); hint.className = 'hint';
-    hint.textContent = unused.length ? 'Remove this unused region. Undo restores its identity and membership.' : 'All regions are referenced. Reassign their definitions before removal.';
-    parent.append(hint);
+    const list = kind === 'nodeset-remove' ? state.nodeSets ?? [] : kind === 'surface-remove' ? state.surfaces ?? [] : state.elementSets ?? [];
+    const unused = list.filter(set => set.dependents.length === 0);
+    const selectedItem = selected ? list.find(set => set.name === selected.name) : undefined;
+    if (selectedItem && selectedItem.dependents.length > 0) {
+      const hint = document.createElement('p'); hint.className = 'hint';
+      hint.textContent = `${selectedItem.name} is referenced by: ${selectedItem.dependents.join(', ')}. Reassign those definitions before removal.`;
+      parent.append(hint);
+      applyButton.disabled = true;
+    } else {
+      select('name', kind === 'nodeset-remove' ? 'Unused node set' : kind === 'surface-remove' ? 'Unused surface' : 'Unused element set', unused.map(set => set.name), selected?.name);
+      const hint = document.createElement('p'); hint.className = 'hint';
+      hint.textContent = unused.length ? 'Remove this unused region. Undo restores its identity and membership.' : 'All regions are referenced. Reassign their definitions before removal.';
+      parent.append(hint);
+      applyButton.disabled = unused.length === 0;
+    }
   } else if (selectionTarget()) {
     const target = selectionTarget()!;
     const noun = target === 'nodes' ? 'Node set' : target === 'elements' ? 'Element set' : 'Surface';
@@ -584,7 +1024,6 @@ function renderEditor(selected?: TreeNode): void {
     let existing: string | null = null;
     if (kind.endsWith('-add')) input('name', `${noun} name`, 'New-set');
     else {
-      // Node-based surfaces are edited through their node set, so only element-face surfaces are offered.
       const sets = target === 'nodes' ? state.summary?.nodeSets ?? [] : target === 'elements' ? (state.elementSets ?? []).map(item => item.name)
         : (state.surfaces ?? []).filter(item => item.type === 'Element').map(item => item.name);
       const control = select('name', noun, sets, selected?.name && sets.includes(selected.name) ? selected.name : undefined);
@@ -622,29 +1061,15 @@ function renderEditor(selected?: TreeNode): void {
   if (!selectionEditing()) selectionKey = '';
   showSelection();
 }
-action.onchange = () => {
-  const find = (nodes: TreeNode[]): TreeNode | undefined => {
-    for (const node of nodes) { if (node.key === selectedKey) return node; const child = find(node.children); if (child) return child; }
-    return undefined;
-  };
-  const selected = find(state.tree ?? []);
-  const related = action.value === 'amplitude-assign' ? selected?.editor === 'boundary' || selected?.editor === 'force'
-    : action.value.startsWith('amplitude-') ? selected?.editor === 'amplitude'
-    : action.value.startsWith('step-') ? selected?.editor === 'step'
-    : action.value.startsWith('boundary-') && selected?.editor === 'boundary';
-  renderEditor(related ? selected : undefined);
-};
 
 /** What the open editor collects, or null when no selection editor is open. */
 function selectionTarget(): 'nodes' | 'elements' | 'faces' | null {
-  if (!state.hasProject) return null;
-  if (action.value === 'nodeset-remove' || action.value === 'elementset-remove' || action.value === 'surface-remove') return null;
-  return action.value.startsWith('nodeset-') ? 'nodes' : action.value.startsWith('elementset-') ? 'elements'
-    : action.value.startsWith('surface-') ? 'faces' : null;
+  if (!state.hasProject || !activeAction) return null;
+  if (activeAction === 'nodeset-remove' || activeAction === 'elementset-remove' || activeAction === 'surface-remove') return null;
+  return activeAction.startsWith('nodeset-') ? 'nodes' : activeAction.startsWith('elementset-') ? 'elements'
+    : activeAction.startsWith('surface-') ? 'faces' : null;
 }
-function selectionEditing(): boolean {
-  return selectionTarget() !== null;
-}
+function selectionEditing(): boolean { return selectionTarget() !== null; }
 function selectionNoun(count: number): string {
   const target = selectionTarget();
   return (target === 'elements' ? 'element' : target === 'faces' ? 'face' : 'node') + (count === 1 ? '' : 's');
@@ -652,7 +1077,6 @@ function selectionNoun(count: number): string {
 function selectionPath(route: string): string {
   return `/api/workspace/mesh-selection/${selectionTarget() ?? 'nodes'}/${route}`;
 }
-/** Draw the provisional selection in the viewport and report its size. */
 function showSelection(): void {
   const editing = selectionEditing();
   const target = selectionTarget();
@@ -664,7 +1088,6 @@ function showSelection(): void {
   const undo = document.getElementById('selection-undo') as HTMLButtonElement | null;
   if (undo) undo.disabled = !meshSelection.canUndo;
 }
-/** Selection requests run in order without locking the page; a failure leaves the selection as it was. */
 function selectionTask(task: () => Promise<void>, readOnly = false): void {
   selectionQueue = selectionQueue.then(async () => {
     if (busy && !readOnly) return;
@@ -680,7 +1103,6 @@ async function selectedIds(route: string, body?: object): Promise<number[]> {
   reply.faceNodes?.forEach((nodes, index) => faceNodes.set(reply.ids[index]!, nodes));
   return reply.ids;
 }
-/** Start a fresh provisional selection whenever the edited set or the project revision changes. */
 function renderSelectionKey(key: string, existingSet: string | null): void {
   if (key === selectionKey) return;
   selectionKey = key;
@@ -715,7 +1137,6 @@ function renderSelectionControls(parent: HTMLElement): void {
   const update = () => {
     selectionMode = mode.value;
     angleLabel.hidden = !selectionMode.endsWith('-angle');
-    // The full-mesh rectangle query resolves nodes, elements and parts; edges and faces need a picked point.
     rectangle.disabled = !['node', 'element', 'part'].includes(selectionMode);
     if (rectangle.disabled) selectionRectangle = false;
     rectangle.checked = selectionRectangle;
@@ -774,7 +1195,6 @@ async function rectangleSelection(startX: number, startY: number, endX: number, 
   status.textContent = `Rectangle resolved ${ids.length.toLocaleString()} ${selectionNoun(ids.length)} in the full mesh.`;
 }
 function requireUndeformed(): void {
-  // Picks are resolved against the stored mesh; a displaced display would select the wrong nodes.
   if (displayingField && Number(element<HTMLInputElement>('deformation').value) !== 0)
     throw new Error('Display the mesh geometry, or set the displacement scale to 0, before selecting on the mesh.');
 }
@@ -786,12 +1206,11 @@ function drawRubberBand(x: number, y: number): void {
   rubberBand.style.left = `${Math.min(press.x, x)}px`; rubberBand.style.top = `${Math.min(press.y, y)}px`;
   rubberBand.style.width = `${Math.abs(x - press.x)}px`; rubberBand.style.height = `${Math.abs(y - press.y)}px`;
 }
-// Capture phase: a rectangle drag must reach us before the camera interactor starts rotating.
 viewport.addEventListener('pointerdown', event => {
   if (!selectionEditing() || event.button !== 0 || busy || !view) return;
   press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, rectangle: selectionRectangle, operation: selectionOperation(event) };
   if (!press.rectangle) return;
-  try { viewport.setPointerCapture(event.pointerId); } catch { /* Synthetic test events have no active pointer. */ }
+  try { viewport.setPointerCapture(event.pointerId); } catch { /* synthetic */ }
   rubberBand.hidden = false; drawRubberBand(event.clientX, event.clientY);
   event.preventDefault(); event.stopImmediatePropagation();
 }, true);
@@ -810,17 +1229,18 @@ viewport.addEventListener('pointerup', event => {
     event.preventDefault(); event.stopImmediatePropagation();
     if (moved) { selectionTask(() => rectangleSelection(current.x, current.y, event.clientX, event.clientY, current.operation)); return; }
   }
-  // A press that moved without rectangle mode was a camera rotation, not a pick.
   if (!moved) selectionTask(() => pickSelection(event.clientX, event.clientY, current.operation));
 }, true);
 viewport.addEventListener('pointercancel', () => { press = null; rubberBand.hidden = true; }, true);
 
 element<HTMLFormElement>('edit-form').onsubmit = event => {
   event.preventDefault();
+  if (!activeAction) return;
+  const currentAction = activeAction;
   void run(async () => {
     status.textContent = 'Validating model edit…';
     const data = new FormData(element<HTMLFormElement>('edit-form'));
-    const edit: Record<string, unknown> = { action: action.value };
+    const edit: Record<string, unknown> = { action: currentAction };
     for (const [name, value] of data.entries()) {
       if (name === 'nodes') {
         const tokens = String(value).trim().split(/[\s,;]+/);
@@ -828,15 +1248,15 @@ element<HTMLFormElement>('edit-form').onsubmit = event => {
         edit.nodes = tokens.map(Number);
       } else edit[name] = ['e', 'nu', 'f1', 'f2', 'f3'].includes(name) ? Number(value) : String(value);
     }
-    if (String(edit.action).startsWith('step-')) {
-      const mutation = stepMutation(element<HTMLFormElement>('edit-form'), String(edit.action), state.steps ?? []);
+    if (currentAction.startsWith('step-')) {
+      const mutation = stepMutation(element<HTMLFormElement>('edit-form'), currentAction, state.steps ?? []);
       for (const key of Object.keys(edit)) delete edit[key]; Object.assign(edit, mutation);
     }
-    if (edit.action === 'amplitude-add' || edit.action === 'amplitude-save') {
+    if (currentAction === 'amplitude-add' || currentAction === 'amplitude-save') {
       edit.points = parseAmplitudeRows(String(edit.amplitudeRows)); delete edit.amplitudeRows;
       edit.shiftX = Number(edit.shiftX); edit.shiftY = Number(edit.shiftY);
     }
-    if (edit.action === 'boundary-add' || edit.action === 'boundary-save') {
+    if (currentAction === 'boundary-add' || currentAction === 'boundary-save') {
       edit.dofs = edit.boundaryKind === 'Fixed' ? [] : Array.from({ length: 6 }, (_, index) => {
         const mode = String(edit['dofMode' + index]);
         const value = mode === 'Prescribed' ? Number(edit['dofValue' + index]) : null;
@@ -845,128 +1265,154 @@ element<HTMLFormElement>('edit-form').onsubmit = event => {
       });
       for (const key of Object.keys(edit)) if (key.startsWith('dofMode') || key.startsWith('dofValue')) delete edit[key];
     }
-    if (selectionTarget()) {
+    if (isStaticAuthoringAction(currentAction)) {
+      const { payload, nextSelectedKey } = staticAuthoringPayload(element<HTMLFormElement>('edit-form'), currentAction);
+      await json('/api/workspace/edit', payload);
+      selectedKey = nextSelectedKey;
+    } else if (selectionTarget()) {
       if (meshSelection.count === 0) throw new Error(`Select at least one ${selectionNoun(1)} in the viewport or by ID first.`);
       edit[{ nodes: 'nodes', elements: 'elements', faces: 'faces' }[selectionTarget()!]] = meshSelection.ids;
       if (selectionTarget() === 'nodes') {
         const nodeIds = meshSelection.ids.join(',');
-        if (edit.action === 'nodeset-add') await json('/api/workspace/commands/nodeset/create', {
-          operationId: crypto.randomUUID(), expectedRevision: state.revision, name: edit.name, nodeIds,
-        });
-        else {
+        if (currentAction === 'nodeset-add') {
+          await json('/api/workspace/commands/nodeset/create', { operationId: crypto.randomUUID(), expectedRevision: state.revision, name: edit.name, nodeIds });
+          selectedKey = `model/mesh/node-sets/${encodeURIComponent(String(edit.name))}`;
+        } else {
           const set = state.nodeSets?.find(item => item.name === edit.name);
           if (!set) throw new Error('Refresh and select an existing node set.');
-          await json('/api/workspace/commands/nodeset/update', {
-            operationId: crypto.randomUUID(), expectedRevision: state.revision, nodeSetId: set.id, newName: edit.newName, nodeIds,
-          });
+          await json('/api/workspace/commands/nodeset/update', { operationId: crypto.randomUUID(), expectedRevision: state.revision, nodeSetId: set.id, newName: edit.newName, nodeIds });
+          selectedKey = `model/mesh/node-sets/${encodeURIComponent(String(edit.newName ?? edit.name))}`;
         }
       } else if (selectionTarget() === 'elements') {
         const elementIds = meshSelection.ids.join(',');
-        if (edit.action === 'elementset-add') await json('/api/workspace/commands/elementset/create', {
-          operationId: crypto.randomUUID(), expectedRevision: state.revision, name: edit.name, elementIds,
-        });
-        else {
+        if (currentAction === 'elementset-add') {
+          await json('/api/workspace/commands/elementset/create', { operationId: crypto.randomUUID(), expectedRevision: state.revision, name: edit.name, elementIds });
+          selectedKey = `model/mesh/element-sets/${encodeURIComponent(String(edit.name))}`;
+        } else {
           const set = state.elementSets?.find(item => item.name === edit.name);
           if (!set) throw new Error('Refresh and select an existing element set.');
           await json('/api/workspace/commands/elementset/update', {
             operationId: crypto.randomUUID(), expectedRevision: state.revision, elementSetId: set.id, newName: edit.newName,
             elementIds: elementIds === initialSelectionExpression ? undefined : elementIds,
           });
+          selectedKey = `model/mesh/element-sets/${encodeURIComponent(String(edit.newName ?? edit.name))}`;
         }
       } else {
         const faceIds = meshSelection.ids.join(',');
-        if (edit.action === 'surface-add') await json('/api/workspace/commands/surface/create', {
-          operationId: crypto.randomUUID(), expectedRevision: state.revision, name: edit.name, faceIds,
-        });
-        else {
+        if (currentAction === 'surface-add') {
+          await json('/api/workspace/commands/surface/create', { operationId: crypto.randomUUID(), expectedRevision: state.revision, name: edit.name, faceIds });
+          selectedKey = `model/mesh/surfaces/${encodeURIComponent(String(edit.name))}`;
+        } else {
           const surface = state.surfaces?.find(item => item.name === edit.name);
           if (!surface) throw new Error('Refresh and select an existing surface.');
           await json('/api/workspace/commands/surface/update', {
             operationId: crypto.randomUUID(), expectedRevision: state.revision, surfaceId: surface.id, newName: edit.newName,
             faceIds: faceIds === initialSelectionExpression ? undefined : faceIds,
           });
+          selectedKey = `model/mesh/surfaces/${encodeURIComponent(String(edit.newName ?? edit.name))}`;
         }
       }
-      selectionKey = ''; selectedKey = null;
-    } else if (edit.action === 'nodeset-remove') {
+      selectionKey = '';
+    } else if (currentAction === 'nodeset-remove') {
       const set = state.nodeSets?.find(item => item.name === edit.name);
       if (!set) throw new Error('Refresh and select an existing node set.');
       await json('/api/workspace/commands/nodeset/remove', { operationId: crypto.randomUUID(), expectedRevision: state.revision, nodeSetId: set.id });
       selectedKey = null;
-    } else if (edit.action === 'elementset-remove') {
+    } else if (currentAction === 'elementset-remove') {
       const set = state.elementSets?.find(item => item.name === edit.name);
       if (!set) throw new Error('Refresh and select an existing element set.');
       await json('/api/workspace/commands/elementset/remove', { operationId: crypto.randomUUID(), expectedRevision: state.revision, elementSetId: set.id });
       selectedKey = null;
-    } else if (edit.action === 'surface-remove') {
+    } else if (currentAction === 'surface-remove') {
       const surface = state.surfaces?.find(item => item.name === edit.name);
       if (!surface) throw new Error('Refresh and select an existing surface.');
       await json('/api/workspace/commands/surface/remove', { operationId: crypto.randomUUID(), expectedRevision: state.revision, surfaceId: surface.id });
       selectedKey = null;
-    } else if (edit.action === 'material-add') {
+    } else if (currentAction === 'material-save') {
+      const material = state.materials?.find(item => item.name === edit.name);
+      await json('/api/workspace/commands/material', {
+        operationId: crypto.randomUUID(), expectedRevision: state.revision, materialId: material?.id,
+        materialName: edit.name, youngsModulus: edit.e, poissonsRatio: edit.nu,
+      });
+      selectedKey = `model/materials/${encodeURIComponent(String(edit.name))}`;
+    } else if (currentAction === 'material-rename') {
+      const material = state.materialIdentities?.find(item => item.name === edit.name);
+      if (!material) throw new Error('Refresh and select an existing material.');
+      await json('/api/workspace/commands/material/rename', {
+        operationId: crypto.randomUUID(), expectedRevision: state.revision, materialId: material.id, newName: edit.newName,
+      });
+      selectedKey = `model/materials/${encodeURIComponent(String(edit.newName))}`;
+    } else if (currentAction === 'material-add') {
       await json('/api/workspace/commands/material/create', {
         operationId: crypto.randomUUID(), expectedRevision: state.revision,
         name: edit.name, youngsModulus: edit.e, poissonsRatio: edit.nu,
       });
-    } else if (edit.action === 'material-save') {
-      const material = state.materials?.find(item => item.name === edit.name);
-      if (!material) throw new Error('Refresh and select an existing material.');
-      await json('/api/workspace/commands/material', {
-        operationId: crypto.randomUUID(), expectedRevision: state.revision,
-        materialId: material.id, youngsModulus: edit.e, poissonsRatio: edit.nu,
-      });
-    } else if (edit.action === 'material-rename') {
+      selectedKey = `model/materials/${encodeURIComponent(String(edit.name))}`;
+    } else if (currentAction === 'material-remove') {
       const material = state.materialIdentities?.find(item => item.name === edit.name);
-      if (!material) throw new Error('Refresh and select an existing material.');
-      await json('/api/workspace/commands/material/rename', {
-        operationId: crypto.randomUUID(), expectedRevision: state.revision,
-        materialId: material.id, newName: edit.newName,
+      if (!material) throw new Error('Refresh and select an existing unused material.');
+      await json('/api/workspace/commands/material/remove', {
+        operationId: crypto.randomUUID(), expectedRevision: state.revision, materialId: material.id,
       });
       selectedKey = null;
-    } else if (edit.action === 'material-remove' || edit.action === 'section-assign') {
-      const material = state.materialIdentities?.find(item => item.name === (edit.action === 'material-remove' ? edit.name : edit.region));
+    } else if (currentAction === 'section-assign') {
+      const material = state.materialIdentities?.find(item => item.name === edit.region);
       if (!material) throw new Error('Refresh and select an existing material.');
-      const command = { operationId: crypto.randomUUID(), expectedRevision: state.revision, materialId: material.id };
-      if (edit.action === 'material-remove') {
-        await json('/api/workspace/commands/material/remove', command);
-        selectedKey = null;
-      } else {
-        const section = state.sections?.find(item => item.section === edit.name);
-        if (!section) throw new Error('Refresh and select an existing section.');
-        await json('/api/workspace/commands/material/assign', { ...command, sectionId: section.id });
+      const section = state.sections?.find(item => item.section === edit.name);
+      await json('/api/workspace/commands/material/assign', {
+        operationId: crypto.randomUUID(), expectedRevision: state.revision, sectionId: section?.id,
+        sectionName: edit.name, materialId: material.id,
+      });
+      selectedKey = `model/sections/${encodeURIComponent(String(edit.name))}`;
+    } else if (currentAction === 'section-add') {
+      const material = state.materialIdentities?.find(item => item.name === edit.material);
+      if (!material) throw new Error('Refresh and select an existing material.');
+      const [regionType, ...regionParts] = String(edit.region ?? '').split(':');
+      await json('/api/workspace/commands/section/create', {
+        operationId: crypto.randomUUID(), expectedRevision: state.revision,
+        name: edit.name, materialId: material.id, regionType, region: regionParts.join(':'),
+      });
+      selectedKey = `model/sections/${encodeURIComponent(String(edit.name))}`;
+    } else if (currentAction === 'section-rename') {
+      const section = state.sections?.find(item => item.section === edit.name);
+      if (!section) throw new Error('Refresh and select an existing solid section.');
+      await json('/api/workspace/commands/section/rename', {
+        operationId: crypto.randomUUID(), expectedRevision: state.revision, sectionId: section.id, newName: edit.newName,
+      });
+      selectedKey = `model/sections/${encodeURIComponent(String(edit.newName))}`;
+    } else if (currentAction === 'section-active') {
+      const section = state.sections?.find(item => item.section === edit.name);
+      if (!section) throw new Error('Refresh and select an existing solid section.');
+      await json('/api/workspace/commands/section/active', {
+        operationId: crypto.randomUUID(), expectedRevision: state.revision, sectionId: section.id, active: edit.active === 'Active',
+      });
+      selectedKey = `model/sections/${encodeURIComponent(String(edit.name))}`;
+    } else if (currentAction === 'section-remove') {
+      const section = state.sections?.find(item => item.section === edit.name);
+      if (!section) throw new Error('Refresh and select an existing solid section.');
+      await json('/api/workspace/commands/section/remove', {
+        operationId: crypto.randomUUID(), expectedRevision: state.revision, sectionId: section.id,
+      });
+      selectedKey = null;
+    } else {
+      await json('/api/workspace/edit', edit);
+    }
+
+    if (!isStaticAuthoringAction(currentAction)) {
+      if (currentAction.startsWith('step-')) {
+        selectedKey = currentAction === 'step-remove' ? null : `model/steps/${encodeURIComponent(String(currentAction === 'step-copy-conditions' ? edit.targetStep : currentAction === 'step-duplicate' ? edit.newName : currentAction === 'step-add' || currentAction === 'step-save' ? edit.name : edit.step))}`;
+      } else if (currentAction === 'amplitude-assign') {
+        selectedKey = `model/steps/${encodeURIComponent(String(edit.step))}/${edit.targetKind === 'Support' ? 'bcs' : 'loads'}/${encodeURIComponent(String(edit.name))}`;
+      } else if (currentAction.startsWith('amplitude-')) {
+        selectedKey = currentAction === 'amplitude-remove' ? null : `model/amplitudes/${encodeURIComponent(String(edit.newName ?? edit.name))}`;
+      } else if (currentAction.startsWith('boundary-') || currentAction === 'support-add') {
+        selectedKey = currentAction === 'boundary-remove' ? null : `model/steps/${encodeURIComponent(String(edit.step))}/bcs/${encodeURIComponent(String(edit.newName ?? edit.name))}`;
+      } else if (currentAction.startsWith('force-')) {
+        selectedKey = `model/steps/${encodeURIComponent(String(edit.step))}/loads/${encodeURIComponent(String(edit.name))}`;
       }
-    } else if (typeof edit.action === 'string' && edit.action.startsWith('section-')) {
-      const base = { operationId: crypto.randomUUID(), expectedRevision: state.revision };
-      if (edit.action === 'section-add') {
-        const material = state.materialIdentities?.find(item => item.name === edit.material);
-        const [regionType, ...rest] = String(edit.region ?? '').split(':');
-        if (!material || rest.length === 0) throw new Error('Select an existing material and region.');
-        await json('/api/workspace/commands/section/create', { ...base, name: edit.name, materialId: material.id, regionType, region: rest.join(':') });
-      } else {
-        const section = state.sections?.find(item => item.section === edit.name);
-        if (!section) throw new Error('Refresh and select an existing section.');
-        if (edit.action === 'section-rename') await json('/api/workspace/commands/section/rename', { ...base, sectionId: section.id, newName: edit.newName });
-        else if (edit.action === 'section-remove') await json('/api/workspace/commands/section/remove', { ...base, sectionId: section.id });
-        else await json('/api/workspace/commands/section/active', { ...base, sectionId: section.id, active: edit.active === 'Active' });
-        selectedKey = null;
-      }
-    } else await json('/api/workspace/edit', edit);
-    if (String(edit.action).startsWith('step-')) {
-      selectedKey = edit.action === 'step-remove' ? null : `model/steps/${encodeURIComponent(String(edit.action === 'step-copy-conditions' ? edit.targetStep : edit.action === 'step-duplicate' ? edit.newName : edit.action === 'step-add' || edit.action === 'step-save' ? edit.name : edit.step))}`;
-      if (!selectedKey) element('object-info').textContent = 'Select an object in the model tree to inspect it.';
     }
-    if (edit.action === 'amplitude-assign') {
-      selectedKey = `model/steps/${encodeURIComponent(String(edit.step))}/${edit.targetKind === 'Support' ? 'bcs' : 'loads'}/${encodeURIComponent(String(edit.name))}`;
-    } else if (String(edit.action).startsWith('amplitude-')) {
-      selectedKey = edit.action === 'amplitude-remove' ? null : `model/amplitudes/${encodeURIComponent(String(edit.newName ?? edit.name))}`;
-      if (!selectedKey) element('object-info').textContent = 'Select an object in the model tree to inspect it.';
-    }
-    if (String(edit.action).startsWith('boundary-')) {
-      selectedKey = edit.action === 'boundary-remove' ? null : `model/steps/${encodeURIComponent(String(edit.step))}/bcs/${encodeURIComponent(String(edit.newName ?? edit.name))}`;
-      if (!selectedKey) element('object-info').textContent = 'Select an object in the model tree to inspect it.';
-    }
-    // These edits never change the mesh, so the loaded 3D scene stays as it is: no reload, no camera reset.
-    // Only a displayed result field is replaced, because the edit discarded the results it came from.
+
+    closeEditor();
     const showedField = displayingField;
     fieldSelect.value = '';
     await refresh();
@@ -974,6 +1420,7 @@ element<HTMLFormElement>('edit-form').onsubmit = event => {
     status.textContent = `Saved model revision ${state.revision}. Previous results cleared.`;
   });
 };
+
 element<HTMLFormElement>('import-form').onsubmit = event => {
   event.preventDefault();
   const file = element<HTMLInputElement>('import-file').files?.[0]; if (!file) return;
@@ -995,9 +1442,16 @@ element<HTMLFormElement>('import-form').onsubmit = event => {
     const list = element('import-warnings'); list.replaceChildren();
     for (const message of warnings) { const item = document.createElement('li'); item.textContent = message; list.append(item); }
     report.hidden = warnings.length === 0; report.open = warnings.length > 0;
+    closeEditor();
     selectedKey = null; fieldSelect.value = '';
-    await refresh(); await displayScene(); status.textContent = warnings.length
+    await refresh();
+    if (imported.standaloneResults && state.fields?.length) {
+      tab(true);
+      fieldSelect.value = '0';
+    }
+    await displayScene(); status.textContent = warnings.length
       ? 'Supported model data imported. Review skipped features in the import report.'
+      : imported.standaloneResults ? 'Standalone FRD results opened. Explore fields, deformation and probes.'
       : state.readOnly ? 'Project opened for viewing. Choose a field in Results.' : 'Project opened. Select an object to inspect or edit it.';
   });
 };
@@ -1005,7 +1459,7 @@ element('stop-upload').onclick = () => {
   status.textContent = 'Cancelling import…';
   importing?.abort();
 };
-function uploadProject(file: File): Promise<{ importWarnings?: string[] } | null> {
+function uploadProject(file: File): Promise<{ importWarnings?: string[]; standaloneResults?: boolean } | null> {
   const headers = new Headers({
     'Content-Type': 'application/octet-stream', 'X-File-Extension': file.name.slice(file.name.lastIndexOf('.')),
     'X-File-Name': encodeURIComponent(file.name),
@@ -1038,6 +1492,7 @@ function uploadProject(file: File): Promise<{ importWarnings?: string[] } | null
     request.send(file);
   }).finally(() => { stop.hidden = true; progress.hidden = true; importing = null; });
 }
+
 element<HTMLInputElement>('result-file').onchange = () => {
   const control = element<HTMLInputElement>('result-file'); const file = control.files?.[0]; if (!file) return;
   void run(async () => {
@@ -1049,7 +1504,178 @@ element<HTMLInputElement>('result-file').onchange = () => {
     } finally { control.value = ''; }
   });
 };
+element<HTMLInputElement>('result-dat-file').onchange = () => {
+  const control = element<HTMLInputElement>('result-dat-file'); const file = control.files?.[0]; if (!file) return;
+  void run(async () => {
+    try {
+      status.textContent = 'Uploading DAT history results…';
+      await api('/api/workspace/results/dat', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file });
+      await refresh();
+      status.textContent = 'DAT history results attached. Select a series under History results to plot or export.';
+    } finally { control.value = ''; }
+  });
+};
+
+document.querySelectorAll<HTMLButtonElement>('.scale-preset-btn').forEach(btn => {
+  btn.onclick = () => {
+    element<HTMLInputElement>('deformation').value = btn.dataset.scale ?? '0';
+    if (fieldSelect.value !== '') void run(displayScene);
+  };
+});
+
+function renderProvenanceAndHistories(): void {
+  const box = element('result-provenance');
+  if (!state.hasProject || state.readOnly) {
+    box.hidden = true;
+    element('history-catalog-box').hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.replaceChildren();
+  const statusLine = document.createElement('div');
+  const tags = [
+    state.unitSystem ? `Units: ${state.unitSystem}` : null,
+    state.hasFrd ? 'FRD attached' : 'No FRD',
+    state.hasDat ? 'DAT attached' : null,
+  ].filter(Boolean).join(' · ');
+  statusLine.textContent = tags;
+  box.append(statusLine);
+  if (state.lastHandoff) {
+    const handoffLine = document.createElement('div');
+    const shortSha = state.lastHandoff.inputSha256.slice(0, 12);
+    handoffLine.textContent = `Last handoff: rev ${state.lastHandoff.revision} (${state.lastHandoff.inputFileName}) · SHA-256 `;
+    const code = document.createElement('code');
+    code.textContent = shortSha + '…';
+    code.title = state.lastHandoff.inputSha256;
+    handoffLine.append(code);
+    box.append(handoffLine);
+  }
+  if (state.provenanceNote) {
+    const note = document.createElement('div');
+    note.className = 'muted';
+    note.textContent = state.provenanceNote;
+    box.append(note);
+  }
+
+  const histBox = element('history-catalog-box');
+  const list = element('history-series-list');
+  if (!state.hasDat) {
+    histBox.hidden = true;
+    list.replaceChildren();
+    closeHistoryDrawer();
+    return;
+  }
+  const rev = state.revision;
+  void (async () => {
+    try {
+      const catalog = await (await api('/api/workspace/results/histories')).json() as HistoryResultCatalog;
+      if (state.revision !== rev) return;
+      list.replaceChildren();
+      if (!catalog.series.length) { histBox.hidden = true; return; }
+      histBox.hidden = false;
+      for (const series of catalog.series) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'history-series-btn';
+        const strong = document.createElement('strong');
+        strong.textContent = `${series.set} · ${series.field} · ${series.component}`;
+        const meta = document.createElement('span');
+        meta.textContent = `${series.entries.length} ${series.entries.length === 1 ? 'entry' : 'entries'} · ${series.samples} samples${series.unit ? ` · ${series.unit}` : ''}`;
+        btn.append(strong, meta);
+        btn.onclick = () => void run(() => openHistorySeries(series));
+        list.append(btn);
+      }
+    } catch { histBox.hidden = true; }
+  })();
+}
+
+async function openHistorySeries(series: HistorySeriesSummary): Promise<void> {
+  status.textContent = `Loading history series ${series.set} · ${series.component}…`;
+  const params = new URLSearchParams({ set: series.set, field: series.field, component: series.component });
+  const table = await (await api('/api/workspace/results/history?' + params.toString())).json() as HistoryResultTable;
+  activeHistorySeries = series;
+  element('history-title').textContent = `${series.set} · ${series.field} · ${series.component}${series.unit ? ` (${series.unit})` : ''}`;
+  renderHistoryChart(element('history-chart'), table, series.unit);
+  renderHistoryTable(element('history-table-wrap'), table);
+  historyDrawer.hidden = false;
+  status.textContent = `Loaded ${table.rows.length} time steps for ${series.set} · ${series.component}.`;
+}
+
+element('history-export-btn').onclick = () => {
+  if (!activeHistorySeries) return;
+  const target = activeHistorySeries;
+  const delimiter = element<HTMLSelectElement>('history-delimiter').value;
+  void run(async () => {
+    const params = new URLSearchParams({ set: target.set, delimiter });
+    const response = await api('/api/workspace/results/history/export?' + params.toString());
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `history-${target.set}-r${state.revision}.${delimiter === 'tab' ? 'tsv' : 'csv'}`;
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    status.textContent = `Exported history table for ${target.set}.`;
+  });
+};
+
+async function refreshFieldSummary(fieldIndex: number): Promise<void> {
+  const card = element('field-probe-card');
+  const stats = element('field-stats');
+  const probeOut = element('probe-result');
+  probeOut.replaceChildren();
+  if (state.readOnly) { card.hidden = true; return; }
+  const rev = state.revision;
+  try {
+    const summary = await (await api(`/api/workspace/results/summary?field=${fieldIndex}`)).json() as FieldSummaryResponse;
+    if (state.revision !== rev || fieldSelect.value !== String(fieldIndex)) return;
+    stats.replaceChildren();
+    const pairs: [string, string][] = [
+      ['Minimum', `${formatMetric(summary.minimum)} ${summary.units} (#${summary.minimumNodeId})`],
+      ['Maximum', `${formatMetric(summary.maximum)} ${summary.units} (#${summary.maximumNodeId})`],
+      ['Mean', `${formatMetric(summary.mean)} ${summary.units}`],
+      ['Nodes', summary.valueCount.toLocaleString()],
+    ];
+    for (const [label, value] of pairs) {
+      const box = document.createElement('div');
+      box.className = 'probe-stat';
+      const span = document.createElement('span'); span.textContent = label;
+      const strong = document.createElement('strong'); strong.textContent = value;
+      box.append(span, strong);
+      stats.append(box);
+    }
+    const probeInput = element<HTMLInputElement>('probe-node-id');
+    if (!probeInput.value) probeInput.value = String(summary.maximumNodeId);
+    card.hidden = false;
+  } catch { card.hidden = true; }
+}
+
+element<HTMLFormElement>('probe-form').onsubmit = event => {
+  event.preventDefault();
+  if (fieldSelect.value === '') return;
+  const fieldIndex = Number(fieldSelect.value);
+  const nodeId = Number(element<HTMLInputElement>('probe-node-id').value);
+  const scale = Number(element<HTMLInputElement>('deformation').value) || 0;
+  void run(async () => {
+    const params = new URLSearchParams({ field: String(fieldIndex), nodeId: String(nodeId), scale: String(scale) });
+    const probe = await (await api('/api/workspace/results/probe?' + params.toString())).json() as NodeProbeResponse;
+    const out = element('probe-result');
+    out.replaceChildren();
+    const line1 = document.createElement('div');
+    line1.textContent = `Node ${probe.nodeId}: ${formatMetric(probe.value)} ${probe.units}`;
+    const line2 = document.createElement('div');
+    line2.textContent = `Coords (${formatMetric(probe.x)}, ${formatMetric(probe.y)}, ${formatMetric(probe.z)}) → Deformed (${formatMetric(probe.deformedX)}, ${formatMetric(probe.deformedY)}, ${formatMetric(probe.deformedZ)}) at ${probe.scale}×`;
+    out.append(line1, line2);
+    if (probe.u1 !== null && probe.u2 !== null && probe.u3 !== null) {
+      const line3 = document.createElement('div');
+      line3.textContent = `Displacement U = (${formatMetric(probe.u1)}, ${formatMetric(probe.u2)}, ${formatMetric(probe.u3)})`;
+      out.append(line3);
+    }
+    status.textContent = `Probed node ${probe.nodeId}.`;
+  });
+};
+
 for (const operation of ['undo', 'redo']) element(operation).onclick = () => void run(async () => {
+  closeEditor();
   await api('/api/workspace/' + operation, { method: 'POST' });
   fieldSelect.value = ''; await refresh(); await displayScene(); status.textContent = `Restored project revision ${state.revision}.`;
 });
@@ -1063,18 +1689,29 @@ element<HTMLInputElement>('scalar-colors').onchange = event => {
   const legend = viewport.querySelector<HTMLElement>('.scalar-legend');
   if (legend) legend.hidden = !visible || !displayingField;
 };
-
 element<HTMLInputElement>('mesh-edges').onchange = event => view?.setElementEdgesVisible((event.target as HTMLInputElement).checked);
 
 async function download(kind: string): Promise<void> {
   const response = await api('/api/workspace/download/' + kind);
+  const sha = response.headers.get('X-Input-Sha256');
   const url = URL.createObjectURL(await response.blob());
-  const link = document.createElement('a'); link.href = url; link.download = `analysis-r${state.revision}.${kind === 'project' ? 'pma' : 'inp'}`;
+  const link = document.createElement('a'); link.href = url;
+  link.download = kind === 'project'
+    ? `analysis-r${state.revision}.pma`
+    : kind === 'handoff'
+      ? `analysis-r${state.revision}-handoff.zip`
+      : `analysis-r${state.revision}.inp`;
   document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-  status.textContent = kind === 'project' ? 'Project downloaded. Reopen the PMA to continue later.' : 'Input downloaded. Run CalculiX externally, then upload its FRD under Results.';
+  if (kind === 'input' || kind === 'handoff') await refresh();
+  status.textContent = kind === 'project'
+    ? 'Project downloaded. Reopen the PMA to continue later.'
+    : kind === 'handoff'
+      ? `Handoff bundle downloaded${sha ? ` (SHA-256 ${sha.slice(0, 12)}…)` : ''}. Solve externally with CalculiX, then upload FRD/DAT under Results.`
+      : `Input downloaded${sha ? ` (SHA-256 ${sha.slice(0, 12)}…)` : ''}. Run CalculiX externally, then upload its FRD/DAT under Results.`;
 }
 element('save-project').onclick = () => void run(() => download('project'));
 element('export-input').onclick = () => void run(() => download('input'));
+element('export-handoff').onclick = () => void run(() => download('handoff'));
 
 async function displayScene(): Promise<void> {
   const sceneKey = JSON.stringify([state.revision, fieldSelect.value, element<HTMLInputElement>('deformation').value]);
@@ -1132,10 +1769,13 @@ async function displayScene(): Promise<void> {
   element<HTMLButtonElement>('fit').disabled = false; element<HTMLSelectElement>('camera').disabled = false;
   element('scene-counts').textContent = `${scene.points.toLocaleString()} points · ${scene.triangles.toLocaleString()} triangles`;
   element('field-summary').textContent = field !== null ? `Range ${manifest.field.displayedRange.map(value => value.toPrecision(5)).join(' to ')} ${manifest.field.units}` : 'Undeformed mesh geometry';
+  if (field !== null) void refreshFieldSummary(field);
+  else element('field-probe-card').hidden = true;
   status.textContent = field !== null ? 'Result field displayed.' : 'Mesh geometry displayed.';
   displayedManifest = manifest;
   displayedSceneKey = sceneKey;
 }
+
 window.addEventListener('beforeunload', () => { importing?.abort(); loading?.abort(); treePreview?.abort(); stopAmplitudeEditor?.(); view?.delete(); });
 void run(async () => {
   const boot = await fetch('/api/workspace', { method: 'POST', headers: { 'X-Workspace-Request': '1', 'If-Match': '0' }, credentials: 'same-origin' });

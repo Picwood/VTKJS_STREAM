@@ -47,7 +47,8 @@ export function renderAmplitudeEditor(parent: HTMLElement, kind: string, state: 
       const available = ['Default', ...curves.filter(curve => curve.active).map(curve => curve.name)];
       amplitude.replaceChildren(...available.map(value => new Option(value, value)));
       if (target && !available.includes(target.amplitude)) amplitude.add(new Option(target.amplitude + ' (inactive)', target.amplitude));
-      amplitude.value = target?.amplitude ?? 'Default';
+      const preferred = selected?.editor === 'amplitude' && available.includes(selected.name) ? selected.name : target?.amplitude ?? 'Default';
+      amplitude.value = preferred;
       note.textContent = `Current curve: ${target?.amplitude ?? 'none'}. Assignment changes this condition in this step. Default uses the solver’s default variation.`;
       valid();
     };
