@@ -41,6 +41,40 @@ export class ChunkLoader {
     this.#limiter = new AsyncLimiter(concurrency);
   }
 
+  public async loadScalarChanges(previous: SceneManifest, next: SceneManifest, signal: AbortSignal): Promise<
+    { chunkId: string; values: Float32Array }[] | null
+  > {
+    if (previous.sceneId !== next.sceneId || previous.actors.length !== next.actors.length ||
+        previous.worldOrigin.some((coordinate, index) => coordinate !== next.worldOrigin[index])) return null;
+
+    const oldScalars = new Map<string, string>();
+    for (const [index, actor] of next.actors.entries()) {
+      const oldActor = previous.actors[index]!;
+      if (actor.actorId !== oldActor.actorId || actor.name !== oldActor.name ||
+          actor.chunks.length !== oldActor.chunks.length || actor.visible !== oldActor.visible) return null;
+      for (const [ordinal, chunk] of actor.chunks.entries()) {
+        const old = oldActor.chunks[ordinal]!;
+        if (chunk.chunkId !== old.chunkId || chunk.pointCount !== old.pointCount ||
+            chunk.resources.positions.resourceId !== old.resources.positions.resourceId ||
+            chunk.resources.triangleConnectivity.resourceId !== old.resources.triangleConnectivity.resourceId ||
+            chunk.resources.sourcePointIds.resourceId !== old.resources.sourcePointIds.resourceId ||
+            chunk.resources.sourceElementIds.resourceId !== old.resources.sourceElementIds.resourceId) return null;
+        oldScalars.set(chunk.chunkId, old.resources.pointScalars.resourceId);
+      }
+    }
+
+    const descriptors = new Map(next.resources.map(descriptor => [descriptor.resourceId, descriptor]));
+    return Promise.all(next.actors.flatMap(actor => actor.chunks)
+      .filter(chunk => oldScalars.get(chunk.chunkId) !== chunk.resources.pointScalars.resourceId)
+      .map(async chunk => {
+        const descriptor = requireDescriptor(descriptors, chunk.resources.pointScalars.resourceId);
+        const values = await this.#limiter.run(() => this.#api.getResource(descriptor, signal), signal);
+        if (!(values instanceof Float32Array) || values.length !== chunk.pointCount)
+          throw new TypeError(`Chunk ${chunk.chunkId} has an invalid scalar array.`);
+        return { chunkId: chunk.chunkId, values };
+      }));
+  }
+
   public async load(manifest: SceneManifest, callbacks: ChunkLoadCallbacks, signal: AbortSignal): Promise<void> {
     const descriptors = new Map(manifest.resources.map((descriptor) => [descriptor.resourceId, descriptor]));
     const chunks = manifest.actors

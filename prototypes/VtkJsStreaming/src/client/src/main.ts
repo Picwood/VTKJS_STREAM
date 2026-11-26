@@ -337,10 +337,17 @@ async function loadScene(
     view.setCoordinateOverlays(hostCoordinateAxes, hostCaptions);
     view.setDirectionalGlyphs(hostDirectionalGlyphs);
     if (hostSectionView.enabled) view.setSectionView(hostSectionView.point, hostSectionView.normal);
+    const generation = sceneGeneration;
+    let scalarEvents = Promise.resolve();
     let socket: WebSocket;
     socket = api.connectEvents(
       sceneId,
-      (message) => void handleSceneEvent(message),
+      (message) => {
+        if (message.type !== 'field.updated') { void handleSceneEvent(message); return; }
+        scalarEvents = scalarEvents.then(async () => {
+          if (generation === sceneGeneration && !signal.aborted) await handleSceneEvent(message);
+        }).catch(error => showError(error instanceof Error ? error.message : String(error)));
+      },
       () => { elements.switchField.disabled = false; },
       showError,
       () => {
@@ -1407,23 +1414,31 @@ async function handleSceneEvent(message: ProtocolMessage): Promise<void> {
   if (!manifest || !currentApi || message.sceneRevision <= manifest.sceneRevision) {
     return;
   }
+  const api = currentApi;
   if (message.sceneRevision !== manifest.sceneRevision + 1) {
     showError('Scene events were missed; reloading the manifest snapshot.');
     fieldUpdateInProgress = false;
-    await loadScene();
+    await loadScene(undefined, false, { api, sceneId: message.sceneId });
     return;
   }
 
+  const generation = sceneGeneration;
+  const signal = activeLoad?.signal;
   const payload = message.payload as FieldUpdatedPayload;
   setStatus(`Downloading ${payload.chunks.length} scalar resources…`);
   try {
     const replacements = await Promise.all(payload.chunks.map(async (chunk) => {
-      const resource = await currentApi?.getResource(chunk.resource);
+      const resource = await api.getResource(chunk.resource, signal);
       if (!(resource instanceof Float32Array)) {
         throw new Error(`Field resource for chunk ${chunk.chunkId} is not Float32.`);
       }
       return { chunkId: chunk.chunkId, values: resource };
     }));
+    if (generation !== sceneGeneration || signal?.aborted || !manifest) return;
+    if (message.sceneRevision !== manifest.sceneRevision + 1) {
+      await loadScene(undefined, false, { api, sceneId: message.sceneId });
+      return;
+    }
     scalarUpdateBytes += payload.chunks.reduce((sum, chunk) => sum + chunk.resource.byteLength, 0);
     view.setField(payload.field);
     for (const replacement of replacements) {
@@ -1431,14 +1446,32 @@ async function handleSceneEvent(message: ProtocolMessage): Promise<void> {
     }
     view.render();
     scalarActivationMs = fieldUpdateStartedAt === null ? null : performance.now() - fieldUpdateStartedAt;
-    manifest = { ...manifest, sceneRevision: message.sceneRevision, field: payload.field };
+    const updatedChunks = new Map(payload.chunks.map(chunk => [chunk.chunkId, chunk]));
+    const oldScalarIds = new Set<string>();
+    const actors = manifest.actors.map(actor => {
+      const chunks = actor.chunks.map(chunk => {
+        const update = updatedChunks.get(chunk.chunkId);
+        if (!update) return chunk;
+        oldScalarIds.add(chunk.resources.pointScalars.resourceId);
+        return { ...chunk, resources: { ...chunk.resources, pointScalars: { resourceId: update.resource.resourceId } } };
+      });
+      return { ...actor, chunks };
+    });
+    const resources = manifest.resources.filter(resource => !oldScalarIds.has(resource.resourceId));
+    resources.push(...payload.chunks.map(chunk => chunk.resource));
+    manifest = { ...manifest, sceneRevision: message.sceneRevision, field: payload.field, actors, resources };
     renderLegend(manifest);
     if (hostSectionView.enabled) await resolveSectionGeometry();
+    await nextStableFrame(signal);
+    if (generation !== sceneGeneration || signal?.aborted) return;
+    notifySceneApplied();
     updateDiagnostics();
     setStatus(`Activated ${payload.field.name} without replacing topology.`);
   } catch (error) {
+    if (generation !== sceneGeneration || signal?.aborted) return;
     showError(error instanceof Error ? error.message : String(error));
     setStatus('Scalar update failed.');
+    await loadScene(undefined, false, { api, sceneId: message.sceneId });
   } finally {
     fieldUpdateInProgress = false;
     fieldUpdateStartedAt = null;

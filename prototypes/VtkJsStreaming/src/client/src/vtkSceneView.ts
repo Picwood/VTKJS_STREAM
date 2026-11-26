@@ -21,6 +21,7 @@ import vtkGenericRenderWindow, { type vtkGenericRenderWindow as VtkGenericRender
 import vtkOrientationMarkerWidget from '@kitware/vtk.js/Interaction/Widgets/OrientationMarkerWidget';
 import type { vtkPolyData as VtkPolyData } from '@kitware/vtk.js/Common/DataModel/PolyData';
 import type { LoadedAttributes, LoadedGeometry } from './chunkLoader';
+import { elementEdgeLines } from './meshEdges';
 import type { AreaResolveRequest, FrustumResolveRequest, HostAnnotation, HostAnnotationAction, HostCaption, HostColorBarMessage, HostCoordinateAxis, HostDirectionalGlyph, HostGraphicsInteractionMessage, HostResultWidgetLayoutMessage, HostScalarLegendMessage, HostSphereSymbol, HostStatusBlockMessage, HostTransientPrimitive, HostViewportAppearanceMessage, PickResolveRequest, ScalarFieldMetadata, SelectionSectionPlane } from './protocol';
 import { toVtkLineCells, toVtkTriangleCells } from './resourceDecoder';
 import type { SectionGeometryActor } from './sectionGeometryBinary';
@@ -483,6 +484,8 @@ export class VtkSceneView {
   readonly #springSource = createSpringSource();
   readonly #chunks = new Map<string, ChunkPipeline>();
   readonly #chunksByProp = new Map<VtkActor, ChunkPipeline>();
+  #elementEdgesVisible = false;
+  readonly #elementEdges = new Map<string, { actorId: string; actor: VtkActor; mapper: VtkMapper; polyData: VtkPolyData }>();
   readonly #selector: ConcreteHardwareSelector;
   readonly #selectionOverlays: SelectionOverlay[] = [];
   readonly #highlightOverlays: SelectionOverlay[] = [];
@@ -866,9 +869,54 @@ export class VtkSceneView {
     pipeline.mapper.setScalarModeToUsePointData();
     pipeline.mapper.setScalarVisibility(this.#isContourVisible(pipeline));
     pipeline.polyData.modified();
+    if (this.#elementEdgesVisible) this.#addElementEdges(pipeline);
     this.#rebuildSelectionOverlays();
     this.#rebuildHighlightOverlays();
     this.render();
+  }
+
+  /** Draw element edges over the surface. They are derived from the loaded triangles, not streamed. */
+  public setElementEdgesVisible(visible: boolean): void {
+    if (visible === this.#elementEdgesVisible) return;
+    this.#elementEdgesVisible = visible;
+    this.#clearElementEdges();
+    if (visible) for (const pipeline of this.#chunks.values()) this.#addElementEdges(pipeline);
+    this.render();
+  }
+
+  #addElementEdges(pipeline: ChunkPipeline): void {
+    if (!pipeline.sourceElementIds || this.#elementEdges.has(pipeline.chunkId)) return;
+    const polyData = vtkPolyData.newInstance();
+    // Share the surface points so deformation and frame updates move the edges too.
+    polyData.setPoints(pipeline.polyData.getPoints());
+    polyData.getLines().setData(elementEdgeLines(pipeline.connectivity, pipeline.positions, pipeline.sourceElementIds));
+    const mapper = vtkMapper.newInstance({ scalarVisibility: false });
+    mapper.setInputData(polyData);
+    // Pull the lines toward the camera so they are not hidden by the faces they lie on.
+    mapper.setResolveCoincidentTopologyToPolygonOffset();
+    mapper.setRelativeCoincidentTopologyLineOffsetParameters(-1, -4);
+    if (this.#sectionPlane) mapper.addClippingPlane(this.#sectionPlane);
+    const actor = vtkActor.newInstance();
+    actor.setMapper(mapper);
+    actor.setPickable(false);
+    actor.setVisibility(pipeline.actor.getVisibility());
+    actor.setPosition(...(this.#explodedOffsets.get(pipeline.actorName) ?? [0, 0, 0]));
+    actor.getProperty().setColor(.1, .13, .18);
+    actor.getProperty().setLineWidth(1);
+    actor.getProperty().setLighting(false);
+    this.#window.getRenderer().addActor(actor);
+    this.#elementEdges.set(pipeline.chunkId, { actorId: pipeline.actorId, actor, mapper, polyData });
+  }
+
+  #clearElementEdges(): void {
+    const renderer = this.#window.getRenderer();
+    for (const edges of this.#elementEdges.values()) {
+      renderer.removeActor(edges.actor);
+      edges.actor.delete();
+      edges.mapper.delete();
+      edges.polyData.delete();
+    }
+    this.#elementEdges.clear();
   }
 
   public replaceSectionGeometry(actors: readonly SectionGeometryActor[]): void {
@@ -1335,6 +1383,9 @@ export class VtkSceneView {
     for (const overlay of this.#highlightOverlays) {
       if (overlay.actorId === actorId) overlay.actor.setVisibility(visible);
     }
+    for (const edges of this.#elementEdges.values()) {
+      if (edges.actorId === actorId) edges.actor.setVisibility(visible);
+    }
     this.render();
   }
 
@@ -1413,6 +1464,11 @@ export class VtkSceneView {
       pipeline.polyData.delete();
       pipeline.sourcePointIds = null;
       pipeline.sourceElementIds = null;
+    }
+    for (const [chunkId, edges] of [...this.#elementEdges]) {
+      if (this.#chunks.has(chunkId)) continue;
+      renderer.removeActor(edges.actor); edges.actor.delete(); edges.mapper.delete(); edges.polyData.delete();
+      this.#elementEdges.delete(chunkId);
     }
     for (const name of removedNames) this.#selectedActorNames.delete(name);
     for (const name of removedNames) this.#highlightedActorNames.delete(name);
@@ -1952,6 +2008,15 @@ export class VtkSceneView {
     }
   }
 
+  /** Source node IDs of one rendered triangle, for server-side resolution of a pick to mesh topology. */
+  public getTriangleSourceNodeIds(chunkId: string, primitiveIndex: number): [number, number, number] | null {
+    const pipeline = this.#chunks.get(chunkId);
+    if (!pipeline?.sourcePointIds || !Number.isInteger(primitiveIndex) || primitiveIndex < 0
+      || primitiveIndex * 3 + 2 >= pipeline.connectivity.length) return null;
+    const ids = [0, 1, 2].map((vertex) => pipeline.sourcePointIds![pipeline.connectivity[primitiveIndex * 3 + vertex]!]);
+    return ids.every((id) => id !== undefined) ? ids as [number, number, number] : null;
+  }
+
   public async selectArea(startClientX: number, startClientY: number, endClientX: number, endClientY: number,
     completelyInside: boolean): Promise<AreaResolveRequest> {
     const canvas = this.#window.getContainer().querySelector('canvas');
@@ -2321,6 +2386,7 @@ export class VtkSceneView {
     const renderer = this.#window.getRenderer();
     this.#clearSelectionOverlays();
     this.#clearHighlightOverlays();
+    this.#clearElementEdges();
     this.#clearSectionGeometry();
     this.#clearSphereSymbols();
     this.#clearTransientPrimitives();
