@@ -100,6 +100,8 @@ public static class AnalysisArchive
                 }
                 file.Flush(flushToDisk: true);
             }
+            if (Directory.Exists(destination))
+                throw new IOException($"Cannot replace existing directory '{destination}' with an archive.");
             File.Move(temporary, destination, overwrite: true);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
