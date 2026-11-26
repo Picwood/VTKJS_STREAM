@@ -319,6 +319,8 @@ try
         ProjectPlasticityChecks.Run(Check);
         ProjectCommandChecks.Run(Check);
         DurableWorkspaceStoreChecks.Run(Check);
+        M05StaticAuthoringChecks.Run(Check);
+        M06PostProcessingChecks.Run(Check);
         ProjectMaterialIdentityChecks.Run(Check);
         ProjectMaterialLifecycleChecks.Run(Check);
         ProjectSectionCommandChecks.Run(Check);

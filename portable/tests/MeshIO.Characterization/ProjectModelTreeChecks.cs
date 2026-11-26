@@ -51,10 +51,12 @@ internal static class ProjectModelTreeChecks
                     "tree scopes definition identities to the owning step");
             }
             var tie = Node("model/constraints/bond");
-            check(tie.Active == false && tie.Editor == null && tie.Details.Contains("LOADED") && tie.Details.Contains("FIXED"),
-                "tree exposes prepared inactive constraints and regions without claiming editor support");
-            check(Node("model/contacts/pairs/pair").Editor == null && Node("model/contacts/interactions/law").Name == "law",
-                "tree exposes prepared contact pairs and interactions");
+            check(tie.Active == false && tie.Editor == "constraint" && tie.Details.Contains("LOADED") && tie.Details.Contains("FIXED"),
+                "tree exposes prepared inactive constraints and regions with constraint editor support");
+            check(Node("model/contacts/pairs/pair").Editor == "contact-pair" && Node("model/contacts/interactions/law").Editor == "interaction" &&
+                Node("model/features/reference-points").Creator == "reference-point" && Node("model/constraints").Creator == "constraint" &&
+                Node("model/contacts/interactions").Creator == "interaction" && Node("model/contacts/pairs").Creator == "contact-pair",
+                "tree exposes prepared contact pairs, interactions, constraints and reference-point creators/editors");
             check(Node("model/mesh/node-sets").Creator == "node-set" && Node("model/mesh/element-sets").Creator == "element-set" &&
                 Node("model/mesh/element-sets/SOLID").Editor == "element-set", "tree exposes node-set and element-set creation and the general element-set editor");
             check(Node("model/sections/solid").Editor == "section" && Node("model/materials/ELASTIC").Editor == "material",

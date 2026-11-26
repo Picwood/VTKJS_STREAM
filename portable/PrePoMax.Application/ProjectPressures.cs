@@ -5,14 +5,29 @@ using PrePoMax.Persistence;
 
 namespace PrePoMax.Application;
 
-public sealed record PressureLoad(string Step, string Name, string Region, double Magnitude);
+public sealed record PressureLoad(string Step, string Name, string Region, double Magnitude, bool Active = true);
 
 /// <summary>Creates and edits finite constant pressures on named element surfaces.</summary>
 public static class ProjectPressures
 {
-    public static PressureLoad[] List(string path) => StaticProjectArchive.Open(path).Model.StepCollection.StepsList
+    public static PressureLoad[] List(string path) => List(StaticProjectArchive.Open(path).Model);
+
+    public static PressureLoad[] List(FeModel model) => model.StepCollection.StepsList
         .SelectMany(step => step.Loads.Values.OfType<DLoad>()
-            .Select(load => new PressureLoad(step.Name, load.Name, load.SurfaceName, load.Magnitude.Value))).ToArray();
+            .Select(load => new PressureLoad(step.Name, load.Name, load.SurfaceName, load.Magnitude.Value, load.Active))).ToArray();
+
+    public static string[] TargetSurfaces(FeModel model) => model.Mesh.Surfaces.Values
+        .Where(surface => ValidSurface(model.Mesh, surface)).Select(surface => surface.Name).ToArray();
+
+    public static void SetActiveCopy(string source, string destination, string stepName, string name, bool active)
+    {
+        var project = StaticProjectArchive.Open(source);
+        var step = project.Model.StepCollection.StepsList.SingleOrDefault(value => value.Name == stepName);
+        if (step == null || !step.Loads.TryGetValue(name, out var load) || load is not DLoad)
+            throw new NotSupportedException("Select an existing pressure load.");
+        load.Active = active;
+        ProjectEdits.SaveNew(destination, project);
+    }
 
     public static PressureLoad[] CreationTargets(string path)
     {

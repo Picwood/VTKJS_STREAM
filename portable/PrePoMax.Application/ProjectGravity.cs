@@ -4,15 +4,29 @@ using PrePoMax.Persistence;
 
 namespace PrePoMax.Application;
 
-public sealed record GravityLoadDefinition(string Step, string Name, string Region, string Kind, double A1, double A2, double A3);
+public sealed record GravityLoadDefinition(string Step, string Name, string Region, string Kind, double A1, double A2, double A3, bool Active = true);
 
 /// <summary>Creates constant gravity loads on density-backed solid-section regions.</summary>
 public static class ProjectGravity
 {
-    public static GravityLoadDefinition[] List(string path) => StaticProjectArchive.Open(path).Model.StepCollection.StepsList
+    public static GravityLoadDefinition[] List(string path) => List(StaticProjectArchive.Open(path).Model);
+
+    public static GravityLoadDefinition[] List(FeModel model) => model.StepCollection.StepsList
         .SelectMany(step => step.Loads.Values.OfType<GravityLoad>().Select(load =>
             new GravityLoadDefinition(step.Name, load.Name, load.RegionName, Describe(load.RegionType),
-                load.F1.Value, load.F2.Value, load.F3.Value))).ToArray();
+                load.F1.Value, load.F2.Value, load.F3.Value, load.Active))).ToArray();
+
+    public static string[] TargetRegions(FeModel model) => Targets(model).Select(t => t.Region).ToArray();
+
+    public static void SetActiveCopy(string source, string destination, string stepName, string name, bool active)
+    {
+        var project = StaticProjectArchive.Open(source);
+        var step = project.Model.StepCollection.StepsList.SingleOrDefault(candidate => candidate.Name == stepName);
+        if (step == null || !step.Loads.TryGetValue(name, out var selected) || selected is not GravityLoad)
+            throw new NotSupportedException("Select an existing gravity load.");
+        selected.Active = active;
+        ProjectEdits.SaveNew(destination, project);
+    }
 
     public static GravityLoadDefinition[] CreationTargets(string path)
     {

@@ -364,9 +364,10 @@ app.MapPost("/api/workspace/import", async (HttpContext context, WorkspaceStore 
 {
     var workspace = Current(context);
     string extension = context.Request.Headers["X-File-Extension"].ToString().ToLowerInvariant();
-    if (extension is not (".pma" or ".inp" or ".mesh" or ".msh"))
-        throw new WorkspaceException(400, "Open a portable PMA project or import a mesh-only INP, Medit MESH or ASCII Gmsh MSH 2.2 file.");
+    if (extension is not (".pma" or ".inp" or ".mesh" or ".msh" or ".frd"))
+        throw new WorkspaceException(400, "Open a portable PMA project, standalone FRD results, or import an INP, Medit MESH or ASCII Gmsh MSH 2.2 file.");
     bool pma = extension == ".pma";
+    bool standaloneFrd = extension == ".frd";
     long maximum = pma ? workspace.ArchiveUploadLimit() : workspace.OrdinaryUploadLimit();
     if (maximum == 0) throw new WorkspaceException(413, "Your account storage quota is full. Delete unused projects to free space.");
     if (pma && context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
@@ -403,6 +404,13 @@ app.MapPost("/api/workspace/import", async (HttpContext context, WorkspaceStore 
             stop.ThrowIfCancellationRequested();
             workspace.Commit(candidate, DurableArtifactStore.KindSourceImport, candidate, sourceFileName);
             return Results.Ok(new { revision = workspace.Revision, importWarnings });
+        }
+        else if (standaloneFrd)
+        {
+            ProjectExternalResults.OpenStandaloneFrdCopy(candidate, upload, modelName: Path.GetFileNameWithoutExtension(sourceFileName));
+            stop.ThrowIfCancellationRequested();
+            workspace.Commit(candidate, DurableArtifactStore.KindResultFrd, upload, sourceFileName);
+            return Results.Ok(new { revision = workspace.Revision, importWarnings, standaloneResults = true });
         }
         else
         {
@@ -535,16 +543,99 @@ app.MapPost("/api/workspace/results", async (HttpContext context, WorkspaceStore
     }
 });
 
-app.MapGet("/api/workspace/download/{kind:regex(^(project|input)$)}", async (HttpContext context, string kind) =>
+app.MapPost("/api/workspace/results/dat", async (HttpContext context, WorkspaceStore store) =>
+{
+    var workspace = Current(context);
+    string source = workspace.RequireProject(), upload = workspace.NewPath(".dat"), candidate = workspace.NewPath();
+    long limit = workspace.OrdinaryUploadLimit();
+    if (limit == 0) throw new WorkspaceException(413, "Your account storage quota is full. Delete unused projects to free space.");
+    string datFileName = DurableArtifactStore.SanitizeFileName(DecodeHeaderFileName(context.Request.Headers["X-File-Name"].ToString()), "results.dat");
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    var stop = timeoutCts.Token;
+    try
+    {
+        await ReceiveAsync(context, upload, limit, stop);
+        ProjectExternalResults.AttachDatCopy(source, candidate, upload);
+        stop.ThrowIfCancellationRequested();
+        workspace.Commit(candidate, DurableArtifactStore.KindResultDat, upload, datFileName);
+        return Results.Ok(new { revision = workspace.Revision });
+    }
+    finally
+    {
+        if (File.Exists(upload)) File.Delete(upload);
+        if (candidate != workspace.ProjectPath && File.Exists(candidate)) File.Delete(candidate);
+    }
+});
+
+app.MapGet("/api/workspace/results/summary", (HttpContext context, int field) =>
+    Results.Ok(Current(context).SummarizeField(field)));
+
+app.MapGet("/api/workspace/results/probe", (HttpContext context, int field, int nodeId, double? scale) =>
+    Results.Ok(Current(context).ProbeField(field, nodeId, scale ?? 0)));
+
+app.MapGet("/api/workspace/results/histories", (HttpContext context) =>
+    Results.Ok(Current(context).ListHistories()));
+
+app.MapGet("/api/workspace/results/history", (HttpContext context, string set, string field, string component) =>
+    Results.Ok(Current(context).ReadHistory(set, field, component)));
+
+app.MapGet("/api/workspace/results/history/export", async (HttpContext context, string? set, string? delimiter) =>
+{
+    var workspace = Current(context);
+    string sep = (delimiter ?? "comma").ToLowerInvariant() switch
+    {
+        "comma" or "," => ",",
+        "semicolon" or ";" => ";",
+        "tab" or "\t" => "\t",
+        _ => throw new WorkspaceException(400, "Delimiter must be comma, semicolon or tab.")
+    };
+    string ext = sep == "\t" ? "tsv" : "csv";
+    string[]? sets = string.IsNullOrWhiteSpace(set) ? null : [set];
+    string temporary = workspace.NewPath("." + ext);
+    try
+    {
+        workspace.ExportHistory(temporary, sets, sep);
+        context.Response.ContentType = sep == "\t" ? "text/tab-separated-values; charset=utf-8" : "text/csv; charset=utf-8";
+        context.Response.Headers.ContentDisposition = $"attachment; filename=history-r{workspace.Revision}.{ext}";
+        await context.Response.SendFileAsync(temporary, context.RequestAborted);
+    }
+    finally { if (File.Exists(temporary)) File.Delete(temporary); }
+});
+
+app.MapGet("/api/workspace/handoff/manifest", (HttpContext context) =>
+    Results.Ok(Current(context).CreateHandoff().Manifest));
+
+app.MapGet("/api/workspace/download/{kind:regex(^(project|input|handoff)$)}", async (HttpContext context, string kind) =>
 {
     var workspace = Current(context);
     string source = workspace.RequireProject();
     context.Response.ContentType = "application/octet-stream";
-    context.Response.Headers.ContentDisposition = $"attachment; filename=analysis-r{workspace.Revision}.{(kind == "project" ? "pma" : "inp")}";
-    if (kind == "project") { await context.Response.SendFileAsync(source, context.RequestAborted); return; }
-    string temporary = workspace.NewPath(".inp");
-    try { ProjectService.Export(source, temporary); await context.Response.SendFileAsync(temporary, context.RequestAborted); }
-    finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    if (kind == "project")
+    {
+        context.Response.Headers.ContentDisposition = $"attachment; filename=analysis-r{workspace.Revision}.pma";
+        await context.Response.SendFileAsync(source, context.RequestAborted);
+        return;
+    }
+    if (kind == "handoff")
+    {
+        var bundle = workspace.CreateHandoff();
+        string temporaryZip = workspace.NewPath(".zip");
+        try
+        {
+            ProjectHandoff.WriteBundleZip(bundle, temporaryZip);
+            context.Response.ContentType = "application/zip";
+            context.Response.Headers.ContentDisposition = $"attachment; filename=analysis-r{workspace.Revision}-handoff.zip";
+            context.Response.Headers["X-Input-Sha256"] = bundle.Manifest.InputSha256;
+            await context.Response.SendFileAsync(temporaryZip, context.RequestAborted);
+        }
+        finally { if (File.Exists(temporaryZip)) File.Delete(temporaryZip); }
+        return;
+    }
+    var exported = workspace.CreateHandoff();
+    context.Response.Headers.ContentDisposition = $"attachment; filename=analysis-r{workspace.Revision}.inp";
+    context.Response.Headers["X-Input-Sha256"] = exported.Manifest.InputSha256;
+    await context.Response.Body.WriteAsync(exported.InputBytes, context.RequestAborted);
 });
 
 app.MapPost("/api/workspace/scene", async (HttpContext context, WorkspaceStore store, SceneRequest request) =>

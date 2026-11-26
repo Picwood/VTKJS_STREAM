@@ -14,10 +14,13 @@ public sealed record DurableRevisionEntry(Guid SnapshotId, string BlobSha256, lo
 public sealed record DurableCompletedCommand(Guid OperationId, string CommandType, string CommandJson,
     string ReceiptType, string ReceiptJson);
 
+public sealed record DurableHandoffRecord(int Revision, string InputFileName, string InputSha256,
+    long InputBytes, string UnitSystem, DateTimeOffset ExportedUtc);
+
 public sealed record DurableProjectManifest(int Version, Guid ProjectId, Guid OwnerId, string Name,
     DateTimeOffset CreatedUtc, DateTimeOffset UpdatedUtc, int Revision, int Position,
     string? SelectedTreeKey, DurableRevisionEntry[] History, DurableCompletedCommand[] CompletedCommands,
-    DurableArtifactRecord[] Artifacts)
+    DurableArtifactRecord[] Artifacts, DurableHandoffRecord? LastHandoff = null)
 {
     [JsonIgnore]
     public DurableRevisionEntry? Current => Position >= 0 && Position < History.Length ? History[Position] : null;
@@ -152,6 +155,19 @@ public sealed class DurableProjectStore
             var manifest = RequireOwnedProjectLocked(ownerId, projectId);
             if (manifest.SelectedTreeKey == normalized) return manifest;
             var updated = manifest with { SelectedTreeKey = normalized, UpdatedUtc = DateTimeOffset.UtcNow };
+            PersistManifestLocked(updated);
+            _manifests[projectId] = updated;
+            return updated;
+        }
+    }
+
+    public DurableProjectManifest SaveLastHandoff(Guid ownerId, Guid projectId, DurableHandoffRecord handoff)
+    {
+        ArgumentNullException.ThrowIfNull(handoff);
+        lock (_sync)
+        {
+            var current = RequireOwnedProjectLocked(ownerId, projectId);
+            var updated = current with { LastHandoff = handoff, UpdatedUtc = DateTimeOffset.UtcNow };
             PersistManifestLocked(updated);
             _manifests[projectId] = updated;
             return updated;

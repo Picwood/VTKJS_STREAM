@@ -88,7 +88,8 @@ public static class ProjectModelTree
                 meshTree,
                 Group("model/features", "Features", [
                     Group("model/features/reference-points", "Reference Points", mesh.ReferencePoints.Values.Select(point =>
-                        Item("model/features/reference-points", "reference-point", point))),
+                        Item("model/features/reference-points", "reference-point", point,
+                            $"({point.X.Value:G6}, {point.Y.Value:G6}, {point.Z.Value:G6})", editor: "reference-point")), "reference-point"),
                     Group("model/features/cylinders", "Cylinders", model.Cylinders.Values.Select(cylinder =>
                         Item("model/features/cylinders", "cylinder", cylinder))),
                     Group("model/features/coordinate-systems", "Coordinate Systems", mesh.CoordinateSystems.Values.Select(system =>
@@ -109,13 +110,14 @@ public static class ProjectModelTree
                         RigidBody body => $"{body.ReferencePointName} → {body.RegionType}: {body.RegionName}",
                         SurfaceSpring spring => $"{spring.RegionType}: {spring.RegionName}",
                         _ => $"{constraint.MasterRegionName} → {constraint.SlaveRegionName}"
-                    }))),
+                    }, editor: constraint is Tie or RigidBody or SurfaceSpring ? "constraint" : null)), "constraint"),
                 Group("model/contacts", "Contacts", [
                     Group("model/contacts/interactions", "Surface Interactions", model.SurfaceInteractions.Values.Select(interaction =>
-                        Item("model/contacts/interactions", "interaction", interaction))),
+                        Item("model/contacts/interactions", "interaction", interaction,
+                            string.Join(", ", interaction.Properties.Select(p => p.GetType().Name)), editor: "interaction")), "interaction"),
                     Group("model/contacts/pairs", "Contact Pairs", model.ContactPairs.Values.Select(pair =>
                         Item("model/contacts/pairs", "contact-pair", pair,
-                            $"{pair.MasterRegionName} → {pair.SlaveRegionName}")))
+                            $"{pair.MasterRegionName} → {pair.SlaveRegionName}", editor: "contact-pair")), "contact-pair")
                 ]),
                 Group("model/distributions", "Distributions", model.Distributions.Values.Select(distribution =>
                     Item("model/distributions", "distribution", distribution))),

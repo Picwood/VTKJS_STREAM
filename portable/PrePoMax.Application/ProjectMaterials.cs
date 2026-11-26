@@ -66,7 +66,9 @@ public static class ProjectMaterials
         .Select(section => new SolidSectionMaterial(section.Name, section.RegionName, section.MaterialName))
         .ToArray();
 
-    public static MaterialPlasticity[] ListPlasticity(string path) => StaticProjectArchive.Open(path).Model.Materials.Values
+    public static MaterialPlasticity[] ListPlasticity(string path) => ListPlasticity(StaticProjectArchive.Open(path).Model);
+
+    public static MaterialPlasticity[] ListPlasticity(FeModel model) => model.Materials.Values
         .Where(material => !material.TemperatureDependent && material.Properties.OfType<Elastic>().Count() == 1)
         .Where(material => material.Properties.OfType<Elastic>().Single().YoungsPoissonsTemp.Length == 1)
         .Select(material =>

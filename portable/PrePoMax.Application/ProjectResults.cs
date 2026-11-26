@@ -14,6 +14,10 @@ public sealed record ResultLoadTimings(double ArchiveMilliseconds, double Decode
 public sealed record ResultFingerprint(ResultField Field, int ValueCount, string Units,
                                        float Minimum, int MinimumNodeId, float Maximum, int MaximumNodeId,
                                        double Mean, string Sha256, ResultSample[] Samples);
+public sealed record ResultNodeProbe(ResultField Field, int NodeId, float Value, string Units,
+                                     double X, double Y, double Z, double Scale,
+                                     double DeformedX, double DeformedY, double DeformedZ,
+                                     double? U1, double? U2, double? U3);
 internal sealed record ResultValues(Dictionary<int, float> Values, string Units,
                                     Dictionary<int, Vector3>? Displacements, SceneTopology Topology);
 
@@ -35,6 +39,40 @@ public static class ProjectResults
     /// <summary>Deterministic node/value evidence for comparison with another result reader.</summary>
     public static ResultFingerprint Fingerprint(string path, ResultField selected)
         => Fingerprint(Values(path, selected), selected);
+
+    public static ResultFingerprint Summarize(ReopenedStaticProject project, ResultField selected)
+        => Fingerprint(Values(project, selected), selected);
+
+    /// <summary>Queries physical value and undeformed/deformed coordinates at a single node ID.</summary>
+    public static ResultNodeProbe ProbeNode(string path, ResultField selected, int nodeId, double scale = 0)
+        => ProbeNode(StaticProjectArchive.Open(path), selected, nodeId, scale);
+
+    public static ResultNodeProbe ProbeNode(ReopenedStaticProject project, ResultField selected, int nodeId, double scale = 0)
+    {
+        if (!double.IsFinite(scale) || Math.Abs(scale) > 1_000_000)
+            throw new ArgumentOutOfRangeException(nameof(scale), "Deformation scale must be finite within ±1000000.");
+        var results = project.BinaryResults != null ? ReadBinary(project) : project.Frd != null ? Read(project) :
+            throw new InvalidDataException("Project contains no results.");
+        var catalog = Fields(results);
+        bool hasDisp = catalog.Contains(new ResultField("DISP", "U1", selected.Step, selected.Increment, selected.Time))
+            && catalog.Contains(new ResultField("DISP", "U2", selected.Step, selected.Increment, selected.Time))
+            && catalog.Contains(new ResultField("DISP", "U3", selected.Step, selected.Increment, selected.Time));
+        var values = Values(results, selected, displacement: hasDisp);
+        if (!values.Values.TryGetValue(nodeId, out float scalar))
+            throw new ArgumentException($"Node {nodeId} was not found in the selected result field.", nameof(nodeId));
+        if (!results.Mesh.Nodes.TryGetValue(nodeId, out var node))
+            throw new ArgumentException($"Node {nodeId} was not found in the result mesh.", nameof(nodeId));
+        double? u1 = null, u2 = null, u3 = null;
+        double dx = node.X, dy = node.Y, dz = node.Z;
+        if (values.Displacements != null && values.Displacements.TryGetValue(nodeId, out var disp))
+        {
+            u1 = disp.X; u2 = disp.Y; u3 = disp.Z;
+            dx = node.X + scale * disp.X;
+            dy = node.Y + scale * disp.Y;
+            dz = node.Z + scale * disp.Z;
+        }
+        return new(selected, nodeId, scalar, values.Units, node.X, node.Y, node.Z, scale, dx, dy, dz, u1, u2, u3);
+    }
 
     internal static ResultFingerprint Fingerprint(ResultValues values, ResultField selected)
     {

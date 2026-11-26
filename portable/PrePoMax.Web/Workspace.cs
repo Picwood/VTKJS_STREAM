@@ -123,6 +123,79 @@ public sealed class Workspace : IAsyncDisposable
 
     public object AmplitudeDetail(string name) => new { revision = Revision, curve = ProjectAmplitudes.Detail(ReadProject().Model, name) };
 
+    public HandoffBundle CreateHandoff()
+    {
+        Touch();
+        var project = ReadProject();
+        var bundle = ProjectHandoff.Build(project, Revision, ProjectId, ProjectName);
+        var record = new DurableHandoffRecord(
+            bundle.Manifest.Revision,
+            bundle.Manifest.InputFileName,
+            bundle.Manifest.InputSha256,
+            bundle.Manifest.InputBytes,
+            bundle.Manifest.UnitSystem,
+            bundle.Manifest.ExportedUtc);
+        _manifest = _store.SaveLastHandoff(OwnerId, ProjectId, record);
+        _description = null;
+        return bundle;
+    }
+
+    public ResultFingerprint SummarizeField(int fieldIndex)
+    {
+        Touch();
+        var fields = Fields();
+        if (fieldIndex < 0 || fieldIndex >= fields.Length)
+            throw new WorkspaceException(400, "Select an existing result field.");
+        if (IsReadOnly)
+            throw new WorkspaceException(400, "Field summary statistics are available on editable and standalone FRD projects.");
+        try { return ProjectResults.Summarize(ReadProject(), fields[fieldIndex]); }
+        catch (Exception error) when (error is InvalidDataException or ArgumentException)
+        { throw new WorkspaceException(400, error.Message); }
+    }
+
+    public ResultNodeProbe ProbeField(int fieldIndex, int nodeId, double scale)
+    {
+        Touch();
+        var fields = Fields();
+        if (fieldIndex < 0 || fieldIndex >= fields.Length)
+            throw new WorkspaceException(400, "Select an existing result field.");
+        if (IsReadOnly)
+            throw new WorkspaceException(400, "Node probing is available on editable and standalone FRD projects.");
+        try { return ProjectResults.ProbeNode(ReadProject(), fields[fieldIndex], nodeId, scale); }
+        catch (Exception error) when (error is InvalidDataException or ArgumentException or ArgumentOutOfRangeException)
+        { throw new WorkspaceException(400, error.Message); }
+    }
+
+    public HistoryResultCatalog ListHistories()
+    {
+        Touch();
+        string path = RequireProject();
+        if (IsReadOnly) return new([], []);
+        try { return ProjectHistoryResults.List(path); }
+        catch (Exception error) when (error is InvalidDataException or ArgumentException)
+        { throw new WorkspaceException(400, error.Message); }
+    }
+
+    public HistoryResultTable ReadHistory(string setName, string fieldName, string componentName)
+    {
+        Touch();
+        string path = RequireProject();
+        if (IsReadOnly) throw new WorkspaceException(400, "History table reading is not available on large read-only archives.");
+        try { return ProjectHistoryResults.Read(path, setName, fieldName, componentName); }
+        catch (Exception error) when (error is InvalidDataException or ArgumentException or NotSupportedException)
+        { throw new WorkspaceException(400, error.Message); }
+    }
+
+    public void ExportHistory(string destination, string[]? setNames, string delimiter)
+    {
+        Touch();
+        string path = RequireProject();
+        if (IsReadOnly) throw new WorkspaceException(400, "History export is not available on large read-only archives.");
+        try { ProjectHistoryResults.Export(path, destination, setNames, delimiter); }
+        catch (Exception error) when (error is InvalidDataException or ArgumentException or NotSupportedException)
+        { throw new WorkspaceException(400, error.Message); }
+    }
+
     public object Describe(DurableSessionInfo? session = null)
     {
         Touch();
@@ -192,6 +265,7 @@ public sealed class Workspace : IAsyncDisposable
             {
                 id = identities[item.Name], item.Name, item.YoungsModulus, item.PoissonsRatio, item.Density
             }).ToArray(),
+            plasticity = ProjectMaterials.ListPlasticity(model),
             materialIdentities,
             sections = sectionEditor.Sections.Select(item => new
             {
@@ -210,14 +284,30 @@ public sealed class Workspace : IAsyncDisposable
             }).ToArray(),
             surfaceIdentities,
             surfaces = ProjectSurfaces.Read(model).Surfaces.Select(item => new { id = surfaceIds[item.Name], item.Name, item.Type, item.Faces, item.Nodes, item.Area, item.Dependents }).ToArray(),
+            referencePoints = ProjectReferencePoints.List(model),
+            constraints = ProjectConstraints.List(model),
+            surfaceInteractions = ProjectContacts.ListInteractions(model),
+            contactPairs = ProjectContacts.ListPairs(model),
             steps = ProjectSteps.List(model),
             stepEditingError = ProjectSteps.Read(model).EditingError,
             forces = ProjectLoads.List(model),
+            pressures = ProjectPressures.List(model),
+            pressureSurfaces = ProjectPressures.TargetSurfaces(model),
+            gravityLoads = ProjectGravity.List(model),
+            centrifugalLoads = ProjectCentrifugal.List(model),
+            bodyLoadRegions = ProjectGravity.TargetRegions(model),
             supports = ProjectSupportEditing.List(model),
             amplitudes = ProjectAmplitudes.List(model),
             amplitudeTargets = ProjectAmplitudes.Targets(model),
             amplitudeEditingError = model.CalculixUserKeywords?.Count > 0 ? "Amplitude editing with positional user keywords requires remapping." : null,
+            fieldOutputs = ProjectFieldOutputs.Read(model),
+            historyOutputs = ProjectHistoryOutputs.Read(model),
             fields = Fields(),
+            hasFrd = project.Frd != null || project.BinaryResults != null,
+            hasDat = project.Dat is { Length: > 0 },
+            unitSystem = model.UnitSystem.UnitSystemType.ToString(),
+            lastHandoff = _manifest.LastHandoff,
+            provenanceNote = ProjectHandoff.DefaultProvenanceNote,
             canUndo = _commands.CanUndo,
             canRedo = _commands.CanRedo,
             currentCommandId = _commands.CurrentCommandId,
@@ -416,6 +506,15 @@ public sealed class Workspace : IAsyncDisposable
         {
             switch (edit.Action)
             {
+                case "material-density-save": ProjectMaterials.SaveElasticDensityCopy(source, candidate, Required(edit.Name), Number(edit.E), Number(edit.Nu), edit.Density); break;
+                case "material-plastic-save":
+                {
+                    if (!Enum.TryParse<CaeModel.PlasticHardening>(edit.Hardening ?? "Isotropic", true, out var hardening))
+                        throw new ArgumentException("Choose Isotropic, Kinematic or Combined hardening.");
+                    ProjectMaterials.SavePlasticityCopy(source, candidate, Required(edit.Name), hardening, edit.PlasticPoints ?? throw new ArgumentException("Enter at least one plasticity row."));
+                    break;
+                }
+                case "material-plastic-remove": ProjectMaterials.RemovePlasticityCopy(source, candidate, Required(edit.Name)); break;
                 case "amplitude-add": ProjectAmplitudes.AddCopy(source, candidate, new(Required(edit.Name), Required(edit.TimeSpan), Number(edit.ShiftX), Number(edit.ShiftY), edit.Points ?? throw new ArgumentException("Enter tabular points."))); break;
                 case "amplitude-save": ProjectAmplitudes.SaveCopy(source, candidate, Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.TimeSpan), Number(edit.ShiftX), Number(edit.ShiftY), edit.Points ?? throw new ArgumentException("Enter tabular points."))); break;
                 case "amplitude-rename": ProjectAmplitudes.RenameCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
@@ -424,10 +523,62 @@ public sealed class Workspace : IAsyncDisposable
                 case "boundary-add": ProjectSupportEditing.AddCopy(source, candidate, Required(edit.Step), new(Required(edit.Name), Required(edit.Region), Required(edit.BoundaryKind), edit.Dofs)); break;
                 case "boundary-save": ProjectSupportEditing.SaveCopy(source, candidate, Required(edit.Step), Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.Region), Required(edit.BoundaryKind), edit.Dofs)); break;
                 case "boundary-rename": ProjectSupportEditing.RenameCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.NewName)); break;
+                case "boundary-active": ProjectSupportEditing.SetActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
                 case "boundary-remove": ProjectSupportEditing.RemoveCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
                 case "support-add": ProjectSupportEditing.AddCopy(source, candidate, Required(edit.Step), new(Required(edit.Name), Required(edit.Region), "Fixed")); break;
-                case "force-add": ProjectLoads.AddCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), Number(edit.F1), Number(edit.F2), Number(edit.F3)); break;
+                case "force-add": ProjectLoads.AddCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), ForceLoadCreationKind.ConcentratedForce, Number(edit.F1), Number(edit.F2), Number(edit.F3)); break;
+                case "rp-force-add": ProjectLoads.AddCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), ForceLoadCreationKind.ReferencePointForce, Number(edit.F1), Number(edit.F2), Number(edit.F3)); break;
+                case "traction-add": ProjectLoads.AddCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), ForceLoadCreationKind.SurfaceTraction, Number(edit.F1), Number(edit.F2), Number(edit.F3)); break;
                 case "force-save": ProjectLoads.SaveForceCopy(source, candidate, Required(edit.Step), Required(edit.Name), Number(edit.F1), Number(edit.F2), Number(edit.F3)); break;
+                case "force-rename": ProjectLoads.RenameCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.NewName)); break;
+                case "force-active": ProjectLoads.SetActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "force-remove": ProjectLoads.RemoveCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
+                case "pressure-add": ProjectPressures.AddCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), Number(edit.Magnitude)); break;
+                case "pressure-save": ProjectPressures.SaveMagnitudeCopy(source, candidate, Required(edit.Step), Required(edit.Name), Number(edit.Magnitude)); break;
+                case "pressure-active": ProjectPressures.SetActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "pressure-remove": ProjectPressures.RemoveCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
+                case "gravity-add": ProjectGravity.AddCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), Number(edit.A1), Number(edit.A2), Number(edit.A3)); break;
+                case "gravity-save": ProjectGravity.SaveCopy(source, candidate, Required(edit.Step), Required(edit.Name), Number(edit.A1), Number(edit.A2), Number(edit.A3)); break;
+                case "gravity-active": ProjectGravity.SetActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "gravity-remove": ProjectGravity.RemoveCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
+                case "centrifugal-add": ProjectCentrifugal.AddCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), Number(edit.X), Number(edit.Y), Number(edit.Z), Number(edit.N1), Number(edit.N2), Number(edit.N3), Number(edit.RotationalSpeed)); break;
+                case "centrifugal-save": ProjectCentrifugal.SaveCopy(source, candidate, Required(edit.Step), Required(edit.Name), Number(edit.X), Number(edit.Y), Number(edit.Z), Number(edit.N1), Number(edit.N2), Number(edit.N3), Number(edit.RotationalSpeed)); break;
+                case "centrifugal-active": ProjectCentrifugal.SetActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "centrifugal-remove": ProjectCentrifugal.RemoveCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
+                case "rp-add": ProjectReferencePoints.AddCopy(source, candidate, new(Required(edit.Name), Number(edit.X), Number(edit.Y), Number(edit.Z))); break;
+                case "rp-save": ProjectReferencePoints.SaveCopy(source, candidate, Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Number(edit.X), Number(edit.Y), Number(edit.Z))); break;
+                case "rp-rename": ProjectReferencePoints.RenameCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
+                case "rp-remove": ProjectReferencePoints.RemoveCopy(source, candidate, Required(edit.Name)); break;
+                case "constraint-tie-add": ProjectConstraints.AddTieCopy(source, candidate, new(Required(edit.Name), Required(edit.MasterSurface), Required(edit.SlaveSurface), edit.PositionTolerance, edit.Adjust ?? true)); break;
+                case "constraint-tie-save": ProjectConstraints.SaveTieCopy(source, candidate, Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.MasterSurface), Required(edit.SlaveSurface), edit.PositionTolerance, edit.Adjust ?? true)); break;
+                case "constraint-rigid-add": ProjectConstraints.AddRigidBodyCopy(source, candidate, new(Required(edit.Name), Required(edit.ReferencePoint), Required(edit.RegionType), Required(edit.Region))); break;
+                case "constraint-rigid-save": ProjectConstraints.SaveRigidBodyCopy(source, candidate, Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.ReferencePoint), Required(edit.RegionType), Required(edit.Region))); break;
+                case "constraint-spring-add": ProjectConstraints.AddSpringCopy(source, candidate, new(Required(edit.Name), Required(edit.Region), edit.StiffnessPerArea ?? false, Number(edit.K1), Number(edit.K2), Number(edit.K3))); break;
+                case "constraint-spring-save": ProjectConstraints.SaveSpringCopy(source, candidate, Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.Region), edit.StiffnessPerArea ?? false, Number(edit.K1), Number(edit.K2), Number(edit.K3))); break;
+                case "constraint-rename": ProjectConstraints.RenameCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
+                case "constraint-active": ProjectConstraints.SetActiveCopy(source, candidate, Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "constraint-remove": ProjectConstraints.RemoveCopy(source, candidate, Required(edit.Name)); break;
+                case "interaction-add": ProjectContacts.AddInteractionCopy(source, candidate, new(Required(edit.Name), edit.BehaviorType ?? "Hard", edit.K ?? 1e12, edit.C0, edit.P0 ?? 1, edit.Sinf ?? 1, edit.Points, edit.FrictionCoefficient, edit.StickSlope)); break;
+                case "interaction-save": ProjectContacts.SaveInteractionCopy(source, candidate, Required(edit.Name), new(edit.NewName ?? Required(edit.Name), edit.BehaviorType ?? "Hard", edit.K ?? 1e12, edit.C0, edit.P0 ?? 1, edit.Sinf ?? 1, edit.Points, edit.FrictionCoefficient, edit.StickSlope)); break;
+                case "interaction-rename": ProjectContacts.RenameInteractionCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
+                case "interaction-remove": ProjectContacts.RemoveInteractionCopy(source, candidate, Required(edit.Name)); break;
+                case "contact-pair-add": ProjectContacts.AddPairCopy(source, candidate, new(Required(edit.Name), Required(edit.SurfaceInteraction), edit.Method ?? "SurfaceToSurface", edit.SmallSliding ?? false, edit.Adjust ?? false, edit.AdjustmentSize, Required(edit.MasterSurface), Required(edit.SlaveSurface))); break;
+                case "contact-pair-save": ProjectContacts.SavePairCopy(source, candidate, Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.SurfaceInteraction), edit.Method ?? "SurfaceToSurface", edit.SmallSliding ?? false, edit.Adjust ?? false, edit.AdjustmentSize, Required(edit.MasterSurface), Required(edit.SlaveSurface))); break;
+                case "contact-pair-rename": ProjectContacts.RenamePairCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
+                case "contact-pair-active": ProjectContacts.SetPairActiveCopy(source, candidate, Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "contact-pair-remove": ProjectContacts.RemovePairCopy(source, candidate, Required(edit.Name)); break;
+                case "field-output-add": ProjectFieldOutputs.AddCopy(source, candidate, Required(edit.Step), edit.FieldOutputSettings ?? throw new ArgumentException("Enter field output settings.")); break;
+                case "field-output-save": ProjectFieldOutputs.SaveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.FieldOutputSettings ?? throw new ArgumentException("Enter field output settings.")); break;
+                case "field-output-duplicate": ProjectFieldOutputs.DuplicateCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.NewName)); break;
+                case "field-output-active": ProjectFieldOutputs.SetActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "field-output-propagate": ProjectFieldOutputs.PropagateCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
+                case "field-output-remove": ProjectFieldOutputs.RemoveCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
+                case "history-output-add": ProjectHistoryOutputs.AddCopy(source, candidate, Required(edit.Step), edit.HistoryOutputSettings ?? throw new ArgumentException("Enter history output settings.")); break;
+                case "history-output-save": ProjectHistoryOutputs.SaveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.HistoryOutputSettings ?? throw new ArgumentException("Enter history output settings.")); break;
+                case "history-output-duplicate": ProjectHistoryOutputs.DuplicateCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.NewName)); break;
+                case "history-output-active": ProjectHistoryOutputs.SetActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "history-output-propagate": ProjectHistoryOutputs.PropagateCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
+                case "history-output-remove": ProjectHistoryOutputs.RemoveCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
                 case "step-add": ProjectSteps.AddCopy(source, candidate, edit.StepSettings ?? new StaticStepSettings(Required(edit.Name)), edit.CopyPrevious ?? false); break;
                 case "step-save": ProjectSteps.SaveCopy(source, candidate, Required(edit.Step), edit.StepSettings ?? throw new ArgumentException("Enter step settings.")); break;
                 case "step-duplicate": ProjectSteps.DuplicateCopy(source, candidate, Required(edit.Step), Required(edit.NewName)); break;
@@ -437,7 +588,7 @@ public sealed class Workspace : IAsyncDisposable
                 default: throw new ArgumentException("This editor is not available in the browser yet.");
             }
         }
-        catch (Exception error) when (edit.Action.StartsWith("step-", StringComparison.Ordinal) && (error is ArgumentException or NotSupportedException))
+        catch (Exception error) when (error is ArgumentException or NotSupportedException)
         {
             throw new WorkspaceException(400, error.Message);
         }
@@ -553,7 +704,19 @@ public sealed class Workspace : IAsyncDisposable
 }
 
 public sealed record EditRequest(string Action, string? Name, string? Step = null, string? Region = null,
-    int[]? Nodes = null, double? E = null, double? Nu = null, double? F1 = null, double? F2 = null, double? F3 = null,
+    int[]? Nodes = null, double? E = null, double? Nu = null, double? Density = null,
+    string? Hardening = null, PlasticPoint[]? PlasticPoints = null,
+    double? F1 = null, double? F2 = null, double? F3 = null,
+    double? Magnitude = null, double? A1 = null, double? A2 = null, double? A3 = null,
+    double? X = null, double? Y = null, double? Z = null,
+    double? N1 = null, double? N2 = null, double? N3 = null, double? RotationalSpeed = null,
+    string? MasterSurface = null, string? SlaveSurface = null, double? PositionTolerance = null, bool? Adjust = null,
+    string? ReferencePoint = null, string? RegionType = null,
+    bool? StiffnessPerArea = null, double? K1 = null, double? K2 = null, double? K3 = null,
+    string? BehaviorType = null, double? K = null, double? C0 = null, double? P0 = null, double? Sinf = null,
+    double? FrictionCoefficient = null, double? StickSlope = null,
+    string? SurfaceInteraction = null, string? Method = null, bool? SmallSliding = null, double? AdjustmentSize = null,
+    FieldOutputSettings? FieldOutputSettings = null, HistoryOutputSettings? HistoryOutputSettings = null,
     string? NewName = null, int[]? Elements = null, int[]? Faces = null, string? BoundaryKind = null, SupportDof[]? Dofs = null, string? TimeSpan = null, double? ShiftX = null, double? ShiftY = null,
     double[][]? Points = null, string? TargetKind = null, string? AmplitudeName = null,
     StaticStepSettings? StepSettings = null, bool? CopyPrevious = null, bool? Active = null, string? TargetStep = null);

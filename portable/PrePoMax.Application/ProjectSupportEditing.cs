@@ -61,6 +61,13 @@ public static class ProjectSupportEditing
         ProjectEdits.SaveNew(destination, project);
     }
 
+    public static void SetActiveCopy(string source, string destination, string stepName, string name, bool active)
+    {
+        var project = Editable(source); var step = Step(project.Model, stepName); var bc = Find(step, name);
+        bc.Active = active;
+        ProjectEdits.SaveNew(destination, project);
+    }
+
     public static void RemoveCopy(string source, string destination, string stepName, string name)
     {
         var project = Editable(source); var step = Step(project.Model, stepName); Find(step, name);

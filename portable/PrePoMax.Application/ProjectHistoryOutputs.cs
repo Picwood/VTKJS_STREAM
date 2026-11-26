@@ -25,10 +25,10 @@ public static class ProjectHistoryOutputs
 {
     private const int MaxPerStep = 1000;
 
-    public static HistoryOutputEditorData Read(string path)
+    public static HistoryOutputEditorData Read(string path) => Read(StaticProjectArchive.Open(path).Model);
+
+    public static HistoryOutputEditorData Read(FeModel model)
     {
-        var project = StaticProjectArchive.Open(path);
-        var model = project.Model;
         var steps = model.StepCollection.StepsList.OfType<StaticStep>().ToArray();
         return new(steps.Select(step => step.Name).ToArray(),
             steps.SelectMany(step => step.HistoryOutputs.Values.Select(output => Summary(step.Name, output))).ToArray(),

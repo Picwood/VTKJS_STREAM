@@ -5,16 +5,31 @@ using PrePoMax.Persistence;
 namespace PrePoMax.Application;
 
 public sealed record CentrifugalLoadDefinition(string Step, string Name, string Region, string Kind,
-    double X, double Y, double Z, double N1, double N2, double N3, double RotationalSpeed);
+    double X, double Y, double Z, double N1, double N2, double N3, double RotationalSpeed, bool Active = true);
 
 /// <summary>Creates centrifugal loads on density-backed three-dimensional solid-section regions.</summary>
 public static class ProjectCentrifugal
 {
-    public static CentrifugalLoadDefinition[] List(string path) => StaticProjectArchive.Open(path).Model.StepCollection.StepsList
+    public static CentrifugalLoadDefinition[] List(string path) => List(StaticProjectArchive.Open(path).Model);
+
+    public static CentrifugalLoadDefinition[] List(FeModel model) => model.StepCollection.StepsList
         .SelectMany(step => step.Loads.Values.OfType<CentrifLoad>().Select(load =>
             new CentrifugalLoadDefinition(step.Name, load.Name, load.RegionName, Describe(load.RegionType),
                 load.X.Value, load.Y.Value, load.Z.Value, load.N1.Value, load.N2.Value, load.N3.Value,
-                load.RotationalSpeed.Value))).ToArray();
+                load.RotationalSpeed.Value, load.Active))).ToArray();
+
+    public static string[] TargetRegions(FeModel model) =>
+        model.Properties.ModelSpace == ModelSpaceEnum.ThreeD ? Targets(model).Select(t => t.Region).ToArray() : [];
+
+    public static void SetActiveCopy(string source, string destination, string stepName, string name, bool active)
+    {
+        var project = StaticProjectArchive.Open(source);
+        var step = project.Model.StepCollection.StepsList.SingleOrDefault(candidate => candidate.Name == stepName);
+        if (step == null || !step.Loads.TryGetValue(name, out var selected) || selected is not CentrifLoad)
+            throw new NotSupportedException("Select an existing centrifugal load.");
+        selected.Active = active;
+        ProjectEdits.SaveNew(destination, project);
+    }
 
     public static CentrifugalLoadDefinition[] CreationTargets(string path)
     {

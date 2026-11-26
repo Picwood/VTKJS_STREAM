@@ -21,10 +21,11 @@ public static class ProjectFieldOutputs
 {
     private const int MaxPerStep = 1000;
 
-    public static FieldOutputEditorData Read(string path)
+    public static FieldOutputEditorData Read(string path) => Read(StaticProjectArchive.Open(path).Model);
+
+    public static FieldOutputEditorData Read(FeModel model)
     {
-        var project = StaticProjectArchive.Open(path);
-        var steps = project.Model.StepCollection.StepsList.OfType<StaticStep>().ToArray();
+        var steps = model.StepCollection.StepsList.OfType<StaticStep>().ToArray();
         return new(steps.Select(step => step.Name).ToArray(),
             steps.SelectMany(step => step.FieldOutputs.Values.Select(output => Summary(step.Name, output))).ToArray(),
             new()
@@ -32,7 +33,7 @@ public static class ProjectFieldOutputs
                 [FieldOutputKind.Nodal.ToString()] = Names<NodalFieldVariable>(),
                 [FieldOutputKind.Element.ToString()] = Names<ElementFieldVariable>(),
                 [FieldOutputKind.Contact.ToString()] = Names<ContactFieldVariable>()
-            }, EditingError(project.Model));
+            }, EditingError(model));
     }
 
     public static void AddCopy(string source, string destination, string stepName, FieldOutputSettings settings)
