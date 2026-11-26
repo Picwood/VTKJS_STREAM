@@ -3,7 +3,7 @@ using System.Text.Json;
 
 if (args.Length > 0)
 {
-    if (args[0] == "echo") { Console.WriteLine(JsonSerializer.Serialize(args.Skip(1))); Console.Error.Write(Environment.CurrentDirectory); return; }
+    if (args[0] == "echo") { Console.OutputEncoding = new System.Text.UTF8Encoding(false); Console.WriteLine(JsonSerializer.Serialize(args.Skip(1))); Console.Error.Write(Environment.CurrentDirectory); return; }
     if (args[0] == "flood") { for (int i = 0; i < 10000; i++) { Console.Write("abcdefghij"); Console.Error.Write("0123456789"); } return; }
     if (args[0] == "sleep") { if (args.Length > 1) { File.WriteAllText(args[1] + ".tmp", Environment.ProcessId.ToString()); File.Move(args[1] + ".tmp", args[1]); } await Task.Delay(60000); return; }
     if (args[0] == "progress") { Console.Write("working"); Console.Out.Flush(); Console.Error.Write("diagnostic"); Console.Error.Flush(); await Task.Delay(60000); return; }

@@ -25,7 +25,7 @@ internal static class HistoryExportChecks
             var rows = new List<string[]>();
             while (!parser.EndOfData) rows.Add(parser.ReadFields());
             var titles = rows.Where(row => row[0] == "History output component").ToArray();
-            check(titles.Length == 3 && titles.All(row => row.Length == 2 && row[1].StartsWith(set.Name + ".")),
+            check(titles.Length == 3 && titles.All(row => row.Length == 2 && row[1].Replace("\r\n", "\n").StartsWith(set.Name + ".")),
                   "history export escapes delimiter and quotes in component title");
             var samples = rows.Where(row => row[0] == "0.5").ToArray();
             check(samples.Length == 3 && samples.All(row => row.Length == 2), "history export uses invariant numeric columns");

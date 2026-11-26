@@ -24,10 +24,12 @@ public static class NativeProcess
         if (timeout <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(timeout));
         if (captureLimit < 0) throw new ArgumentOutOfRangeException(nameof(captureLimit));
         cancellationToken.ThrowIfCancellationRequested();
+        var utf8 = new UTF8Encoding(false);
         var info = new ProcessStartInfo(Path.GetFullPath(executable))
         {
             WorkingDirectory = Path.GetFullPath(workingDirectory), UseShellExecute = false,
-            RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true
+            RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+            StandardOutputEncoding = utf8, StandardErrorEncoding = utf8
         };
         foreach (string argument in arguments) info.ArgumentList.Add(argument);
         using var process = new Process { StartInfo = info };
