@@ -108,12 +108,24 @@ public sealed class ProjectResultSession : IDisposable
         if (stop.IsCancellationRequested || _workspaceResultCache == null ||
             _entry is not { Index: { IsPrepared: false } index } entry || LastAccess is not { } access)
             return;
-        string? cache = ViewerCache.OpenDirectory(_workspaceResultCache);
+        string? cache = OpenResultCacheDirectory(_workspaceResultCache);
         if (cache == null) return;
         var watch = Stopwatch.StartNew();
         try { index.TryStorePrepared(cache, entry.Hash, stop); }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         LastAccess = access with { PreparedWriteMilliseconds = watch.Elapsed.TotalMilliseconds };
+    }
+
+    private static string? OpenResultCacheDirectory(string cacheSpec)
+    {
+        if (!Path.IsPathFullyQualified(cacheSpec)) return ViewerCache.OpenDirectory(cacheSpec);
+        try
+        {
+            DurableArtifactStore.EnsurePrivateDirectory(cacheSpec);
+            var info = new DirectoryInfo(cacheSpec);
+            return info.LinkTarget == null ? cacheSpec : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private T Use<T>(string path, CancellationToken stop, Func<Entry, T> action)
@@ -154,7 +166,7 @@ public sealed class ProjectResultSession : IDisposable
         // Drop the previous decoded collection before loading another; failed loads never cache.
         Evict();
         string? cacheName = _workspaceResultCache ?? (_prepareResults ? "viewer-results" : null);
-        string? cache = _useBinaryIndex && cacheName != null ? ViewerCache.OpenDirectory(cacheName) : null;
+        string? cache = _useBinaryIndex && cacheName != null ? OpenResultCacheDirectory(cacheName) : null;
         if (cache != null)
         {
             watch.Restart();

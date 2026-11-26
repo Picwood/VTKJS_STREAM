@@ -6,34 +6,101 @@ namespace PrePoMax.Web;
 public sealed class Workspace : IAsyncDisposable
 {
     public readonly SemaphoreSlim Gate = new(1, 1);
-    public string DirectoryPath { get; }
-    public DateTimeOffset Expires { get; } = DateTimeOffset.UtcNow.AddHours(8);
+    public Guid ProjectId { get; }
+    public Guid OwnerId { get; }
+    public bool IsLocalPilot { get; }
+    public string ProjectName { get; private set; }
+    public string? SelectedTreeKey { get; private set; }
+    public string ScratchDirectory { get; }
+    public DateTimeOffset LastAccessedUtc { get; private set; } = DateTimeOffset.UtcNow;
+
+    private readonly DurableProjectStore _store;
+    private readonly WorkspaceStore _hostStore;
     private readonly ProjectCommandSession _commands;
-    private sealed record ReadOnlyProject(SceneModelSummary Summary, ResultField[] Fields);
-    private readonly Dictionary<string, ReadOnlyProject> _readOnlyProjects = new(StringComparer.Ordinal);
-    private ReadOnlyProject? ReadOnlySnapshot => ProjectPath is { } path && _readOnlyProjects.TryGetValue(path, out var value) ? value : null;
+    private readonly Dictionary<Guid, DurableReadOnlyMetadata> _readOnlySnapshots = [];
+    private readonly List<DurableArtifactRecord> _artifacts = [];
+    private DurableProjectManifest _manifest;
+    private DurableReadOnlyMetadata? _pendingReadOnly;
+    private (string Kind, string SourcePath, string FileName)? _pendingArtifactSource;
+
+    private DurableReadOnlyMetadata? ReadOnlySnapshot =>
+        _commands.CurrentSnapshotId is { } id && _readOnlySnapshots.TryGetValue(id, out var value) ? value : null;
     public bool IsReadOnly => ReadOnlySnapshot != null;
     public string? ProjectPath => _commands.ProjectPath;
     public int Revision => _commands.Revision;
     public RendererHost? Renderer { get; private set; }
+    public bool HasActiveRenderer => Renderer != null;
     public RendererSceneSummary? Scene { get; private set; }
+
     // Reuses the validated mesh and topology across picks within one project snapshot.
     private ReopenedStaticProject? _readProject;
     private object? _description;
     private ResultField[]? _fields;
     private SceneRequest? _sceneRequest;
+
     private ReopenedStaticProject ReadProject() => _readProject ??= StaticProjectArchive.Open(RequireProject());
     private ResultField[] Fields() => ReadOnlySnapshot?.Fields ?? (_fields ??= ProjectResults.List(ReadProject()));
+
+    public Workspace(DurableProjectStore store, WorkspaceStore hostStore, DurableProjectManifest manifest, bool isLocalPilot)
+    {
+        _store = store;
+        _hostStore = hostStore;
+        _manifest = manifest;
+        ProjectId = manifest.ProjectId;
+        OwnerId = manifest.OwnerId;
+        IsLocalPilot = isLocalPilot;
+        ProjectName = manifest.Name;
+        SelectedTreeKey = manifest.SelectedTreeKey;
+        ScratchDirectory = store.ProjectScratchDirectory(ProjectId);
+
+        _commands = new ProjectCommandSession(
+            ScratchDirectory,
+            store.Options.HistoryLimit,
+            store.Options.MaxCompletedCommands,
+            StoreSnapshotBlob,
+            PersistPublishedSession);
+
+        foreach (var entry in manifest.History)
+            if (entry.IsReadOnly && entry.ReadOnlyMetadata != null)
+                _readOnlySnapshots[entry.SnapshotId] = entry.ReadOnlyMetadata;
+        _artifacts.AddRange(manifest.Artifacts);
+
+        var sessionState = new DurableCommandSessionSnapshot(
+            manifest.Revision,
+            manifest.Position,
+            manifest.History.Select(item => new DurableSessionRevision(item.SnapshotId, item.BlobSha256, item.ByteLength, item.CommandId)).ToArray(),
+            manifest.CompletedCommands);
+        _commands.Restore(sessionState, sha =>
+        {
+            if (!_store.Artifacts.TryGetVerifiedPath(sha, out string path, out _))
+                throw new InvalidDataException("A committed project revision blob is missing or corrupt.");
+            return path;
+        });
+    }
+
+    public void Touch() => LastAccessedUtc = DateTimeOffset.UtcNow;
+
+    internal void SyncProjectName(string name)
+    {
+        ProjectName = name;
+        _manifest = _manifest with { Name = name };
+        _description = null;
+    }
+
+    internal void InvalidateDescriptionCache() => _description = null;
+
+    public void SaveSelectionState(string? selectedKey)
+    {
+        _manifest = _store.SaveSelectedTreeKey(OwnerId, ProjectId, selectedKey);
+        SelectedTreeKey = _manifest.SelectedTreeKey;
+        _description = null;
+    }
+
     public ModelTreeSelection SelectObject(string key)
     {
         try { return ProjectModelTree.Select(ReadProject().Model, key); }
         catch (Exception error) when (error is ArgumentException or NotSupportedException)
         { throw new WorkspaceException(400, error.Message); }
-    }
-    public Workspace(string workRoot)
-    {
-        DirectoryPath = ProjectScratch.Create(workRoot, "prepomax-web-");
-        _commands = new ProjectCommandSession(DirectoryPath);
     }
 
     /// <summary>Resolve a viewport selection to node IDs on the current snapshot. Read-only.</summary>
@@ -46,28 +113,57 @@ public sealed class Workspace : IAsyncDisposable
     }
 
     public string RequireProject() => ProjectPath ?? throw new WorkspaceException(409, "Open or import a project first.");
-    public string NewPath(string extension = ".pma") => Path.Combine(DirectoryPath, Guid.NewGuid().ToString("N") + extension);
+    public string NewPath(string extension = ".pma") => Path.Combine(ScratchDirectory, Guid.NewGuid().ToString("N") + extension);
 
     internal long ArchiveUploadLimit()
-    {
-        const long uploadLimit = 1024L * 1024 * 1024;
-        const long historyLimit = 2L * 1024 * 1024 * 1024;
-        long retained = Directory.EnumerateFiles(DirectoryPath, "*.pma").Sum(path => new FileInfo(path).Length);
-        return Math.Clamp(historyLimit - retained, 0, uploadLimit);
-    }
+        => _store.RemainingOwnerUploadBudget(OwnerId, _store.Options.MaxArchiveUploadBytes);
+
+    internal long OrdinaryUploadLimit()
+        => Math.Min(_store.Options.MaxOrdinaryUploadBytes, _store.RemainingOwnerUploadBudget(OwnerId, _store.Options.MaxOrdinaryUploadBytes));
 
     public object AmplitudeDetail(string name) => new { revision = Revision, curve = ProjectAmplitudes.Detail(ReadProject().Model, name) };
 
-    public object Describe()
+    public object Describe(DurableSessionInfo? session = null)
     {
-        if (ProjectPath == null) return new { revision = Revision, hasProject = false };
+        Touch();
+        var ownerInfo = session != null
+            ? new { id = session.OwnerId, username = session.Username, isLocalPilot = session.IsLocalPilot }
+            : null;
+        if (ProjectPath == null)
+        {
+            return new
+            {
+                projectId = ProjectId,
+                projectName = ProjectName,
+                owner = ownerInfo,
+                selectedKey = SelectedTreeKey,
+                revision = Revision,
+                hasProject = false,
+                artifacts = PublicArtifacts(),
+                usage = UsageSummary(),
+            };
+        }
         if (_description != null) return _description;
         if (ReadOnlySnapshot is { } viewer)
+        {
             return _description = new
             {
-                revision = Revision, hasProject = true, readOnly = true, summary = viewer.Summary, fields = viewer.Fields,
-                canUndo = _commands.CanUndo, canRedo = _commands.CanRedo, currentCommandId = _commands.CurrentCommandId
+                projectId = ProjectId,
+                projectName = ProjectName,
+                owner = ownerInfo,
+                selectedKey = SelectedTreeKey,
+                revision = Revision,
+                hasProject = true,
+                readOnly = true,
+                summary = viewer.Summary,
+                fields = viewer.Fields,
+                canUndo = _commands.CanUndo,
+                canRedo = _commands.CanRedo,
+                currentCommandId = _commands.CurrentCommandId,
+                artifacts = PublicArtifacts(),
+                usage = UsageSummary(),
             };
+        }
         var project = ReadProject();
         var model = project.Model;
         var materialIdentities = project.MaterialIdentities;
@@ -84,14 +180,21 @@ public sealed class Workspace : IAsyncDisposable
         var elementSetIds = elementSetIdentities.ToDictionary(item => item.Name, item => item.Id, StringComparer.OrdinalIgnoreCase);
         return _description = new
         {
-            revision = Revision, hasProject = true,
+            projectId = ProjectId,
+            projectName = ProjectName,
+            owner = ownerInfo,
+            selectedKey = SelectedTreeKey,
+            revision = Revision,
+            hasProject = true,
             summary = ProjectService.Inspect(project),
             tree = ProjectModelTree.Read(model),
-            materials = ProjectMaterials.List(model).Select(item => new {
+            materials = ProjectMaterials.List(model).Select(item => new
+            {
                 id = identities[item.Name], item.Name, item.YoungsModulus, item.PoissonsRatio, item.Density
             }).ToArray(),
             materialIdentities,
-            sections = sectionEditor.Sections.Select(item => new {
+            sections = sectionEditor.Sections.Select(item => new
+            {
                 id = sectionIds[item.Name], section = item.Name, item.Region, item.RegionType, item.Material, item.Active
             }).ToArray(),
             sectionIdentities,
@@ -101,7 +204,8 @@ public sealed class Workspace : IAsyncDisposable
             nodeSets = nodeSetEditor.Sets.Select(item => new { id = nodeSetIds[item.Name], item.Name, item.Nodes, item.MembershipLocked, item.Dependents }).ToArray(),
             nodeSetEditingError = nodeSetEditor.EditingError,
             elementSetIdentities,
-            elementSets = ProjectElementSets.Read(model).Sets.Select(item => new {
+            elementSets = ProjectElementSets.Read(model).Sets.Select(item => new
+            {
                 id = elementSetIds[item.Name], item.Name, item.Elements, item.CreatedFromParts, item.MembershipLocked, item.Dependents
             }).ToArray(),
             surfaceIdentities,
@@ -114,15 +218,37 @@ public sealed class Workspace : IAsyncDisposable
             amplitudeTargets = ProjectAmplitudes.Targets(model),
             amplitudeEditingError = model.CalculixUserKeywords?.Count > 0 ? "Amplitude editing with positional user keywords requires remapping." : null,
             fields = Fields(),
-            canUndo = _commands.CanUndo, canRedo = _commands.CanRedo,
+            canUndo = _commands.CanUndo,
+            canRedo = _commands.CanRedo,
             currentCommandId = _commands.CurrentCommandId,
+            artifacts = PublicArtifacts(),
+            usage = UsageSummary(),
         };
     }
+
+    private object[] PublicArtifacts() => _artifacts.Select(item => (object)new
+    {
+        id = item.ArtifactId,
+        kind = item.Kind,
+        fileName = item.FileName,
+        sha256 = item.Sha256,
+        byteLength = item.ByteLength,
+        revision = item.Revision,
+        createdUtc = item.CreatedUtc,
+    }).ToArray();
+
+    private object UsageSummary() => new
+    {
+        ownerDiskBytes = _store.OwnerDiskUsageBytes(OwnerId),
+        maxOwnerDiskBytes = _store.Options.MaxOwnerDiskBytes,
+        historyLimit = _store.Options.HistoryLimit,
+    };
 
     public object[] CommandHistory() => _commands.Commands;
 
     private TReceipt Apply<TReceipt>(Func<ProjectCommandSession, TReceipt> operation)
     {
+        Touch();
         int before = Revision;
         var receipt = operation(_commands);
         if (Revision != before) InvalidateScene();
@@ -177,21 +303,33 @@ public sealed class Workspace : IAsyncDisposable
             ?? throw new ArgumentException("Select an existing material.");
     }
 
-    public void Commit(string candidate)
+    public void Commit(string candidate, string? artifactKind = null, string? artifactSourcePath = null, string? artifactFileName = null)
     {
-        _commands.Commit(candidate);
-        InvalidateScene();
+        Touch();
+        _pendingReadOnly = null;
+        _pendingArtifactSource = !string.IsNullOrWhiteSpace(artifactKind) && !string.IsNullOrWhiteSpace(artifactSourcePath)
+            ? (artifactKind, artifactSourcePath, artifactFileName ?? "")
+            : null;
+        try
+        {
+            _commands.Commit(candidate);
+            InvalidateScene();
+        }
+        finally { _pendingArtifactSource = null; }
     }
 
     internal async Task<ResultSessionAccess?> CommitReadOnlyAsync(string candidate, string dotnet, string server,
-                                                                 CancellationToken stop)
+                                                                 CancellationToken stop, string? sourceFileName = null)
     {
+        Touch();
         var archive = AnalysisArchive.Describe(candidate);
         bool indexed = archive.Payloads.Contains("results.bin", StringComparer.Ordinal);
         if (!archive.Payloads.Contains("model.mesh", StringComparer.Ordinal) ||
             !indexed && archive.Payloads.Contains("results.frd", StringComparer.Ordinal))
             throw new WorkspaceException(400, "Large PMAs need a portable external mesh and either indexed binary results or no field results.");
-        var trial = await RendererHost.StartWorkspaceAsync(dotnet, server, DirectoryPath, indexedResults: true, stop);
+        await _hostStore.EnsureRendererCapacityAsync(this, stop);
+        var trial = await RendererHost.StartWorkspaceAsync(dotnet, server, ScratchDirectory, indexedResults: true, stop,
+            ResultCacheDirectory());
         bool accepted = false;
         try
         {
@@ -199,9 +337,10 @@ public sealed class Workspace : IAsyncDisposable
             var summary = trial.ModelSummary ?? throw new InvalidDataException("Missing prepared geometry.");
             ResultField[] fields = indexed ? trial.ListResultFields(candidate, stop) : [];
             stop.ThrowIfCancellationRequested();
-            if (Expires <= DateTimeOffset.UtcNow) throw new WorkspaceException(401, "The workspace has expired.");
-            _commands.CommitValidatedSnapshot(candidate);
-            _readOnlyProjects[candidate] = new(summary, fields);
+            _pendingReadOnly = new DurableReadOnlyMetadata(summary, fields);
+            _pendingArtifactSource = null;
+            try { _commands.CommitValidatedSnapshot(candidate); }
+            finally { _pendingReadOnly = null; }
             var previous = Renderer;
             Renderer = trial;
             accepted = true;
@@ -217,21 +356,26 @@ public sealed class Workspace : IAsyncDisposable
 
     public void MoveHistory(bool redo)
     {
+        Touch();
         _commands.MoveHistory(redo);
         InvalidateScene();
     }
 
     private void InvalidateScene(bool clearResults = true)
     {
-        _readProject = null; _description = null; _fields = null; _sceneRequest = null;
+        _readProject = null;
+        _description = null;
+        _fields = null;
+        _sceneRequest = null;
         Scene = null;
         if (clearResults) Renderer?.ClearResultSession();
-        foreach (string path in _readOnlyProjects.Keys.Where(path => !_commands.RetainsSnapshot(path)).ToArray())
-            _readOnlyProjects.Remove(path);
+        foreach (Guid id in _readOnlySnapshots.Keys.Where(id => !_commands.RetainsSnapshotId(id)).ToArray())
+            _readOnlySnapshots.Remove(id);
     }
 
     public async Task<RendererSceneSummary> PublishAsync(string dotnet, string server, SceneRequest request, CancellationToken stop)
     {
+        Touch();
         string path = RequireProject();
         if (request.Revision != Revision) throw new WorkspaceException(409, "The project changed. Refresh before displaying results.");
         if (Scene != null && _sceneRequest == request) return Scene;
@@ -250,7 +394,12 @@ public sealed class Workspace : IAsyncDisposable
             Renderer = null;
             await RetireRenderer(previous);
         }
-        Renderer ??= await RendererHost.StartWorkspaceAsync(dotnet, server, DirectoryPath, IsReadOnly, stop);
+        if (Renderer == null)
+        {
+            await _hostStore.EnsureRendererCapacityAsync(this, stop);
+            Renderer = await RendererHost.StartWorkspaceAsync(dotnet, server, ScratchDirectory, IsReadOnly, stop,
+                ResultCacheDirectory());
+        }
         _sceneRequest = null;
         Scene = await Renderer.PublishAsync(path, stop, field, request.DeformationScale, reuseResultGeometry: true);
         _sceneRequest = request;
@@ -259,33 +408,34 @@ public sealed class Workspace : IAsyncDisposable
 
     public void Edit(EditRequest edit, string candidate)
     {
+        Touch();
         string source = RequireProject();
         string Required(string? value) => !string.IsNullOrWhiteSpace(value) ? value : throw new ArgumentException("Complete all required fields.");
         double Number(double? value) => value ?? throw new ArgumentException("Enter the required numeric value.");
         try
         {
-        switch (edit.Action)
-        {
-            case "amplitude-add": ProjectAmplitudes.AddCopy(source, candidate, new(Required(edit.Name), Required(edit.TimeSpan), Number(edit.ShiftX), Number(edit.ShiftY), edit.Points ?? throw new ArgumentException("Enter tabular points."))); break;
-            case "amplitude-save": ProjectAmplitudes.SaveCopy(source, candidate, Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.TimeSpan), Number(edit.ShiftX), Number(edit.ShiftY), edit.Points ?? throw new ArgumentException("Enter tabular points."))); break;
-            case "amplitude-rename": ProjectAmplitudes.RenameCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
-            case "amplitude-remove": ProjectAmplitudes.RemoveCopy(source, candidate, Required(edit.Name)); break;
-            case "amplitude-assign": ProjectAmplitudes.AssignCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.TargetKind), Required(edit.AmplitudeName)); break;
-            case "boundary-add": ProjectSupportEditing.AddCopy(source, candidate, Required(edit.Step), new(Required(edit.Name), Required(edit.Region), Required(edit.BoundaryKind), edit.Dofs)); break;
-            case "boundary-save": ProjectSupportEditing.SaveCopy(source, candidate, Required(edit.Step), Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.Region), Required(edit.BoundaryKind), edit.Dofs)); break;
-            case "boundary-rename": ProjectSupportEditing.RenameCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.NewName)); break;
-            case "boundary-remove": ProjectSupportEditing.RemoveCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
-            case "support-add": ProjectSupportEditing.AddCopy(source, candidate, Required(edit.Step), new(Required(edit.Name), Required(edit.Region), "Fixed")); break;
-            case "force-add": ProjectLoads.AddCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), Number(edit.F1), Number(edit.F2), Number(edit.F3)); break;
-            case "force-save": ProjectLoads.SaveForceCopy(source, candidate, Required(edit.Step), Required(edit.Name), Number(edit.F1), Number(edit.F2), Number(edit.F3)); break;
-            case "step-add": ProjectSteps.AddCopy(source, candidate, edit.StepSettings ?? new StaticStepSettings(Required(edit.Name)), edit.CopyPrevious ?? false); break;
-            case "step-save": ProjectSteps.SaveCopy(source, candidate, Required(edit.Step), edit.StepSettings ?? throw new ArgumentException("Enter step settings.")); break;
-            case "step-duplicate": ProjectSteps.DuplicateCopy(source, candidate, Required(edit.Step), Required(edit.NewName)); break;
-            case "step-active": ProjectSteps.SetActiveCopy(source, candidate, Required(edit.Step), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
-            case "step-remove": ProjectSteps.RemoveCopy(source, candidate, Required(edit.Step)); break;
-            case "step-copy-conditions": ProjectSteps.CopyConditionsCopy(source, candidate, Required(edit.Step), Required(edit.TargetStep)); break;
-            default: throw new ArgumentException("This editor is not available in the browser yet.");
-        }
+            switch (edit.Action)
+            {
+                case "amplitude-add": ProjectAmplitudes.AddCopy(source, candidate, new(Required(edit.Name), Required(edit.TimeSpan), Number(edit.ShiftX), Number(edit.ShiftY), edit.Points ?? throw new ArgumentException("Enter tabular points."))); break;
+                case "amplitude-save": ProjectAmplitudes.SaveCopy(source, candidate, Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.TimeSpan), Number(edit.ShiftX), Number(edit.ShiftY), edit.Points ?? throw new ArgumentException("Enter tabular points."))); break;
+                case "amplitude-rename": ProjectAmplitudes.RenameCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
+                case "amplitude-remove": ProjectAmplitudes.RemoveCopy(source, candidate, Required(edit.Name)); break;
+                case "amplitude-assign": ProjectAmplitudes.AssignCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.TargetKind), Required(edit.AmplitudeName)); break;
+                case "boundary-add": ProjectSupportEditing.AddCopy(source, candidate, Required(edit.Step), new(Required(edit.Name), Required(edit.Region), Required(edit.BoundaryKind), edit.Dofs)); break;
+                case "boundary-save": ProjectSupportEditing.SaveCopy(source, candidate, Required(edit.Step), Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.Region), Required(edit.BoundaryKind), edit.Dofs)); break;
+                case "boundary-rename": ProjectSupportEditing.RenameCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.NewName)); break;
+                case "boundary-remove": ProjectSupportEditing.RemoveCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
+                case "support-add": ProjectSupportEditing.AddCopy(source, candidate, Required(edit.Step), new(Required(edit.Name), Required(edit.Region), "Fixed")); break;
+                case "force-add": ProjectLoads.AddCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), Number(edit.F1), Number(edit.F2), Number(edit.F3)); break;
+                case "force-save": ProjectLoads.SaveForceCopy(source, candidate, Required(edit.Step), Required(edit.Name), Number(edit.F1), Number(edit.F2), Number(edit.F3)); break;
+                case "step-add": ProjectSteps.AddCopy(source, candidate, edit.StepSettings ?? new StaticStepSettings(Required(edit.Name)), edit.CopyPrevious ?? false); break;
+                case "step-save": ProjectSteps.SaveCopy(source, candidate, Required(edit.Step), edit.StepSettings ?? throw new ArgumentException("Enter step settings.")); break;
+                case "step-duplicate": ProjectSteps.DuplicateCopy(source, candidate, Required(edit.Step), Required(edit.NewName)); break;
+                case "step-active": ProjectSteps.SetActiveCopy(source, candidate, Required(edit.Step), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "step-remove": ProjectSteps.RemoveCopy(source, candidate, Required(edit.Step)); break;
+                case "step-copy-conditions": ProjectSteps.CopyConditionsCopy(source, candidate, Required(edit.Step), Required(edit.TargetStep)); break;
+                default: throw new ArgumentException("This editor is not available in the browser yet.");
+            }
         }
         catch (Exception error) when (edit.Action.StartsWith("step-", StringComparison.Ordinal) && (error is ArgumentException or NotSupportedException))
         {
@@ -293,11 +443,107 @@ public sealed class Workspace : IAsyncDisposable
         }
     }
 
-    public async ValueTask DisposeAsync()
+    internal async Task RetireRendererAsync()
     {
-        if (Renderer != null) await RetireRenderer(Renderer);
-        if (Directory.Exists(DirectoryPath)) Directory.Delete(DirectoryPath, recursive: true);
+        if (Renderer is { } current)
+        {
+            Renderer = null;
+            Scene = null;
+            _sceneRequest = null;
+            await RetireRenderer(current);
+        }
     }
+
+    /// <summary>Stops runtime child processes and clears volatile caches without deleting durable project state.</summary>
+    public async Task RetireAsync()
+    {
+        await RetireRendererAsync();
+        _readProject = null;
+        _description = null;
+        _fields = null;
+        _sceneRequest = null;
+    }
+
+    public async ValueTask DisposeAsync() => await RetireAsync();
+
+    private StoredBlob StoreSnapshotBlob(string candidate)
+    {
+        long length = new FileInfo(candidate).Length;
+        string sha = DurableArtifactStore.ComputeSha256(candidate);
+        if (!_store.Artifacts.TryGetVerifiedPath(sha, out _, out _))
+            _store.EnsureCanFitAdditionalBytes(OwnerId, length);
+        return _store.Artifacts.StoreFile(candidate);
+    }
+
+    private DurableArtifactRecord? StorePendingArtifact(int committedRevision)
+    {
+        if (_pendingArtifactSource is not { } pending || !File.Exists(pending.SourcePath))
+            return null;
+        long length = new FileInfo(pending.SourcePath).Length;
+        string sha = DurableArtifactStore.ComputeSha256(pending.SourcePath);
+        if (!_store.Artifacts.TryGetVerifiedPath(sha, out _, out _))
+            _store.EnsureCanFitAdditionalBytes(OwnerId, length);
+        var blob = _store.Artifacts.StoreFile(pending.SourcePath);
+        string fallback = pending.Kind == DurableArtifactStore.KindResultFrd ? "results.frd" : "source.dat";
+        string safeName = DurableArtifactStore.SanitizeFileName(pending.FileName, fallback);
+        return new DurableArtifactRecord(Guid.NewGuid(), pending.Kind, safeName, blob.Sha256, blob.ByteLength,
+            committedRevision, DateTimeOffset.UtcNow);
+    }
+
+    private void PersistPublishedSession(DurableCommandSessionSnapshot nextSession)
+    {
+        var committedMap = _manifest.History.ToDictionary(item => item.SnapshotId);
+        var nextReadOnly = new Dictionary<Guid, DurableReadOnlyMetadata>(_readOnlySnapshots);
+        if (_pendingReadOnly != null && nextSession.Position >= 0 && nextSession.Position < nextSession.History.Length)
+            nextReadOnly[nextSession.History[nextSession.Position].SnapshotId] = _pendingReadOnly;
+
+        var historyEntries = nextSession.History.Select(item =>
+        {
+            if (committedMap.TryGetValue(item.SnapshotId, out var existing))
+                return existing;
+            nextReadOnly.TryGetValue(item.SnapshotId, out var ro);
+            return new DurableRevisionEntry(item.SnapshotId, item.BlobSha256, item.ByteLength, item.CommandId,
+                IsReadOnly: ro != null, ReadOnlyMetadata: ro, CommittedUtc: DateTimeOffset.UtcNow);
+        }).ToArray();
+
+        var nextArtifacts = new List<DurableArtifactRecord>(_artifacts);
+        var artifact = StorePendingArtifact(nextSession.Revision);
+        if (artifact != null)
+            nextArtifacts.Add(artifact);
+
+        var nextManifest = _manifest with
+        {
+            Revision = nextSession.Revision,
+            Position = nextSession.Position,
+            History = historyEntries,
+            CompletedCommands = nextSession.CompletedCommands,
+            Artifacts = nextArtifacts.ToArray(),
+        };
+
+        DurableProjectManifest committed;
+        try
+        {
+            committed = _store.CommitManifest(OwnerId, nextManifest);
+        }
+        catch
+        {
+            // Clean up any staged snapshot/artifact blobs that were not committed to the manifest.
+            _store.CollectGarbage(cleanStaging: false);
+            throw;
+        }
+        _manifest = committed;
+        _readOnlySnapshots.Clear();
+        foreach (var entry in committed.History)
+            if (entry.IsReadOnly && entry.ReadOnlyMetadata != null)
+                _readOnlySnapshots[entry.SnapshotId] = entry.ReadOnlyMetadata;
+        _artifacts.Clear();
+        _artifacts.AddRange(committed.Artifacts);
+    }
+
+    private string? ResultCacheDirectory()
+        => (!IsLocalPilot || _store.Options.RequireAuthentication || _store.Options.IsolateResultCaches)
+            ? _store.ProjectResultCacheDirectory(ProjectId)
+            : null;
 
     private static async ValueTask RetireRenderer(RendererHost renderer)
     {
@@ -313,4 +559,8 @@ public sealed record EditRequest(string Action, string? Name, string? Step = nul
     StaticStepSettings? StepSettings = null, bool? CopyPrevious = null, bool? Active = null, string? TargetStep = null);
 public sealed record SelectionIdsRequest(string Expression);
 public sealed record SceneRequest(int Revision, int? Field = null, double DeformationScale = 0);
+public sealed record AuthCredentialsRequest(string Username, string Password);
+public sealed record ProjectCreateRequest(string? Name = null, bool Activate = true);
+public sealed record ProjectRenameRequest(string Name);
+public sealed record SelectionStateRequest(string? SelectedKey);
 public sealed class WorkspaceException(int status, string message) : Exception(message) { public int Status { get; } = status; }

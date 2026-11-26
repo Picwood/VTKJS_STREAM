@@ -318,6 +318,7 @@ try
         ProjectHistoryResultChecks.Run(Check);
         ProjectPlasticityChecks.Run(Check);
         ProjectCommandChecks.Run(Check);
+        DurableWorkspaceStoreChecks.Run(Check);
         ProjectMaterialIdentityChecks.Run(Check);
         ProjectMaterialLifecycleChecks.Run(Check);
         ProjectSectionCommandChecks.Run(Check);

@@ -6,8 +6,9 @@ using PrePoMax.Application;
 using PrePoMax.Persistence;
 using PrePoMax.Web;
 
+// Avoid consuming per-user Linux inotify instances for unused appsettings hot-reload watchers.
+Environment.SetEnvironmentVariable("DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE", "false");
 var builder = WebApplication.CreateBuilder(args);
-const long ordinaryUploadLimit = 64L * 1024 * 1024;
 string RequiredPath(string name) => Path.GetFullPath(builder.Configuration[name] ?? throw new InvalidOperationException($"Set {name}."));
 string rendererAssembly = RequiredPath("PREPOMAX_WEB_RENDER_SERVER");
 string clientRoot = RequiredPath("PREPOMAX_WEB_CLIENT_ROOT");
@@ -16,11 +17,26 @@ if (!File.Exists(rendererAssembly) || !File.Exists(Path.Combine(clientRoot, "wor
     throw new InvalidOperationException("Build the renderer and browser workspace before starting the web host.");
 int port = int.Parse(builder.Configuration["PREPOMAX_WEB_PORT"] ?? "5180", System.Globalization.CultureInfo.InvariantCulture);
 if (port is < 1024 or > 65535) throw new InvalidOperationException("PREPOMAX_WEB_PORT must be 1024–65535.");
-// Keep the first pilot private to the workstation. A hosted release needs identity, quotas and durable storage.
-builder.WebHost.ConfigureKestrel(options => { options.ListenLocalhost(port); options.Limits.MaxRequestBodySize = ordinaryUploadLimit; });
+
+var storageOptions = DurableStorageOptions.FromLookup(key => builder.Configuration[key]);
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ListenLocalhost(port);
+    options.Limits.MaxRequestBodySize = storageOptions.MaxOrdinaryUploadBytes;
+});
 builder.Services.AddSingleton<WorkspaceStore>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<WorkspaceStore>());
 var app = builder.Build();
+
+CookieOptions SessionCookieOptions(HttpContext context, TimeSpan lifetime) => new()
+{
+    HttpOnly = true,
+    SameSite = SameSiteMode.Strict,
+    Secure = context.Request.IsHttps,
+    Path = "/",
+    MaxAge = lifetime,
+    IsEssential = true,
+};
 
 app.Use(async (context, next) =>
 {
@@ -28,7 +44,7 @@ app.Use(async (context, next) =>
     context.Response.Headers["Referrer-Policy"] = "no-referrer";
     context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'";
     context.Response.Headers.CacheControl = "no-store";
-    // Prevent DNS rebinding of this cookie-owned local pilot.
+    // Prevent DNS rebinding of this loopback host.
     if (context.Request.Host.Host is not ("localhost" or "127.0.0.1" or "[::1]"))
     { context.Response.StatusCode = 403; return; }
     try
@@ -48,15 +64,23 @@ app.Use(async (context, next) =>
         int status = error switch
         {
             WorkspaceException known => known.Status,
+            DurableAuthException auth => auth.Status,
+            DurableQuotaException quota => quota.Status,
             ProjectCommandConflictException => 409,
+            OperationCanceledException => 504,
             BadHttpRequestException bad => bad.StatusCode,
             JsonException or ArgumentException or InvalidDataException or EndOfStreamException or NotSupportedException or FormatException => 400,
             _ => 500,
         };
         // Production core diagnostics may contain server paths. Keep the public boundary path-neutral.
-        string message = error is WorkspaceException or ProjectCommandConflictException ? error.Message : status == 400
-            ? "The operation was rejected. Check the supported format, names, regions and numeric values; the current project is unchanged."
-            : status == 413 ? "The upload exceeds the size limit for this operation." : "The operation failed. The workspace has not accepted a new project revision.";
+        string message = error switch
+        {
+            WorkspaceException or DurableAuthException or DurableQuotaException or ProjectCommandConflictException => error.Message,
+            OperationCanceledException => "The operation timed out and was cancelled. The last committed project revision is preserved.",
+            _ when status == 400 => "The operation was rejected. Check the supported format, names, regions and numeric values; the current project is unchanged.",
+            _ when status == 413 => "The upload exceeds the size limit for this operation.",
+            _ => "The operation failed. The workspace has not accepted a new project revision.",
+        };
         context.Response.StatusCode = status;
         await context.Response.WriteAsJsonAsync(new { message });
     }
@@ -64,18 +88,44 @@ app.Use(async (context, next) =>
 
 app.Use(async (context, next) =>
 {
-    if (!context.Request.Path.StartsWithSegments("/api") ||
-        context.Request.Path == "/api/workspace" && HttpMethods.IsPost(context.Request.Method))
+    var path = context.Request.Path;
+    if (!path.StartsWithSegments("/api"))
     { await next(context); return; }
-    var workspace = context.RequestServices.GetRequiredService<WorkspaceStore>().Find(context.Request.Cookies[WorkspaceStore.Cookie])
-        ?? throw new WorkspaceException(401, "Your workspace has expired. Reload to start a new one; download projects before closing the pilot.");
+
+    bool isPublicAuth =
+        (path == "/api/auth/register" && HttpMethods.IsPost(context.Request.Method)) ||
+        (path == "/api/auth/login" && HttpMethods.IsPost(context.Request.Method)) ||
+        (path == "/api/auth/logout" && HttpMethods.IsPost(context.Request.Method)) ||
+        (path == "/api/workspace" && HttpMethods.IsPost(context.Request.Method));
+    if (isPublicAuth) { await next(context); return; }
+
+    var store = context.RequestServices.GetRequiredService<WorkspaceStore>();
+    string? rawToken = context.Request.Cookies[WorkspaceStore.Cookie];
+    var session = store.ResolveSession(rawToken)
+        ?? throw new WorkspaceException(401, "Your session has expired or is not signed in. Sign in or reload to continue.");
+    context.Items[typeof(DurableSessionInfo)] = session;
+    context.Items["SessionToken"] = rawToken!;
+
+    // Account and project-collection endpoints enforce ownership directly and do not require holding an active project gate.
+    if (path.StartsWithSegments("/api/auth") || path.StartsWithSegments("/api/projects"))
+    {
+        await next(context);
+        return;
+    }
+
+    var workspace = store.GetOrOpenWorkspace(session, rawToken!, out var activeSession);
+    context.Items[typeof(DurableSessionInfo)] = activeSession;
     await workspace.Gate.WaitAsync(context.RequestAborted);
     try
     {
-        if (workspace.Expires <= DateTimeOffset.UtcNow) throw new WorkspaceException(401, "The workspace has expired.");
+        if (activeSession.ExpiresUtc <= DateTimeOffset.UtcNow)
+            throw new WorkspaceException(401, "Your session has expired. Sign in again.");
         context.Items[typeof(Workspace)] = workspace;
         // Typed commands check their source revision after checking for an identical retry.
-        if (!HttpMethods.IsGet(context.Request.Method) && !context.Request.Path.StartsWithSegments("/api/workspace/commands") &&
+        // Tree selection persistence does not mutate the engineering model or its revision.
+        if (!HttpMethods.IsGet(context.Request.Method) &&
+            !path.StartsWithSegments("/api/workspace/commands") &&
+            path != "/api/workspace/selection-state" &&
             context.Request.Headers.IfMatch.ToString() != workspace.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture))
             throw new WorkspaceException(409, "The project changed in another tab. Refresh the workspace before editing.");
         if (workspace.IsReadOnly && !AllowsReadOnly(context.Request))
@@ -85,23 +135,160 @@ app.Use(async (context, next) =>
     finally { workspace.Gate.Release(); }
 });
 
-app.MapPost("/api/workspace", (HttpContext context, WorkspaceStore store) =>
+DurableSessionInfo CurrentSession(HttpContext context) => (DurableSessionInfo)context.Items[typeof(DurableSessionInfo)]!;
+string CurrentToken(HttpContext context) => (string)context.Items["SessionToken"]!;
+Workspace Current(HttpContext context) => (Workspace)context.Items[typeof(Workspace)]!;
+
+// --- Authentication & durable owner sessions ---
+app.MapPost("/api/auth/register", (HttpContext context, WorkspaceStore store, AuthCredentialsRequest request) =>
 {
-    var existing = store.Find(context.Request.Cookies[WorkspaceStore.Cookie]);
-    if (existing == null)
+    var (token, session) = store.Register(request.Username, request.Password);
+    context.Response.Cookies.Append(WorkspaceStore.Cookie, token, SessionCookieOptions(context, store.Options.SessionLifetime));
+    return Results.Ok(new
     {
-        var created = store.Create();
-        context.Response.Cookies.Append(WorkspaceStore.Cookie, created.Token, new CookieOptions
-        { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = context.Request.IsHttps, Path = "/", MaxAge = TimeSpan.FromHours(8), IsEssential = true });
-    }
+        owner = new { id = session.OwnerId, username = session.Username, isLocalPilot = session.IsLocalPilot },
+        expiresUtc = session.ExpiresUtc,
+        activeProjectId = session.ActiveProjectId,
+        projects = store.ListProjects(session),
+        quotas = store.Options.PublicSummary(),
+    });
+});
+
+app.MapPost("/api/auth/login", (HttpContext context, WorkspaceStore store, AuthCredentialsRequest request) =>
+{
+    var (token, session) = store.Login(request.Username, request.Password);
+    context.Response.Cookies.Append(WorkspaceStore.Cookie, token, SessionCookieOptions(context, store.Options.SessionLifetime));
+    return Results.Ok(new
+    {
+        owner = new { id = session.OwnerId, username = session.Username, isLocalPilot = session.IsLocalPilot },
+        expiresUtc = session.ExpiresUtc,
+        activeProjectId = session.ActiveProjectId,
+        projects = store.ListProjects(session),
+        quotas = store.Options.PublicSummary(),
+    });
+});
+
+app.MapPost("/api/auth/logout", async (HttpContext context, WorkspaceStore store) =>
+{
+    await store.LogoutAsync(context.Request.Cookies[WorkspaceStore.Cookie]);
+    context.Response.Cookies.Delete(WorkspaceStore.Cookie, new CookieOptions { Path = "/" });
     return Results.NoContent();
 });
 
-Workspace Current(HttpContext context) => (Workspace)context.Items[typeof(Workspace)]!;
+app.MapGet("/api/auth/me", (HttpContext context, WorkspaceStore store) =>
+{
+    var session = CurrentSession(context);
+    return Results.Ok(new
+    {
+        authenticated = true,
+        owner = new { id = session.OwnerId, username = session.Username, isLocalPilot = session.IsLocalPilot },
+        expiresUtc = session.ExpiresUtc,
+        activeProjectId = session.ActiveProjectId,
+        projects = store.ListProjects(session),
+        quotas = store.Options.PublicSummary(),
+        usage = new
+        {
+            ownerDiskBytes = store.Durable.OwnerDiskUsageBytes(session.OwnerId),
+            maxOwnerDiskBytes = store.Options.MaxOwnerDiskBytes,
+            activeRenderers = store.ActiveRendererCount(),
+        },
+    });
+});
+
+// --- Owned project lifecycle & managed artifact access ---
+app.MapGet("/api/projects", (HttpContext context, WorkspaceStore store) =>
+{
+    var session = CurrentSession(context);
+    return Results.Ok(new
+    {
+        activeProjectId = session.ActiveProjectId,
+        projects = store.ListProjects(session),
+        usage = new
+        {
+            ownerDiskBytes = store.Durable.OwnerDiskUsageBytes(session.OwnerId),
+            maxOwnerDiskBytes = store.Options.MaxOwnerDiskBytes,
+        },
+    });
+});
+
+app.MapPost("/api/projects", async (HttpContext context, WorkspaceStore store, ProjectCreateRequest? request) =>
+{
+    var session = CurrentSession(context);
+    var (project, updated) = await store.CreateProjectAsync(CurrentToken(context), session, request?.Name, request?.Activate ?? true);
+    return Results.Ok(new { project, activeProjectId = updated.ActiveProjectId, projects = store.ListProjects(updated) });
+});
+
+app.MapPost("/api/projects/{projectId:guid}/select", async (HttpContext context, WorkspaceStore store, Guid projectId) =>
+{
+    var updated = await store.SelectProjectAsync(CurrentToken(context), CurrentSession(context), projectId);
+    return Results.Ok(new { activeProjectId = updated.ActiveProjectId, projects = store.ListProjects(updated) });
+});
+
+app.MapPost("/api/projects/{projectId:guid}/rename", (HttpContext context, WorkspaceStore store, Guid projectId, ProjectRenameRequest request) =>
+{
+    var session = CurrentSession(context);
+    var project = store.RenameProject(session, projectId, request.Name);
+    return Results.Ok(new { project, projects = store.ListProjects(session) });
+});
+
+app.MapDelete("/api/projects/{projectId:guid}", async (HttpContext context, WorkspaceStore store, Guid projectId) =>
+{
+    var updated = await store.DeleteProjectAsync(CurrentToken(context), CurrentSession(context), projectId);
+    return Results.Ok(new { activeProjectId = updated.ActiveProjectId, projects = store.ListProjects(updated) });
+});
+
+app.MapGet("/api/projects/{projectId:guid}/artifacts", (HttpContext context, WorkspaceStore store, Guid projectId) =>
+{
+    var session = CurrentSession(context);
+    var artifacts = store.Durable.ListArtifacts(session.OwnerId, projectId).Select(item => new
+    {
+        id = item.ArtifactId,
+        kind = item.Kind,
+        fileName = item.FileName,
+        sha256 = item.Sha256,
+        byteLength = item.ByteLength,
+        revision = item.Revision,
+        createdUtc = item.CreatedUtc,
+    });
+    return Results.Ok(new { projectId, artifacts });
+});
+
+app.MapGet("/api/projects/{projectId:guid}/artifacts/{artifactId:guid}", async (HttpContext context, WorkspaceStore store, Guid projectId, Guid artifactId) =>
+{
+    var session = CurrentSession(context);
+    var (record, verifiedBlobPath) = store.Durable.OpenOwnedArtifact(session.OwnerId, projectId, artifactId);
+    context.Response.ContentType = "application/octet-stream";
+    context.Response.Headers.ContentDisposition = $"attachment; filename=\"{record.FileName}\"";
+    context.Response.Headers["X-Artifact-Sha256"] = record.Sha256;
+    await context.Response.SendFileAsync(verifiedBlobPath, context.RequestAborted);
+});
+
+// --- Active workspace endpoints ---
+app.MapPost("/api/workspace", (HttpContext context, WorkspaceStore store) =>
+{
+    string? rawToken = context.Request.Cookies[WorkspaceStore.Cookie];
+    var existing = store.ResolveSession(rawToken);
+    if (existing != null)
+    {
+        store.EnsureActiveProject(rawToken!, existing);
+        return Results.NoContent();
+    }
+    var created = store.CreateLocalPilotSession();
+    context.Response.Cookies.Append(WorkspaceStore.Cookie, created.Token, SessionCookieOptions(context, store.Options.SessionLifetime));
+    return Results.NoContent();
+});
+
 app.MapParityEndpoints();
-app.MapGet("/api/workspace", (HttpContext context) => Results.Ok(Current(context).Describe()));
+app.MapGet("/api/workspace", (HttpContext context) => Results.Ok(Current(context).Describe(CurrentSession(context))));
 app.MapGet("/api/workspace/amplitude", (HttpContext context, string name) => Results.Ok(Current(context).AmplitudeDetail(name)));
 app.MapGet("/api/workspace/commands", (HttpContext context) => Results.Ok(Current(context).CommandHistory()));
+app.MapPost("/api/workspace/selection-state", (HttpContext context, SelectionStateRequest request) =>
+{
+    var workspace = Current(context);
+    workspace.SaveSelectionState(request.SelectedKey);
+    return Results.Ok(new { selectedKey = workspace.SelectedTreeKey });
+});
+
 IResult ApplyCommand<TReceipt>(HttpContext context, IProjectCommand command, Func<Workspace, TReceipt> operation)
 {
     if (context.Request.Headers.IfMatch.ToString() != command.ExpectedRevision.ToString(System.Globalization.CultureInfo.InvariantCulture))
@@ -150,9 +337,6 @@ app.MapGet("/api/workspace/selection", (HttpContext context, string key) =>
     Results.Ok(Current(context).SelectObject(key)));
 
 // Mesh selection resolves against the full native mesh of the current revision and changes nothing.
-// POST keeps the same-origin header and revision check, so a stale tab cannot select on an old mesh.
-// {target} is what the selection collects: nodes, elements or exterior element faces (surfaces).
-// Face replies carry each face's nodes so the browser can highlight them.
 const string selection = "/api/workspace/mesh-selection/{target:regex(^(nodes|elements|faces)$)}";
 object Selected(Workspace workspace, string target, Func<CaeMesh.FeMesh, int[]> nodes, Func<CaeMesh.FeMesh, int[]> elements,
     Func<CaeMesh.FeMesh, int[]> faces) => workspace.Select<object>(mesh => target switch
@@ -176,22 +360,27 @@ app.MapGet(selection + "/set", (HttpContext context, string target, string name)
     mesh => ProjectMeshNodeSelection.Initial(mesh, name), mesh => ProjectMeshNodeSelection.InitialElements(mesh, name),
     mesh => ProjectMeshNodeSelection.InitialFaces(mesh, name))));
 
-app.MapPost("/api/workspace/import", async (HttpContext context) =>
+app.MapPost("/api/workspace/import", async (HttpContext context, WorkspaceStore store) =>
 {
     var workspace = Current(context);
     string extension = context.Request.Headers["X-File-Extension"].ToString().ToLowerInvariant();
     if (extension is not (".pma" or ".inp" or ".mesh" or ".msh"))
         throw new WorkspaceException(400, "Open a portable PMA project or import a mesh-only INP, Medit MESH or ASCII Gmsh MSH 2.2 file.");
     bool pma = extension == ".pma";
-    long maximum = pma ? workspace.ArchiveUploadLimit() : ordinaryUploadLimit;
-    if (maximum == 0) throw new WorkspaceException(413, "The workspace archive history is full. Start a new workspace for another PMA.");
+    long maximum = pma ? workspace.ArchiveUploadLimit() : workspace.OrdinaryUploadLimit();
+    if (maximum == 0) throw new WorkspaceException(413, "Your account storage quota is full. Delete unused projects to free space.");
     if (pma && context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
         limit.MaxRequestBodySize = maximum;
+    string rawFileName = DecodeHeaderFileName(context.Request.Headers["X-File-Name"].ToString());
+    string sourceFileName = DurableArtifactStore.SanitizeFileName(rawFileName, "import" + extension);
     string upload = workspace.NewPath(pma ? ".upload" : extension), candidate = workspace.NewPath();
     string[] importWarnings = [];
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    var stop = timeoutCts.Token;
     try
     {
-        long received = await ReceiveAsync(context, upload, maximum);
+        long received = await ReceiveAsync(context, upload, maximum, stop);
         if (pma)
         {
             long expanded = 0;
@@ -200,17 +389,20 @@ app.MapPost("/api/workspace/import", async (HttpContext context) =>
                 if (zip.Entries.Count > 16) throw new WorkspaceException(400, "The archive contains too many entries.");
                 foreach (var entry in zip.Entries)
                 {
-                    if (entry.Length < 0 || entry.Length > AnalysisArchive.MaxPayloadBytes + 16384 - expanded)
-                        throw new WorkspaceException(400, "The PMA exceeds 1.5 GiB of expanded payloads.");
+                    if (entry.Length < 0 || entry.Length > store.Options.MaxExpandedArchiveBytes - expanded)
+                        throw new WorkspaceException(400, "The PMA exceeds the configured expanded archive size limit.");
                     expanded += entry.Length;
                 }
             }
             File.Move(upload, candidate);
-            if (received > ordinaryUploadLimit || expanded > 128L * 1024 * 1024)
+            if (received > store.Options.MaxEditableArchiveBytes || expanded > store.Options.MaxEditableExpandedBytes)
             {
-                var resultAccess = await workspace.CommitReadOnlyAsync(candidate, dotnet, rendererAssembly, context.RequestAborted);
+                var resultAccess = await workspace.CommitReadOnlyAsync(candidate, dotnet, rendererAssembly, stop, sourceFileName);
                 return Results.Ok(new { revision = workspace.Revision, importWarnings, readOnly = true, resultAccess });
             }
+            stop.ThrowIfCancellationRequested();
+            workspace.Commit(candidate, DurableArtifactStore.KindSourceImport, candidate, sourceFileName);
+            return Results.Ok(new { revision = workspace.Revision, importWarnings });
         }
         else
         {
@@ -226,10 +418,10 @@ app.MapPost("/api/workspace/import", async (HttpContext context) =>
                 _ => throw new WorkspaceException(400, "Choose Calculix or Abaqus INP history semantics.")
             };
             importWarnings = ProjectMeshImport.ImportWithReport(upload, candidate, e, nu, dialect);
+            stop.ThrowIfCancellationRequested();
+            workspace.Commit(candidate, DurableArtifactStore.KindSourceImport, upload, sourceFileName);
+            return Results.Ok(new { revision = workspace.Revision, importWarnings });
         }
-        context.RequestAborted.ThrowIfCancellationRequested();
-        workspace.Commit(candidate);
-        return Results.Ok(new { revision = workspace.Revision, importWarnings });
     }
     catch (Exception error) when (extension == ".inp" && error is InvalidDataException or NotSupportedException &&
         new[] { "INP ", "Combined INP ", "Mesh exceeds ", "Incomplete INP ", "Invalid INP ", "Unknown INP ", "Duplicate INP ", "Degenerate INP ", "Unclosed INP " }
@@ -318,15 +510,22 @@ app.MapPost("/api/workspace/{operation:regex(^(undo|redo)$)}", (HttpContext cont
     return Results.Ok(new { revision = workspace.Revision });
 });
 
-app.MapPost("/api/workspace/results", async (HttpContext context) =>
+app.MapPost("/api/workspace/results", async (HttpContext context, WorkspaceStore store) =>
 {
     var workspace = Current(context);
     string source = workspace.RequireProject(), upload = workspace.NewPath(".frd"), candidate = workspace.NewPath();
+    long limit = workspace.OrdinaryUploadLimit();
+    if (limit == 0) throw new WorkspaceException(413, "Your account storage quota is full. Delete unused projects to free space.");
+    string resultFileName = DurableArtifactStore.SanitizeFileName(DecodeHeaderFileName(context.Request.Headers["X-File-Name"].ToString()), "results.frd");
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    var stop = timeoutCts.Token;
     try
     {
-        await ReceiveAsync(context, upload, ordinaryUploadLimit);
+        await ReceiveAsync(context, upload, limit, stop);
         ProjectExternalResults.AttachCopy(source, candidate, upload);
-        workspace.Commit(candidate);
+        stop.ThrowIfCancellationRequested();
+        workspace.Commit(candidate, DurableArtifactStore.KindResultFrd, upload, resultFileName);
         return Results.Ok(new { revision = workspace.Revision });
     }
     finally
@@ -348,8 +547,12 @@ app.MapGet("/api/workspace/download/{kind:regex(^(project|input)$)}", async (Htt
     finally { if (File.Exists(temporary)) File.Delete(temporary); }
 });
 
-app.MapPost("/api/workspace/scene", async (HttpContext context, SceneRequest request) =>
-    Results.Ok(await Current(context).PublishAsync(dotnet, rendererAssembly, request, context.RequestAborted)));
+app.MapPost("/api/workspace/scene", async (HttpContext context, WorkspaceStore store, SceneRequest request) =>
+{
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    return Results.Ok(await Current(context).PublishAsync(dotnet, rendererAssembly, request, timeoutCts.Token));
+});
 
 async Task StreamScene(HttpContext context, string sceneId, string? resourceId)
 {
@@ -369,23 +572,32 @@ app.MapGet("/", () => Results.Redirect("/workspace.html"));
 app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(clientRoot) });
 app.Run();
 
-static async Task<long> ReceiveAsync(HttpContext context, string destination, long maximum)
+static async Task<long> ReceiveAsync(HttpContext context, string destination, long maximum, CancellationToken stop)
 {
-    string tooLarge = $"The upload exceeds this workspace's current limit of {maximum / (1024 * 1024)} MiB.";
+    string tooLarge = maximum >= 1024 * 1024
+        ? $"The upload exceeds this workspace's current limit of {maximum / (1024 * 1024)} MiB."
+        : $"The upload exceeds this workspace's current limit of {maximum} bytes.";
     if (context.Request.ContentLength > maximum) throw new WorkspaceException(413, tooLarge);
     await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                                             64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
     byte[] buffer = new byte[64 * 1024];
     long total = 0;
     int count;
-    while ((count = await context.Request.Body.ReadAsync(buffer, context.RequestAborted)) != 0)
+    while ((count = await context.Request.Body.ReadAsync(buffer, stop)) != 0)
     {
         total += count;
         if (total > maximum) throw new WorkspaceException(413, tooLarge);
-        await output.WriteAsync(buffer.AsMemory(0, count), context.RequestAborted);
+        await output.WriteAsync(buffer.AsMemory(0, count), stop);
     }
     if (total == 0) throw new WorkspaceException(400, "Select a nonempty file.");
     return total;
+}
+
+static string DecodeHeaderFileName(string value)
+{
+    if (string.IsNullOrWhiteSpace(value)) return "";
+    try { return Uri.UnescapeDataString(value); }
+    catch (UriFormatException) { return value; }
 }
 
 static bool AllowsReadOnly(HttpRequest request)
@@ -394,5 +606,5 @@ static bool AllowsReadOnly(HttpRequest request)
         return request.Path is { Value: "/api/workspace" or "/api/workspace/commands" or "/api/workspace/download/project" } ||
             request.Path.StartsWithSegments("/api/v1/scenes");
     return HttpMethods.IsPost(request.Method) &&
-        request.Path is { Value: "/api/workspace/import" or "/api/workspace/undo" or "/api/workspace/redo" or "/api/workspace/scene" };
+        request.Path is { Value: "/api/workspace/import" or "/api/workspace/undo" or "/api/workspace/redo" or "/api/workspace/scene" or "/api/workspace/selection-state" };
 }

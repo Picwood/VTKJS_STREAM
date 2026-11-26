@@ -4,7 +4,7 @@ using PrePoMax.Persistence;
 namespace PrePoMax.Application;
 
 internal sealed record SceneActorNodes(string Name, int[] NodeIds);
-internal sealed record SceneModelSummary(string Name, int Nodes, int Elements);
+public sealed record SceneModelSummary(string Name, int Nodes, int Elements);
 internal sealed record ProjectSceneExport(string? Units, SceneActorNodes[]? ResultActors, SceneModelSummary? Model);
 
 /// <summary>Undeformed exterior mesh in the renderer's version 1 host-upload format.</summary>

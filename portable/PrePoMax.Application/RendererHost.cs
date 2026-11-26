@@ -40,27 +40,28 @@ public sealed class RendererHost : IAsyncDisposable
     public RendererPublicationTimings? LastPublication { get; private set; }
     public Uri Address => _client.BaseAddress!;
     private RendererHost(Process process, HttpClient client, Task stdout, Task stderr, bool benchmark, bool prepareResults,
-                         string? scratchRoot, bool requireIndexedResults, string? resultWorker)
+                         string? scratchRoot, bool requireIndexedResults, string? resultWorker, string? resultCache)
     {
         (_process, _client, _stdout, _stderr, _benchmark) = (process, client, stdout, stderr, benchmark);
         _scratchRoot = scratchRoot;
         RequiresIndexedResults = requireIndexedResults;
         _results = new(scratchRoot, requireIndexedResults, prepareResults: prepareResults, resultWorker: resultWorker,
-            workspaceResultCache: requireIndexedResults ? "web-results" : null);
+            workspaceResultCache: requireIndexedResults ? (resultCache ?? "web-results") : null);
     }
 
     public static Task<RendererHost> StartAsync(string dotnetPath, string serverAssembly,
                                                 CancellationToken cancellationToken = default, bool benchmark = false,
                                                 bool prepareResults = false, string? resultWorker = null)
-        => StartCoreAsync(dotnetPath, serverAssembly, cancellationToken, benchmark, prepareResults, null, false, resultWorker);
+        => StartCoreAsync(dotnetPath, serverAssembly, cancellationToken, benchmark, prepareResults, null, false, resultWorker, null);
 
     internal static Task<RendererHost> StartWorkspaceAsync(string dotnetPath, string serverAssembly, string scratchRoot,
-                                                           bool indexedResults, CancellationToken stop)
-        => StartCoreAsync(dotnetPath, serverAssembly, stop, false, false, scratchRoot, indexedResults, null);
+                                                           bool indexedResults, CancellationToken stop,
+                                                           string? resultCacheDirectory = null)
+        => StartCoreAsync(dotnetPath, serverAssembly, stop, false, false, scratchRoot, indexedResults, null, resultCacheDirectory);
 
     private static async Task<RendererHost> StartCoreAsync(string dotnetPath, string serverAssembly, CancellationToken cancellationToken,
                                                           bool benchmark, bool prepareResults, string? scratchRoot, bool indexedResults,
-                                                          string? resultWorker)
+                                                          string? resultWorker, string? resultCache)
     {
         cancellationToken.ThrowIfCancellationRequested();
         string server = Path.GetFullPath(serverAssembly);
@@ -76,6 +77,7 @@ public sealed class RendererHost : IAsyncDisposable
         info.Environment.Remove("PREPOMAX_RENDER_PORT");
         info.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
         info.Environment["DOTNET_ENVIRONMENT"] = "Production";
+        info.Environment["DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE"] = "false";
         var ready = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
         var process = new Process { StartInfo = info };
         var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false })
@@ -110,7 +112,7 @@ public sealed class RendererHost : IAsyncDisposable
             if (acceptReady) ready.TrySetException(new IOException("Renderer exited before readiness."));
         }
         var host = new RendererHost(process, client, DrainAsync(process.StandardOutput, true), DrainAsync(process.StandardError, false),
-                                    benchmark, prepareResults, scratchRoot, indexedResults, resultWorker);
+                                    benchmark, prepareResults, scratchRoot, indexedResults, resultWorker, resultCache);
         try
         {
             client.BaseAddress = await ready.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);

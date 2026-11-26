@@ -22,6 +22,7 @@ export PREPOMAX_WEB_CLIENT_ROOT="$web_client/dist"
 export PREPOMAX_WEB_DOTNET="$linux_dotnet"
 # The existing renderer targets .NET 8; the portable Linux runtime is .NET 10.
 export DOTNET_ROLL_FORWARD=Major
+export DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE=false
 web_assembly="$linux_viewer_root/portable/PrePoMax.Web/bin/Release/net10.0/PrePoMax.Web.dll"
 [[ -f "$web_assembly" && -f "$PREPOMAX_WEB_RENDER_SERVER" && -f "$PREPOMAX_WEB_CLIENT_ROOT/workspace.html" ]] || linux_viewer_fail 'Build first: bash scripts/start-web-workspace.sh --build'
 echo "PrePoMax browser workspace: http://localhost:${PREPOMAX_WEB_PORT:-5180}"
