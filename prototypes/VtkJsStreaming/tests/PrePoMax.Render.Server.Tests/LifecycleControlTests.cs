@@ -562,12 +562,12 @@ public sealed class LifecycleControlTests
         var metadata = await HostControlReader.ReadFieldMetadataAsync(
             new MemoryStream(metadataBody), metadataBody.LongLength, CancellationToken.None);
         var scalarBody = BuildScalarUpdate(("Front triangle", new[] { 3f, float.NaN, -2f }));
-        var scalars = await HostControlReader.ReadScalarUpdateAsync(
-            new MemoryStream(scalarBody), scalarBody.LongLength, CancellationToken.None);
+        var update = await HostControlReader.ReadScalarUpdateAsync(
+            new MemoryStream(scalarBody), scalarBody.LongLength, false, CancellationToken.None);
 
         Assert.Equal(new HostFieldMetadata("Displacements", "Magnitude", "mm"), metadata);
-        Assert.Equal(3f, scalars["Front triangle"][0]);
-        Assert.True(float.IsNaN(scalars["Front triangle"][1]));
+        Assert.Equal(3f, update.Values["Front triangle"][0]);
+        Assert.True(float.IsNaN(update.Values["Front triangle"][1]));
     }
 
     [Fact]
@@ -598,6 +598,30 @@ public sealed class LifecycleControlTests
         Assert.Equal(frontBefore.Chunks[0].Resources.Positions, frontAfter.Chunks[0].Resources.Positions);
         Assert.Equal(frontBefore.Chunks[0].Resources.TriangleConnectivity, frontAfter.Chunks[0].Resources.TriangleConnectivity);
         Assert.Equal(backBefore, backAfter);
+    }
+
+    [Fact]
+    public void SceneScalarUpdate_CommitsLabelsWithValuesAndBoundsPreviousResources()
+    {
+        var state = new SceneState();
+        var first = state.Manifest;
+        var values = first.Actors.ToDictionary(actor => actor.Name,
+            actor => new float[actor.Chunks.Sum(chunk => chunk.PointCount)]);
+        var metadata = new HostFieldMetadata("Stress", "S11", "MPa");
+        Assert.False(state.UpdateScalars(values, "other scene", metadata).Succeeded);
+        Assert.False(state.UpdateScalars(new Dictionary<string, float[]>(), first.SceneId, metadata).Succeeded);
+        Assert.Equal(first, state.Manifest);
+
+        Assert.True(state.UpdateScalars(values, first.SceneId, metadata).Succeeded);
+        var second = state.Manifest;
+        Assert.Equal("S11", second.Field.Component);
+        string ScalarId(SceneManifest manifest) => manifest.Actors[0].Chunks[0].Resources.PointScalars.ResourceId;
+        Assert.True(state.TryGetResource(ScalarId(first), out _));
+        Assert.True(state.UpdateScalars(values, first.SceneId, metadata with { Component = "S22" }).Succeeded);
+        Assert.False(state.TryGetResource(ScalarId(first), out _));
+        Assert.True(state.TryGetResource(ScalarId(second), out _));
+        Assert.Equal(first.SceneId, state.Manifest.SceneId);
+        Assert.Equal(first.Actors[0].Chunks[0].Resources.Positions, state.Manifest.Actors[0].Chunks[0].Resources.Positions);
     }
 
     private static byte[] BuildHostSceneUpload(uint? localPointOverride, byte[]? flags = null)

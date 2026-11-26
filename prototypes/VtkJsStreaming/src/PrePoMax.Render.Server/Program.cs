@@ -275,6 +275,7 @@ app.MapPost("/api/v1/host/scene", async (
         return Results.Ok(new
         {
             sceneId = replaced.Current.SceneId,
+            sceneRevision = replaced.Current.SceneRevision,
             actors = replaced.Current.Actors.Count,
             points = replaced.Current.Actors.Sum(actor => actor.Chunks.Sum(chunk => (long)chunk.PointCount)),
             triangles = replaced.Current.Actors.Sum(actor => actor.Chunks.Sum(chunk => (long)chunk.TriangleCount)),
@@ -521,21 +522,24 @@ app.MapPost("/api/v1/host/scalars", async (
     HttpContext context,
     SceneState sceneState,
     SceneEventHub eventHub,
+    SessionStore sessions,
     CancellationToken cancellationToken) =>
 {
     var suppliedToken = context.Request.Headers["X-PrePoMax-Host-Token"].ToString();
     if (!TokensEqual(hostShutdownToken, suppliedToken)) return Results.Unauthorized();
-    if (!string.Equals(context.Request.ContentType, HostControlReader.ScalarUpdateContentType, StringComparison.OrdinalIgnoreCase))
+    bool includeScene = string.Equals(context.Request.ContentType, HostControlReader.SceneScalarUpdateContentType, StringComparison.OrdinalIgnoreCase);
+    if (!includeScene && !string.Equals(context.Request.ContentType, HostControlReader.ScalarUpdateContentType, StringComparison.OrdinalIgnoreCase))
     {
         return Results.Json(
             new ApiError("host-scalars-content-type-invalid", "The scalar update command content type is invalid."),
             statusCode: StatusCodes.Status415UnsupportedMediaType);
     }
+    if (includeScene && !sessions.TryAuthorize(context, out _)) return Results.Unauthorized();
     try
     {
         var requested = await HostControlReader.ReadScalarUpdateAsync(
-            context.Request.Body, context.Request.ContentLength ?? -1, cancellationToken);
-        var update = sceneState.UpdateScalars(requested);
+            context.Request.Body, context.Request.ContentLength ?? -1, includeScene, cancellationToken);
+        var update = sceneState.UpdateScalars(requested.Values, requested.SceneId, requested.Metadata);
         if (!update.Succeeded)
         {
             return Results.BadRequest(new ApiError("host-scalars-scene-mismatch", update.Error!));
@@ -546,7 +550,7 @@ app.MapPost("/api/v1/host/scalars", async (
             ProtocolConstants.Version,
             Guid.NewGuid().ToString("D"),
             null,
-            manifest.SceneId,
+            requested.SceneId ?? manifest.SceneId,
             update.SceneRevision,
             "field.updated",
             DateTimeOffset.UtcNow,
@@ -554,7 +558,7 @@ app.MapPost("/api/v1/host/scalars", async (
         return Results.Ok(new
         {
             sceneRevision = update.SceneRevision,
-            actors = requested.Count,
+            actors = requested.Values.Count,
             chunks = update.Payload!.Chunks.Count,
         });
     }

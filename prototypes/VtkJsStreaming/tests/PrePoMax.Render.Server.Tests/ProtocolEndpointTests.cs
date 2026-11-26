@@ -34,6 +34,13 @@ public sealed class ProtocolEndpointTests(RenderServerFactory factory) : IClassF
             invalid.Headers.Add("X-PrePoMax-Host-Token", "invalid");
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(invalid)).StatusCode);
         }
+        using (var scalars = new HttpRequestMessage(HttpMethod.Post, "/api/v1/host/scalars"))
+        {
+            scalars.Headers.Add("X-PrePoMax-Host-Token", hostToken);
+            scalars.Content = new ByteArrayContent([]);
+            scalars.Content.Headers.ContentType = new("application/vnd.prepomax.scalar-update-v2");
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(scalars)).StatusCode);
+        }
 
         SessionCreated first;
         using (var create = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sessions"))

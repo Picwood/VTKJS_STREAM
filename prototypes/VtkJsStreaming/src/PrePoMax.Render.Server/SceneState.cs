@@ -141,10 +141,13 @@ internal sealed class SceneState
         lock (gate) fieldMetadata = metadata;
     }
 
-    public ScalarUpdateResult UpdateScalars(IReadOnlyDictionary<string, float[]> requested)
+    public ScalarUpdateResult UpdateScalars(IReadOnlyDictionary<string, float[]> requested,
+        string? sceneId = null, HostFieldMetadata? metadata = null)
     {
         lock (gate)
         {
+            if (sceneId != null && (sceneId != current.Manifest.SceneId || requested.Count != current.Manifest.Actors.Count))
+                return ScalarUpdateResult.Invalid(current.Manifest.SceneRevision, "The scalar update must match the current scene and all its actors.");
             var actorsByName = current.Manifest.Actors.ToDictionary(actor => actor.Name, StringComparer.Ordinal);
             foreach (var pair in requested)
             {
@@ -163,6 +166,9 @@ internal sealed class SceneState
             }
 
             var resources = current.Resources.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+            // Keep the previous scalar generation available during in-flight reads.
+            var available = (sceneId == null ? resourceCatalog : current.Resources)
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
             var chunks = new List<FieldChunkUpdate>();
             var actors = current.Manifest.Actors.Select(actor =>
             {
@@ -192,9 +198,7 @@ internal sealed class SceneState
                     ContractValidator.Validate(descriptor);
                     var resource = new BinaryResource(descriptor, body);
                     resources.Add(resourceId, resource);
-                    resourceCatalog = resourceCatalog
-                        .Concat(new[] { new KeyValuePair<string, IRenderResource>(resourceId, resource) })
-                        .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+                    available.Add(resourceId, resource);
                     chunks.Add(new FieldChunkUpdate(actor.ActorId, chunk.ChunkId, fieldVersion, descriptor));
                     return chunk with
                     {
@@ -205,10 +209,11 @@ internal sealed class SceneState
             }).ToArray();
 
             var range = CalculateScalarRange(actors, resources);
+            var labels = metadata ?? fieldMetadata;
             var field = new ScalarFieldMetadata(
-                fieldMetadata.Name,
-                fieldMetadata.Component,
-                fieldMetadata.Units,
+                labels.Name,
+                labels.Component,
+                labels.Units,
                 "point",
                 range,
                 range,
@@ -226,6 +231,8 @@ internal sealed class SceneState
             ContractValidator.Validate(manifest);
             var selectionActors = UpdateLocatorScalars(current.SelectionActors, requested);
             current = new SyntheticScene(manifest, resources, selectionActors);
+            resourceCatalog = available;
+            fieldMetadata = labels;
             return ScalarUpdateResult.Success(revision, new FieldUpdatedPayload(field, chunks));
         }
     }

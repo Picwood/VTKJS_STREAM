@@ -13,6 +13,7 @@ internal static class HostControlReader
     public const string CustomCameraContentType = "application/vnd.prepomax.camera-v1";
     public const string FieldMetadataContentType = "application/vnd.prepomax.field-metadata-v1";
     public const string ScalarUpdateContentType = "application/vnd.prepomax.scalar-update-v1";
+    public const string SceneScalarUpdateContentType = "application/vnd.prepomax.scalar-update-v2";
     public const string AnimationFrameContentType = "application/vnd.prepomax.animation-frame-v1";
     public const string AnimationFrameV2ContentType = "application/vnd.prepomax.animation-frame-v2";
     public const int MaximumVisibilityBytes = 1024 * 1024;
@@ -23,6 +24,7 @@ internal static class HostControlReader
     private static readonly byte[] CustomCameraV2Magic = "PMXCAM2\0"u8.ToArray();
     private static readonly byte[] FieldMetadataMagic = "PMXFLD1\0"u8.ToArray();
     private static readonly byte[] ScalarUpdateMagic = "PMXSCL1\0"u8.ToArray();
+    private static readonly byte[] SceneScalarUpdateMagic = "PMXSCL2\0"u8.ToArray();
     private static readonly byte[] AnimationFrameMagic = "PMXFRM1\0"u8.ToArray();
     private static readonly byte[] AnimationFrameV2Magic = "PMXFRM2\0"u8.ToArray();
 
@@ -211,9 +213,10 @@ internal static class HostControlReader
         return metadata;
     }
 
-    public static async Task<IReadOnlyDictionary<string, float[]>> ReadScalarUpdateAsync(
+    public static async Task<HostScalarUpdate> ReadScalarUpdateAsync(
         Stream source,
         long contentLength,
+        bool includeScene,
         CancellationToken cancellationToken)
     {
         const int maximumBytes = 32 * 1024 * 1024;
@@ -224,10 +227,14 @@ internal static class HostControlReader
         var body = new byte[checked((int)contentLength)];
         await source.ReadExactlyAsync(body, cancellationToken);
         var reader = new Reader(body, "host-scalars-format-invalid", "host-scalars-entry-invalid");
-        if (!reader.ReadBytes(ScalarUpdateMagic.Length).SequenceEqual(ScalarUpdateMagic))
+        var magic = includeScene ? SceneScalarUpdateMagic : ScalarUpdateMagic;
+        if (!reader.ReadBytes(magic.Length).SequenceEqual(magic))
         {
             throw new HostControlException("host-scalars-format-invalid", "The scalar update command magic or version is invalid.");
         }
+        string? sceneId = includeScene ? reader.ReadString(128) : null;
+        HostFieldMetadata? metadata = includeScene
+            ? new(reader.ReadString(1024), reader.ReadString(1024), reader.ReadString(1024, allowEmpty: true)) : null;
         var actorCount = reader.ReadInt32();
         if (actorCount is < 1 or > 512)
         {
@@ -262,7 +269,7 @@ internal static class HostControlReader
         {
             throw new HostControlException("host-scalars-format-invalid", "The scalar update command contains trailing bytes.");
         }
-        return updates;
+        return new(sceneId, metadata, updates);
     }
 
     public static async Task<IReadOnlyDictionary<string, HostAnimationFrame>> ReadAnimationFrameAsync(
@@ -546,6 +553,7 @@ internal sealed record HostCustomCamera(
     string Operation);
 
 internal sealed record HostFieldMetadata(string Name, string Component, string Units);
+internal sealed record HostScalarUpdate(string? SceneId, HostFieldMetadata? Metadata, IReadOnlyDictionary<string, float[]> Values);
 
 internal sealed class HostAnimationFrame
 {
