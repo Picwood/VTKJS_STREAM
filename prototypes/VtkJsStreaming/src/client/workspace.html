@@ -11,11 +11,11 @@
     <header class="web-header">
       <a class="web-brand" href="/">PrePoMax <span>WEB WORKSPACE</span></a>
       <nav aria-label="Workflow"><button id="prepare-tab" class="active">01 Prepare</button><button id="results-tab">02 Results</button></nav>
-      <span class="pilot-badge">LOCAL PILOT</span>
+      <button id="account-button" type="button" class="account-badge">Account</button>
       <button id="open-project" class="primary">Open / import</button>
       <button id="save-project" disabled>Download project</button>
     </header>
-    <div class="project-bar"><strong id="project-name">Untitled workspace</strong><span id="project-summary">Open a project or import a volume mesh to begin.</span><span id="revision">No project</span><button id="refresh">Refresh</button><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
+    <div class="project-bar"><strong id="project-name">Untitled workspace</strong><span id="project-summary">Open a project or import a volume mesh to begin.</span><span id="revision">No project</span><button id="projects-button" type="button">Projects</button><button id="refresh">Refresh</button><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
     <main class="web-workspace">
       <aside class="tree-panel"><div class="panel-label">MODEL EXPLORER</div><div id="model-tree"><p class="muted">Your model hierarchy will appear here.</p></div></aside>
       <section class="view-panel" aria-label="Model viewport">
@@ -45,12 +45,14 @@
           <button id="show-field" class="primary" disabled>Display selected field</button>
           <div id="field-summary" class="hint"></div>
         </section>
-        <p class="pilot-note">Pilot workspaces expire after 8 hours and are cleared when the server stops. Download your PMA to keep your work.</p>
+        <p class="pilot-note">Projects, revisions and managed artifacts are saved durably across server restarts. Sign in via Account to manage owned multi-project workspaces.</p>
       </aside>
     </main>
     <footer><span class="status-dot"></span><output id="web-status" aria-live="polite">Starting workspace…</output><progress id="web-progress" aria-label="Operation progress" value="0" max="1" hidden></progress><button id="stop-upload" type="button" hidden>Cancel import</button></footer>
     <div id="web-error" role="alert" hidden></div>
   </div>
+  <dialog id="auth-dialog"><form id="auth-form"><h2>Workspace account</h2><p id="auth-status-text">Sign in or create an account to own durable projects isolated from other users.</p><div id="auth-credentials"><label class="field">Username<input id="auth-username" type="text" autocomplete="username" minlength="3" maxlength="48" placeholder="engineer" required /></label><label class="field">Password<input id="auth-password" type="password" autocomplete="current-password" minlength="8" maxlength="256" required /></label></div><p id="auth-error" class="auth-error" hidden></p><div class="dialog-actions"><button id="auth-cancel" type="button">Close</button><button id="auth-logout" type="button" hidden>Sign out</button><button id="auth-register" type="button">Create account</button><button id="auth-login" type="submit" class="primary">Sign in</button></div></form></dialog>
+  <dialog id="projects-dialog"><div class="projects-modal"><h2>Your projects</h2><p id="projects-usage" class="muted"></p><form id="project-create-form" class="project-create-row"><input id="new-project-name" type="text" maxlength="80" placeholder="New project name" /><button type="submit" class="primary">New project</button></form><ul id="project-list" class="project-list"></ul><details id="project-artifacts-box"><summary>Managed artifacts (active project)</summary><ul id="artifact-list" class="artifact-list"></ul></details><div class="dialog-actions"><button id="projects-close" type="button">Close</button></div></div></dialog>
   <dialog id="import-dialog"><form id="import-form"><h2>Open a project or import a mesh</h2><p>PMA restores a supported project. INP retains supported materials and solid sections. Missing assignments in mesh-only imports use the entered defaults; a static step is generated only when no STEP is declared.</p><label class="field">File<input id="import-file" type="file" accept=".pma,.inp,.mesh,.msh" required /></label><label class="field">INP history rules<select id="import-dialect"><option value="Calculix">CalculiX</option><option value="Abaqus">Abaqus</option></select></label><div class="numeric-pair"><label class="field">Fallback elastic modulus<input id="import-e" type="number" step="any" value="210000" required /></label><label class="field">Poisson ratio<input id="import-nu" type="number" step="any" value="0.3" required /></label></div><p class="hint">PMA uploads can be up to 1 GiB. Projects above 64 MiB on disk or 128 MiB expanded open in read-only mode. INP imports allow 64 MiB and other mesh imports allow 32 MiB. Use a consistent unit system. INP import reports skipped features. It supports a single untransformed part instance. Undo restores the previous project.</p><div class="dialog-actions"><button id="cancel-import" type="button">Cancel</button><button type="submit" class="primary">Open in workspace</button></div></form></dialog>
   <script type="module" src="/src/workspace.ts"></script>
 </body>

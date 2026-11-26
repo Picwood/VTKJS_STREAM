@@ -18,7 +18,12 @@ interface SupportDof { mode: 'Free' | 'Fixed' | 'Prescribed'; value: number | nu
 interface Support { step: string; name: string; kind: string; region: string; amplitude: string; coordinateSystem: string; active: boolean; dofs: SupportDof[]; editingError: string | null }
 interface ResultField { name: string; component: string; step: number; increment: number; time: number }
 let stopAmplitudeEditor: (() => void) | null = null;
+interface OwnerInfo { id: string; username: string; isLocalPilot: boolean }
+interface ArtifactInfo { id: string; kind: string; fileName: string; sha256: string; byteLength: number; revision: number; createdUtc: string }
+interface ProjectSummary { projectId: string; name: string; revision: number; hasProject: boolean; readOnly: boolean; createdUtc: string; updatedUtc: string; diskBytes: number; artifactCount: number; active: boolean }
+interface UsageInfo { ownerDiskBytes: number; maxOwnerDiskBytes: number; historyLimit?: number }
 interface State {
+  projectId?: string; projectName?: string; owner?: OwnerInfo | null; selectedKey?: string | null;
   revision: number; hasProject: boolean; readOnly?: boolean; canUndo?: boolean; canRedo?: boolean;
   summary?: { name: string; nodes: number; elements: number; nodeSets: string[]; canSolve: boolean };
   surfaces?: { id: string; name: string; type: string; faces: number; dependents: string[] }[];
@@ -30,6 +35,7 @@ interface State {
   materialIdentities?: { id: string; name: string }[];
   nodeSets?: { id: string; name: string; nodes: number; membershipLocked: boolean; dependents: string[] }[];
   elementSets?: { id: string; name: string; elements: number; createdFromParts: boolean; membershipLocked: boolean; dependents: string[] }[];
+  artifacts?: ArtifactInfo[]; usage?: UsageInfo;
 }
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -108,14 +114,245 @@ function tab(results: boolean): void {
 element('prepare-tab').onclick = () => tab(false);
 element('results-tab').onclick = () => tab(true);
 const importDialog = element<HTMLDialogElement>('import-dialog');
+const authDialog = element<HTMLDialogElement>('auth-dialog');
+const projectsDialog = element<HTMLDialogElement>('projects-dialog');
+const emptyViewportHtml = viewport.innerHTML;
+let authenticated = false;
 element('open-project').onclick = element('empty-open').onclick = () => importDialog.showModal();
 element('cancel-import').onclick = () => importDialog.close();
+
+function bindEmptyOpen(): void {
+  const emptyOpen = document.getElementById('empty-open');
+  if (emptyOpen) emptyOpen.onclick = () => importDialog.showModal();
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GiB`;
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${bytes} B`;
+}
+
+function resetViewportToEmpty(): void {
+  loading?.abort(); loading = null;
+  treePreview?.abort(); treePreview = null;
+  displayedManifest = null;
+  displayedSceneKey = '';
+  displayingField = false;
+  view?.delete(); view = null;
+  viewport.innerHTML = emptyViewportHtml;
+  bindEmptyOpen();
+  element<HTMLButtonElement>('fit').disabled = true;
+  element<HTMLSelectElement>('camera').disabled = true;
+  element('scene-counts').textContent = '';
+  element('field-summary').textContent = '';
+}
+
+function updateAccountBadge(): void {
+  const button = element<HTMLButtonElement>('account-button');
+  if (!authenticated || !state.owner) {
+    button.textContent = 'Sign in';
+    return;
+  }
+  button.textContent = state.owner.isLocalPilot ? 'Local session' : state.owner.username;
+}
+
+function openAuthDialog(message?: string): void {
+  const err = element('auth-error');
+  err.hidden = !message;
+  err.textContent = message ?? '';
+  const isNamed = authenticated && !!state.owner && !state.owner.isLocalPilot;
+  element('auth-status-text').textContent = isNamed
+    ? `Signed in as ${state.owner!.username}. Sign out or switch to another account below.`
+    : 'Sign in or create an account to own durable projects isolated from other users.';
+  element<HTMLButtonElement>('auth-logout').hidden = !authenticated;
+  authDialog.showModal();
+}
+
+async function persistSelectionKey(key: string | null): Promise<void> {
+  if (!authenticated || !state.projectId) return;
+  try {
+    await api('/api/workspace/selection-state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ selectedKey: key }),
+    });
+  } catch { /* non-fatal UI state sync */ }
+}
+
+async function openProjectsDialog(): Promise<void> {
+  if (!authenticated) { openAuthDialog('Sign in to manage projects.'); return; }
+  const data = await (await api('/api/projects')).json() as {
+    activeProjectId?: string; projects: ProjectSummary[]; usage: UsageInfo;
+  };
+  element('projects-usage').textContent = `Account storage: ${formatBytes(data.usage.ownerDiskBytes)} / ${formatBytes(data.usage.maxOwnerDiskBytes)}`;
+  const list = element('project-list');
+  list.replaceChildren();
+  for (const project of data.projects) {
+    const item = document.createElement('li');
+    item.className = 'project-item' + (project.active ? ' active' : '');
+    const meta = document.createElement('div');
+    meta.className = 'project-item-meta';
+    const title = document.createElement('strong');
+    title.textContent = project.name + (project.active ? ' (active)' : '');
+    const details = document.createElement('span');
+    details.textContent = `Rev ${project.revision} · ${project.hasProject ? formatBytes(project.diskBytes) : 'Empty'} · ${project.artifactCount} artifacts`;
+    meta.append(title, details);
+    item.append(meta);
+    if (!project.active) {
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.textContent = 'Open';
+      openBtn.onclick = () => void run(async () => {
+        await api(`/api/projects/${encodeURIComponent(project.projectId)}/select`, { method: 'POST' });
+        projectsDialog.close();
+        selectedKey = null;
+        fieldSelect.value = '';
+        resetViewportToEmpty();
+        await refresh();
+        if (state.hasProject) await displayScene();
+        status.textContent = `Switched to project "${project.name}".`;
+      });
+      item.append(openBtn);
+    }
+    const renameBtn = document.createElement('button');
+    renameBtn.type = 'button';
+    renameBtn.textContent = 'Rename';
+    renameBtn.onclick = () => {
+      const next = window.prompt('Rename project', project.name);
+      if (!next || next.trim() === project.name) return;
+      void run(async () => {
+        await api(`/api/projects/${encodeURIComponent(project.projectId)}/rename`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: next.trim() }),
+        });
+        await refresh();
+        await openProjectsDialog();
+      });
+    };
+    item.append(renameBtn);
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.textContent = 'Delete';
+    delBtn.onclick = () => void run(async () => {
+      await api(`/api/projects/${encodeURIComponent(project.projectId)}`, { method: 'DELETE' });
+      if (project.active) {
+        selectedKey = null;
+        fieldSelect.value = '';
+        resetViewportToEmpty();
+      }
+      await refresh();
+      if (project.active && state.hasProject) await displayScene();
+      await openProjectsDialog();
+    });
+    item.append(delBtn);
+    list.append(item);
+  }
+  const artifactList = element('artifact-list');
+  artifactList.replaceChildren();
+  const artifacts = state.artifacts ?? [];
+  if (!artifacts.length) {
+    const none = document.createElement('li');
+    none.className = 'muted';
+    none.textContent = 'No managed source or result artifacts yet.';
+    artifactList.append(none);
+  } else if (state.projectId) {
+    for (const artifact of artifacts) {
+      const row = document.createElement('li');
+      row.className = 'artifact-item';
+      const label = document.createElement('span');
+      label.textContent = `${artifact.fileName} (${artifact.kind}, rev ${artifact.revision}, ${formatBytes(artifact.byteLength)})`;
+      const link = document.createElement('a');
+      link.href = `/api/projects/${encodeURIComponent(state.projectId)}/artifacts/${encodeURIComponent(artifact.id)}`;
+      link.textContent = 'Download';
+      link.download = artifact.fileName;
+      row.append(label, link);
+      artifactList.append(row);
+    }
+  }
+  if (!projectsDialog.open) projectsDialog.showModal();
+}
+
+element('account-button').onclick = () => openAuthDialog();
+element('auth-cancel').onclick = () => authDialog.close();
+element('projects-button').onclick = () => void run(openProjectsDialog);
+element('projects-close').onclick = () => projectsDialog.close();
+
+async function authenticate(endpoint: '/api/auth/login' | '/api/auth/register'): Promise<void> {
+  const username = element<HTMLInputElement>('auth-username').value.trim();
+  const password = element<HTMLInputElement>('auth-password').value;
+  const err = element('auth-error');
+  err.hidden = true;
+  try {
+    await api(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    authenticated = true;
+    authDialog.close();
+    element<HTMLInputElement>('auth-password').value = '';
+    selectedKey = null;
+    fieldSelect.value = '';
+    resetViewportToEmpty();
+    await refresh();
+    if (state.hasProject) await displayScene();
+    else status.textContent = `Signed in as ${state.owner?.username ?? username}. Open a project or import a volume mesh.`;
+  } catch (error) {
+    err.textContent = error instanceof Error ? error.message : String(error);
+    err.hidden = false;
+  }
+}
+
+element<HTMLFormElement>('auth-form').onsubmit = event => { event.preventDefault(); void authenticate('/api/auth/login'); };
+element('auth-register').onclick = () => void authenticate('/api/auth/register');
+element('auth-logout').onclick = () => {
+  authDialog.close();
+  void run(async () => {
+    await api('/api/auth/logout', { method: 'POST' });
+    authenticated = false;
+    selectedKey = null;
+    fieldSelect.value = '';
+    state = { revision: 0, hasProject: false };
+    resetViewportToEmpty();
+    element('model-tree').innerHTML = '<p class="muted">Sign in to inspect your projects.</p>';
+    element('project-name').textContent = 'Signed out';
+    element('project-summary').textContent = 'Sign in or create an account to continue.';
+    element('revision').textContent = 'No project';
+    updateAccountBadge();
+    status.textContent = 'Signed out.';
+    openAuthDialog();
+  });
+};
+
+element<HTMLFormElement>('project-create-form').onsubmit = event => {
+  event.preventDefault();
+  const input = element<HTMLInputElement>('new-project-name');
+  const name = input.value.trim();
+  void run(async () => {
+    await api('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name || 'Untitled project', activate: true }),
+    });
+    input.value = '';
+    projectsDialog.close();
+    selectedKey = null;
+    fieldSelect.value = '';
+    resetViewportToEmpty();
+    await refresh();
+    status.textContent = `Created project "${state.projectName ?? 'Untitled project'}".`;
+  });
+};
 
 async function refresh(): Promise<void> {
   const wasReadOnly = state.readOnly;
   state = await (await api('/api/workspace')).json() as State;
+  authenticated = true;
+  updateAccountBadge();
+  const restoredSelection = !selectedKey && !!state.selectedKey;
+  if (restoredSelection) selectedKey = state.selectedKey!;
   const summary = state.summary;
-  element('project-name').textContent = summary?.name ?? 'Untitled workspace';
+  element('project-name').textContent = summary?.name ?? state.projectName ?? 'Untitled workspace';
   element('project-summary').textContent = summary ? `${summary.nodes.toLocaleString()} nodes · ${summary.elements.toLocaleString()} elements` : 'Open a project or import a volume mesh to begin.';
   element('revision').textContent = state.hasProject ? `Revision ${state.revision}${state.readOnly ? ' · Read-only' : ''}` : 'No project';
   for (const id of ['save-project', 'export-input', 'apply-edit', 'edit-action', 'result-file', 'result-field', 'deformation', 'show-field'])
@@ -148,23 +385,29 @@ async function refresh(): Promise<void> {
     tree.append(note);
     return;
   }
+  function containsSelected(node: TreeNode): boolean {
+    if (!selectedKey) return false;
+    return node.key === selectedKey || node.children.some(containsSelected);
+  }
   function append(nodes: TreeNode[], parent: HTMLElement): void {
     for (const node of nodes) {
       if (node.kind === 'collection' || node.children.length > 0 || node.kind === 'model') {
         const details = document.createElement('details');
         details.dataset.key = node.key;
-        details.open = initial ? ['model', 'model/mesh', 'model/materials', 'model/steps'].includes(node.key) : expanded.has(node.key);
+        details.open = (initial ? ['model', 'model/mesh', 'model/materials', 'model/steps'].includes(node.key) : expanded.has(node.key))
+          || (restoredSelection && containsSelected(node));
         const title = document.createElement('summary'); title.textContent = node.name;
-        if (node.editor === 'step') title.onclick = () => { if (!busy) inspect(node); };
-        title.addEventListener('click', () => { if (node.creator) inspect(node); });
+        if (node.editor === 'step') title.onclick = () => { if (!busy) inspect(node, true, true); };
+        title.addEventListener('click', () => { if (node.creator) inspect(node, true, true); });
         details.append(title); append(node.children, details); parent.append(details);
       } else {
         const button = document.createElement('button'); button.textContent = node.name;
+        button.dataset.key = node.key;
         button.classList.toggle('selected', node.key === selectedKey);
         button.onclick = () => {
           if (busy) return;
           treePreview?.abort(); treePreview = null;
-          inspect(node);
+          inspect(node, true, true);
           // Region editors load complete membership themselves. A second preview
           // duplicates work and can overwrite their provisional selection.
           if (!node.regionKind || !view || selectionEditing()) return;
@@ -198,10 +441,12 @@ async function refresh(): Promise<void> {
   } else renderEditor();
 }
 
-function inspect(node: TreeNode, navigate = true): void {
+function inspect(node: TreeNode, navigate = true, persist = false): void {
+  const changed = selectedKey !== node.key;
   selectedKey = node.key;
+  if (persist && changed) void persistSelectionKey(selectedKey);
   if (navigate) tab(false);
-  element('model-tree').querySelectorAll('button').forEach(button => button.classList.toggle('selected', button.textContent === node.name));
+  element('model-tree').querySelectorAll('button').forEach(button => button.classList.toggle('selected', button.dataset.key ? button.dataset.key === node.key : button.textContent === node.name));
   const title = document.createElement('h2'); title.textContent = node.name;
   const details = document.createElement('p'); details.className = 'muted'; details.textContent = node.details || node.kind;
   element('object-info').replaceChildren(title, details);
@@ -763,6 +1008,7 @@ element('stop-upload').onclick = () => {
 function uploadProject(file: File): Promise<{ importWarnings?: string[] } | null> {
   const headers = new Headers({
     'Content-Type': 'application/octet-stream', 'X-File-Extension': file.name.slice(file.name.lastIndexOf('.')),
+    'X-File-Name': encodeURIComponent(file.name),
     'X-Inp-History-Dialect': element<HTMLSelectElement>('import-dialect').value,
     'X-Youngs-Modulus': element<HTMLInputElement>('import-e').value, 'X-Poissons-Ratio': element<HTMLInputElement>('import-nu').value,
   });
@@ -797,7 +1043,7 @@ element<HTMLInputElement>('result-file').onchange = () => {
   void run(async () => {
     try {
       status.textContent = 'Uploading results and checking the result mesh…';
-      await api('/api/workspace/results', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+      await api('/api/workspace/results', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file });
       await refresh(); fieldSelect.value = state.fields?.length ? '0' : '';
       await displayScene(); status.textContent = 'External results attached. Select a field and frame to explore.';
     } finally { control.value = ''; }
@@ -891,4 +1137,20 @@ async function displayScene(): Promise<void> {
   displayedSceneKey = sceneKey;
 }
 window.addEventListener('beforeunload', () => { importing?.abort(); loading?.abort(); treePreview?.abort(); stopAmplitudeEditor?.(); view?.delete(); });
-void run(async () => { await api('/api/workspace', { method: 'POST' }); await refresh(); if (state.hasProject) await displayScene(); else status.textContent = 'Workspace ready. Open a project or import a volume mesh.'; });
+void run(async () => {
+  const boot = await fetch('/api/workspace', { method: 'POST', headers: { 'X-Workspace-Request': '1', 'If-Match': '0' }, credentials: 'same-origin' });
+  if (boot.status === 401) {
+    authenticated = false;
+    updateAccountBadge();
+    status.textContent = 'Sign in or create an account to open your durable workspace.';
+    openAuthDialog();
+    return;
+  }
+  if (!boot.ok) {
+    const err = await boot.json().catch(() => null) as { message?: string } | null;
+    throw new Error(err?.message ?? `Workspace startup failed (${boot.status}).`);
+  }
+  await refresh();
+  if (state.hasProject) await displayScene();
+  else status.textContent = 'Workspace ready. Open a project or import a volume mesh.';
+});

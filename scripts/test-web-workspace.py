@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -554,7 +555,8 @@ def main():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    env = dict(os.environ, PREPOMAX_WEB_PORT=str(port))
+    work_root = tempfile.mkdtemp(prefix="prepomax-web-acceptance-")
+    env = dict(os.environ, PREPOMAX_WEB_PORT=str(port), PREPOMAX_WEB_WORK_ROOT=work_root)
     with tempfile.TemporaryFile() as log:
         process = subprocess.Popen(["bash", "scripts/start-web-workspace.sh"], cwd=ROOT, env=env, stdout=log, stderr=log)
         base = f"http://localhost:{port}"
@@ -734,6 +736,7 @@ def main():
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
+            shutil.rmtree(work_root, ignore_errors=True)
 
 
 if __name__ == "__main__":

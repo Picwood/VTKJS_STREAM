@@ -14,7 +14,20 @@ input, select, textarea { font: inherit; color: #243448; background: #fff; borde
 .web-header nav { display: flex; gap: 8px; margin-right: auto; }
 .web-header nav button { background: transparent; border-color: transparent; color: #738298; }
 .web-header nav button.active { color: #2455d4; background: #edf2ff; }
-.pilot-badge { color: #6c7d93; font-size: 9px; letter-spacing: 1px; border: 1px solid #dbe2eb; padding: 5px 7px; border-radius: 4px; }
+.pilot-badge, .account-badge { color: #52667e; font-size: 10px; letter-spacing: .3px; border: 1px solid #dbe2eb; padding: 6px 9px; border-radius: 4px; background: #fafbfd; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.auth-error { color: #943e36 !important; background: #fff1f0; border: 1px solid #e8b6b1; border-radius: 4px; padding: 8px 10px; margin: 10px 0 0; }
+.projects-modal { min-width: min(440px, 84vw); }
+.project-create-row { display: flex; gap: 8px; margin: 12px 0; }
+.project-create-row input { flex: 1; }
+.project-list, .artifact-list { list-style: none; padding: 0; margin: 10px 0 14px; display: grid; gap: 8px; max-height: 240px; overflow: auto; }
+.project-item, .artifact-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid #dbe2eb; border-radius: 6px; padding: 8px 10px; font-size: 11px; background: #fafbfd; }
+.project-item.active { border-color: #2455d4; background: #edf2ff; }
+.project-item-meta { flex: 1; min-width: 140px; }
+.project-item-meta strong { display: block; font-size: 12px; color: #1b2e47; }
+.project-item-meta span { font-size: 10px; color: #728197; }
+.project-item button { padding: 4px 8px; font-size: 10px; }
+.artifact-item a { margin-left: auto; font-size: 10px; color: #2455d4; text-decoration: none; }
+#project-artifacts-box summary { font-size: 11px; color: #52667e; cursor: pointer; padding: 4px 0; }
 .project-bar { display: flex; gap: 12px; align-items: center; padding: 10px 20px; font-size: 11px; border-bottom: 1px solid #dbe2eb; background: #fafbfd; }
 .project-bar strong { font-size: 12px; }.project-bar #project-summary { color: #728197; margin-right: auto; }.project-bar #revision { color: #74849b; }
 .project-bar button { padding: 4px 8px; font-size: 10px; }
