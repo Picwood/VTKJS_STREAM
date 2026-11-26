@@ -1,5 +1,10 @@
 using CaeResults;
 using System.Globalization;
+if (args.Length == 2 && args[0] == "--profile-frd")
+{
+    FrdProfile.Run(args[1]);
+    return;
+}
 if (args.Length == 2 && args[0] == "--check-two-step")
 {
     foreach (string culture in new[] { "en-US", "it-IT" })
@@ -56,6 +61,7 @@ try
         HistoryStreamChecks.Run(directory, Check);
         FrdChecks.TruncatedContinuations(directory, Check);
         FrdChecks.Continuations(directory, Check);
+        FrdChecks.DatasetBoundaries(directory, Check);
         FrdChecks.TwoStep(Path.Combine(AppContext.BaseDirectory, "fixtures", "cube-two-step.frd"));
         Check(true, "two-step FRD values and metadata");
         FrdChecks.PartialFields(directory, Check);

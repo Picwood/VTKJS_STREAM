@@ -173,6 +173,23 @@ internal static class FrdChecks
         }
     }
 
+    public static void DatasetBoundaries(string directory, Action<bool, string> check)
+    {
+        var source = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "fixtures", "cube.frd"));
+        int elementHeader = Array.FindIndex(source, line => line.StartsWith("    3C", StringComparison.Ordinal));
+        string file = Path.Combine(directory, "implicit-mesh-boundary.frd");
+        File.WriteAllLines(file, source.Where((_, index) => index != elementHeader - 1));
+        Cube(file);
+        check(true, "FRD element header ends the preceding node dataset");
+
+        int finalTerminator = Array.LastIndexOf(source, " -3");
+        file = Path.Combine(directory, "unterminated-field.frd");
+        File.WriteAllLines(file, source.Take(finalTerminator));
+        var data = FrdFileReader.ReadData(file);
+        check(data.Fields.Select(entry => entry.Key.Name).SequenceEqual(new[] { "DISP", "STRESS", "TOSTRAIN" }),
+              "FRD preserves completed fields and ignores the unterminated dataset");
+    }
+
     private static void CheckValues(Field field, string component, double expected, double tolerance)
     {
         var values = field.GetComponentValues(component);

@@ -78,10 +78,7 @@ namespace CaeResults
                     beamNodeIds = new HashSet<int[]>(comparer);
                 }
                 //
-                string[] lines = Tools.ReadAllLines(fileName);
-                if (lines == null) return null;
-                //
-                List<string[]> dataSets = GetDataSets(lines);
+                if (!Tools.WaitForFileToUnlock(fileName, 5000)) return null;
                 //
                 string setID;
                 Dictionary<int, FeNode> nodes = null;
@@ -99,7 +96,7 @@ namespace CaeResults
                 //
                 bool constantWidth = true;
                 //
-                foreach (string[] dataSet in dataSets)
+                foreach (string[] dataSet in ReadDataSets(fileName))
                 {
                     setID = dataSet[0];
                     if (setID.StartsWith("    1C", StringComparison.Ordinal))  // Data
@@ -319,33 +316,30 @@ namespace CaeResults
                 }
             }
         }
-        static private List<string[]> GetDataSets(string[] lines)
+        static private IEnumerable<string[]> ReadDataSets(string fileName)
         {
-            List<string> dataSet = new List<string>();
-            List<string[]> dataSets = new List<string[]>();
-            //
-            for (int i = 0; i < lines.Length; i++)
+            using (var stream = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite,
+                                               4096, FileOptions.SequentialScan))
+            using (var reader = new StreamReader(stream, Encoding.UTF8, true, 64 * 1024))
             {
-                if (lines[i] == " -3")
+                var dataSet = new List<string>();
+                string line;
+                while ((line = reader.ReadLine()) != null)
                 {
-                    dataSets.Add(dataSet.ToArray());
-                    dataSet = new List<string>();
+                    bool terminator = line == " -3";
+                    bool meshHeader = line.StartsWith("    2C", StringComparison.Ordinal) ||
+                                      line.StartsWith("    3C", StringComparison.Ordinal);
+                    if (terminator || (meshHeader && dataSet.Count > 0))
+                    {
+                        string[] completed = dataSet.ToArray();
+                        dataSet.Clear();
+                        if (!terminator) dataSet.Add(line);
+                        yield return completed;
+                    }
+                    else dataSet.Add(line);
                 }
-                // Fast check for lines starting with: "    2C" or "    3C"
-                else if (lines[i].Length > 5 &&
-                         lines[i][5] == 'C' &&
-                         (lines[i][4] == '2' || lines[i][4] == '3') &&
-                         lines[i][3] == ' ' && lines[i][2] == ' ' && lines[i][1] == ' ' && lines[i][0] == ' ' &&
-                         dataSet.Count > 0)
-                {
-                    dataSets.Add(dataSet.ToArray());
-                    dataSet = new List<string>() { lines[i] };
-                }
-                else
-                    dataSet.Add(lines[i]);
+                // The remaining lines lack a dataset terminator, for example the FRD end marker.
             }
-            //
-            return dataSets;
         }
         static private Dictionary<int, FeNode> GetNodes(string[] lines, bool constantWidth, out Dictionary<int, int> nodeIdsLookUp)
         {
