@@ -1,0 +1,106 @@
+[
+  {
+    "kind": "surface.create/1",
+    "command": {
+      "operationId": "5a66b9a2-611e-4f1a-9874-20715dfd19ce",
+      "expectedRevision": 1,
+      "name": "SU_CASE",
+      "faceIds": "10,11"
+    },
+    "sourceRevision": 1,
+    "committedRevision": 2,
+    "sourceSha256": "94E29BB5ED629F8FF0187EED976CD22A2CECE9B8AFBBB87DEA97F688BD4BC445",
+    "resultSha256": "597C0C1AFFEAC7273BE13D7426C4F8D40D752E680EA22CD51F10AED9AEF34FD5",
+    "surfaceId": "fc9f0154-de8f-4380-b449-183a1f71ee39"
+  },
+  {
+    "kind": "surface.update/1",
+    "command": {
+      "operationId": "6154c3d6-ee39-4692-9f47-b308fdd60a75",
+      "expectedRevision": 2,
+      "surfaceId": "fc9f0154-de8f-4380-b449-183a1f71ee39",
+      "newName": null,
+      "faceIds": "12"
+    },
+    "previousName": "SU_CASE",
+    "sourceRevision": 2,
+    "committedRevision": 3,
+    "sourceSha256": "597C0C1AFFEAC7273BE13D7426C4F8D40D752E680EA22CD51F10AED9AEF34FD5",
+    "resultSha256": "EA21675BDEE1778B13C5A073AC7A4615904783C0A90026F9B1F65C536A90D496",
+    "surfaceId": "fc9f0154-de8f-4380-b449-183a1f71ee39"
+  },
+  {
+    "kind": "surface.update/1",
+    "command": {
+      "operationId": "ea359cff-e971-45ce-8058-ac482cd40d66",
+      "expectedRevision": 4,
+      "surfaceId": "fc9f0154-de8f-4380-b449-183a1f71ee39",
+      "newName": "SU_RENAMED",
+      "faceIds": null
+    },
+    "previousName": "SU_CASE",
+    "sourceRevision": 4,
+    "committedRevision": 5,
+    "sourceSha256": "7CABB2FA79BE41F2501EADEB25F7A9E7BEE26FE497F12602E09C57BF1A5E5BF3",
+    "resultSha256": "B9FB03CCFB33B4E91FAA43D1C737E8D7D123AB3A2A804709A0683D421AAF16BA",
+    "surfaceId": "fc9f0154-de8f-4380-b449-183a1f71ee39"
+  },
+  {
+    "kind": "surface.update/1",
+    "command": {
+      "operationId": "f1ef4ef6-4b64-41d0-8085-ba20a8b40527",
+      "expectedRevision": 5,
+      "surfaceId": "fc9f0154-de8f-4380-b449-183a1f71ee39",
+      "newName": null,
+      "faceIds": "13"
+    },
+    "previousName": "SU_RENAMED",
+    "sourceRevision": 5,
+    "committedRevision": 6,
+    "sourceSha256": "B9FB03CCFB33B4E91FAA43D1C737E8D7D123AB3A2A804709A0683D421AAF16BA",
+    "resultSha256": "CFB185C4935C5BC9179A55BBD6AB83FC39C2CA8F669B59E8B59D8D8B53299446",
+    "surfaceId": "fc9f0154-de8f-4380-b449-183a1f71ee39"
+  },
+  {
+    "kind": "surface.create/1",
+    "command": {
+      "operationId": "cfefc2b6-1985-4797-a5b2-5df373fd62bd",
+      "expectedRevision": 6,
+      "name": "SU_SPARE",
+      "faceIds": "14"
+    },
+    "sourceRevision": 6,
+    "committedRevision": 7,
+    "sourceSha256": "CFB185C4935C5BC9179A55BBD6AB83FC39C2CA8F669B59E8B59D8D8B53299446",
+    "resultSha256": "C64E751EBE318E9EAF1829A9C3E12F3842EAA7BD1EBE1C4A8BB621905E5D068B",
+    "surfaceId": "68b9f2a1-9747-4bc9-bcd7-05ffdae459d9"
+  },
+  {
+    "kind": "surface.remove-unused/1",
+    "command": {
+      "operationId": "06af1adc-e431-4e12-a4ee-66eabf68f89c",
+      "expectedRevision": 7,
+      "surfaceId": "68b9f2a1-9747-4bc9-bcd7-05ffdae459d9"
+    },
+    "name": "SU_SPARE",
+    "sourceRevision": 7,
+    "committedRevision": 8,
+    "sourceSha256": "C64E751EBE318E9EAF1829A9C3E12F3842EAA7BD1EBE1C4A8BB621905E5D068B",
+    "resultSha256": "3B4A1B3AAFD74D8CC85CC9889099E710BF121513E5959006D1B94EE2B3500900",
+    "surfaceId": "68b9f2a1-9747-4bc9-bcd7-05ffdae459d9"
+  },
+  {
+    "kind": "surface.create/1",
+    "command": {
+      "operationId": "4f7e50aa-ff1a-444f-a49c-4e95a321fcef",
+      "expectedRevision": 8,
+      "name": "SU_SPARE",
+      "faceIds": "10,15"
+    },
+    "sourceRevision": 8,
+    "committedRevision": 9,
+    "sourceSha256": "3B4A1B3AAFD74D8CC85CC9889099E710BF121513E5959006D1B94EE2B3500900",
+    "resultSha256": "2FA0AA327729026E65697975D48F533B56CD6F9497018B87FC1AE07376A02071",
+    "surfaceId": "b029c884-20cb-450f-ae55-0ab3a8d890f9"
+  }
+]

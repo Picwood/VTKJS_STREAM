@@ -1,0 +1,7 @@
+{
+  "portable/tests/MeshIO.Characterization/ProjectSupportEditingChecks.cs": "9efca4ed92c97a86314273d49eea912507b5bcde38d007ed9369c6036fcdb72d",
+  "portable/tests/MeshIO.Characterization/Program.cs": "4ebf1f0ad5e096167b5ca31008b701f837c9603844387230917e0eb308a81399",
+  "prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts": "8914f1afcc74e8a9e9c28fefd5558f231285f4b156331609392b9dbf87f6684e",
+  "prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts": "3f41f4cfc87a1f86ba70020511f43c2f2eb4e9d49019ec08f5f56ae768f92d33",
+  "scripts/test-web-workspace.py": "41fdc936f3665d54c806c0ea6da88131b2ba2b0548c594513b9b6fdc67d63fa8"
+}

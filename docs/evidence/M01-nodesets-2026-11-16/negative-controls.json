@@ -1,0 +1,46 @@
+[
+  {
+    "case": "wrong-membership",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[1].nodeSets[0].nodes[0]",
+        "reference": 2,
+        "candidate": 1
+      }
+    ]
+  },
+  {
+    "case": "dangling-support",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[3].supports[0].region",
+        "reference": "NS_RENAMED",
+        "candidate": "NS_CASE"
+      }
+    ]
+  },
+  {
+    "case": "dangling-force",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[3].forces[0].region",
+        "reference": "NS_RENAMED",
+        "candidate": "NS_CASE"
+      }
+    ]
+  },
+  {
+    "case": "wrong-recreated-membership",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[7].nodeSets[1].nodes[0]",
+        "reference": 7,
+        "candidate": 1
+      }
+    ]
+  }
+]

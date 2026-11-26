@@ -1,0 +1,83 @@
+{
+  "passed": true,
+  "expectedMaximum": 0.001,
+  "absoluteTolerance": 1e-07,
+  "reference": {
+    "Field": {
+      "Name": "DISP",
+      "Component": "U1",
+      "Step": 1,
+      "Increment": 1,
+      "Time": 1
+    },
+    "ValueCount": 8,
+    "Units": "m",
+    "Minimum": 0,
+    "MinimumNodeId": 1,
+    "Maximum": 0.001,
+    "MaximumNodeId": 2,
+    "Mean": 0.0005000000237487257,
+    "Sha256": "AD20016DF0BCD1AA7098F1F50A23F867EF8959443315EC4710304D937150419D",
+    "Samples": [
+      {
+        "NodeId": 1,
+        "Value": 0
+      },
+      {
+        "NodeId": 2,
+        "Value": 0.001
+      },
+      {
+        "NodeId": 4,
+        "Value": 0
+      },
+      {
+        "NodeId": 6,
+        "Value": 0.001
+      },
+      {
+        "NodeId": 8,
+        "Value": 0
+      }
+    ]
+  },
+  "web": {
+    "Field": {
+      "Name": "DISP",
+      "Component": "U1",
+      "Step": 1,
+      "Increment": 1,
+      "Time": 1
+    },
+    "ValueCount": 8,
+    "Units": "m",
+    "Minimum": 0,
+    "MinimumNodeId": 1,
+    "Maximum": 0.001,
+    "MaximumNodeId": 2,
+    "Mean": 0.0005000000237487257,
+    "Sha256": "AD20016DF0BCD1AA7098F1F50A23F867EF8959443315EC4710304D937150419D",
+    "Samples": [
+      {
+        "NodeId": 1,
+        "Value": 0
+      },
+      {
+        "NodeId": 2,
+        "Value": 0.001
+      },
+      {
+        "NodeId": 4,
+        "Value": 0
+      },
+      {
+        "NodeId": 6,
+        "Value": 0.001
+      },
+      {
+        "NodeId": 8,
+        "Value": 0
+      }
+    ]
+  }
+}

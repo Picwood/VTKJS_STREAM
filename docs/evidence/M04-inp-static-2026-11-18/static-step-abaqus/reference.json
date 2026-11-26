@@ -1,0 +1,74 @@
+{
+  "steps": [
+    {
+      "name": "Pull",
+      "nlgeom": true,
+      "perturbation": false,
+      "maxIncrements": 37,
+      "incrementationType": "Automatic",
+      "timePeriod": 2.0,
+      "initial": 0.2,
+      "minimum": 0.0001,
+      "maximum": 0.5,
+      "boundaries": [
+        {
+          "name": "Displacement_rotation-1",
+          "kind": "DisplacementRotation",
+          "nodes": [
+            1,
+            4,
+            5,
+            8
+          ],
+          "values": [
+            0.0,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "name": "Displacement_rotation-2",
+          "kind": "DisplacementRotation",
+          "nodes": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "values": [
+            null,
+            0.0,
+            0.0,
+            null,
+            null,
+            null
+          ]
+        }
+      ],
+      "loads": [
+        {
+          "name": "Concentrated_force-1",
+          "kind": "CLoad",
+          "nodes": [
+            2,
+            3,
+            6,
+            7
+          ],
+          "values": [
+            0.25,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    }
+  ]
+}

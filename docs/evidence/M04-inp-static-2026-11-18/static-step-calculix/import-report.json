@@ -1,0 +1,8 @@
+{
+  "revision": 1,
+  "importWarnings": [
+    "Skipped unsupported INP keyword *NODE FILE.",
+    "Skipped unsupported INP keyword *EL FILE.",
+    "Skipped unsupported INP keyword *NODE PRINT."
+  ]
+}

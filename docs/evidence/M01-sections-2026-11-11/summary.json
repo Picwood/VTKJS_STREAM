@@ -1,0 +1,33 @@
+{
+  "schema": "prepomac.section-lifecycle-evidence/1",
+  "passed": true,
+  "exactCheckpoints": 6,
+  "negativeControlsDetected": 6,
+  "refusedCreateNames": {
+    "Bad Name": true,
+    "Bad#": true,
+    "123": true,
+    " padded ": true,
+    "OVERRIDE": true,
+    "solid-1": true
+  },
+  "refusedRenameNames": {
+    "Bad Name": true,
+    "Bad#": true,
+    "123": true,
+    " padded ": true,
+    "SOLID-1": true,
+    "solid-1": true
+  },
+  "missingMaterialRefused": true,
+  "reportedDeviations": [
+    {
+      "path": "$.deactivationRefused",
+      "reference": true,
+      "candidate": false
+    }
+  ],
+  "recreatedIdIsNew": true,
+  "referenceSourceAndRuntimeDrift": [],
+  "claim": "Bounded solid-section create on a part, rename, case-only rename, removal and recreation. Section activation is a web-only command and is reported as a deviation, not parity. Region change, duplication, other section types and full source scripts are open."
+}

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-09",
+  "updated": "2026-11-19",
   "path_base": "repository-root",
   "scope": "Prepomac functional parity in the browser; external solving for release 1.",
   "claim": "Planning registry. Mapping a reference source is not evidence that its assertions have passed against the web implementation.",
@@ -13,19 +13,25 @@
       "Audit_API_Documentation.py",
       "test_runner_offline.py"
     ],
-    "custom_verification_scripts": 15,
+    "custom_verification_scripts": 19,
     "reference_test_hashes_captured": true,
-    "note": "The completed M00 execution is pinned to its dated 2026-11-06 capture. Current source inventory includes three later custom verifiers, recorded as not_run; a full current-reference baseline extension is pending. Current material slices use their own source/runtime captures and bounded differential runs.",
+    "note": "The completed M00 execution is pinned to its dated 2026-11-06 capture. Current inventory includes later assembly/friction/dialog validators and changed custom/fatigue validators, all recorded as pending/not_run. Current node-set qualification uses an independent source/runtime capture and does not requalify the complete reference baseline. Nov 17 surface qualification uses a fresh independent source/runtime capture; complete reference baseline extensions remain pending. Nov 18 source/runtime capture includes new FATLAB/Octave and steerer-direction verifier extensions; their reference runs remain pending. Nov 19 reference includes a shared virtual-friction surface-node helper and pairing-diagnostic/context-menu verifier extensions, reviewed against Nov 18 and still pending execution.",
     "reference_baseline_executed": false,
     "evidence": [
       "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M00-2026-11-06/summary.json"
     ],
-    "inventory_updated": "2026-11-09",
+    "inventory_updated": "2026-11-16",
     "current_reference_extension_executed": false,
     "pending_reference_extensions": [
       "macOS/verify-virtual-friction.py",
       "macOS/verify-automatic-virtual-friction.py",
-      "macOS/verify-dialog-layout.py"
+      "macOS/verify-dialog-layout.py",
+      "macOS/verify-custom-features.py",
+      "macOS/verify-fatigue-backend.py",
+      "macOS/verify-assembly-names.py",
+      "macOS/verify-assembly-sweeps.py",
+      "macOS/verify-bearing-contacts.py",
+      "macOS/verify-steerer-preload.py"
     ],
     "historical_reference_baseline_executed": true
   },
@@ -122,7 +128,7 @@
         "M03"
       ],
       "stream": "preprocess",
-      "status": "planned",
+      "status": "in_progress",
       "completion_evidence": []
     },
     {
@@ -132,7 +138,7 @@
         "M04"
       ],
       "stream": "preprocess",
-      "status": "planned",
+      "status": "in_progress",
       "completion_evidence": []
     },
     {
@@ -164,7 +170,7 @@
         "M02"
       ],
       "stream": "model_breadth",
-      "status": "planned",
+      "status": "in_progress",
       "completion_evidence": []
     },
     {
@@ -266,7 +272,7 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "The original 2026-11-06 baseline was completed and its immutable evidence is retained. The current reference inventory added virtual-friction and dialog-layout verifiers; M00 is reopened for that extension. Current sources/runtime are captured for the material slice, but three new reference verifiers remain not_run.",
+      "notes": "The original 2026-11-06 baseline was completed and its immutable evidence is retained. The current reference inventory added virtual-friction and dialog-layout verifiers; M00 is reopened for that extension. Current sources/runtime are captured for the material slice, but three new reference verifiers remain not_run. November 16 inventory adds four assembly verifiers and current revisions of custom/fatigue validators; these pending reference checks do not invalidate the preserved historical evidence but keep the current gate open.",
       "implementation_paths": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/capture-prepomac-baseline.py",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-prepomac-custom-baseline.py",
@@ -335,7 +341,9 @@
         "APIs/Python/Test_Scripts/Test_Api_Session_Rules.py",
         "APIs/Python/Test_Scripts/Test_Model_Definition_Coverage.py",
         "APIs/Python/Test_Scripts/Test_Model_Materials_Sections.py",
-        "APIs/Python/Test_Scripts/Test_Model_Readback_Equations.py"
+        "APIs/Python/Test_Scripts/Test_Model_Node_Sets.py",
+        "APIs/Python/Test_Scripts/Test_Model_Readback_Equations.py",
+        "APIs/Python/Test_Scripts/Test_Model_Regions.py"
       ],
       "fixtures": [
         "Prepared static model plus one unsupported/custom definition"
@@ -352,7 +360,7 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "Material patch/rename plus typed constant-elastic creation, solid-section assignment and unused removal/recreation qualified. Material IDs persist; source rename-section discrepancy remains explicit. Other entity IDs, broader definitions/equations, PMX and journal/script gates remain open.",
+      "notes": "Material patch/rename plus typed constant-elastic creation, solid-section assignment and unused removal/recreation qualified. Material IDs persist; source rename-section discrepancy remains explicit. Other entity IDs, broader definitions/equations, PMX and journal/script gates remain open. Node-set IDs/create/update/unused-remove and reference integrity qualified on 2026-11-16. Raw desktop support/force rename differences are retained separately; full gate remains open. Element-set identities/typed create-update-unused-remove qualified on Nov 16. Nine definition checkpoints match; section-reference differences remain explicit. True part-backed preservation has portable coverage; full source-script and broader gates remain open. Surface IDs and typed create/update/unused-remove qualified on Nov 17: eight bounded checkpoints, including dependent traction rename/membership, match exactly. PMA v11 and HTTP/browser coverage pass. Full gate remains open.",
       "implementation_paths": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectCommandSession.cs",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectMaterials.cs",
@@ -368,7 +376,26 @@
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-material-identity-parity.py",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectMaterialLifecycleChecks.cs",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-material-lifecycle-parity.py",
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_material_lifecycle.py"
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_material_lifecycle.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/ProjectNodeSetIdentities.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectNodeSetEditing.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectNodeSetCommandChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-nodeset-command-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_nodeset_commands.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M01_NODESET_COMMANDS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/ProjectElementSetIdentities.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectElementSets.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectElementSetCommandChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-elementset-command-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_elementset_commands.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M01_ELEMENTSET_COMMANDS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/ProjectSurfaceIdentities.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectSurfaceEditing.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectSurfaces.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectSurfaceCommandChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-surface-command-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_surface_commands.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M01_SURFACE_COMMANDS.md"
       ],
       "evidence": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-material-2026-11-06/REPORT.md",
@@ -376,7 +403,13 @@
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-identity-2026-11-09/REPORT.md",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-identity-2026-11-09/summary.json",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-lifecycle-2026-11-09/REPORT.md",
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-lifecycle-2026-11-09/summary.json"
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-lifecycle-2026-11-09/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-nodesets-2026-11-16/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-nodesets-2026-11-16/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-elementsets-2026-11-16/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-elementsets-2026-11-16/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-surfaces-2026-11-17/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-surfaces-2026-11-17/summary.json"
       ]
     },
     {
@@ -417,8 +450,10 @@
       "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
-        "APIs/Python/Test_Scripts/Test_Rpc_Live_Session.py",
-        "APIs/Python/Test_Scripts/Test_Record_And_Run_History_Output.py"
+        "APIs/Python/Test_Scripts/Test_Model_Node_Sets.py",
+        "APIs/Python/Test_Scripts/Test_Model_Regions.py",
+        "APIs/Python/Test_Scripts/Test_Record_And_Run_History_Output.py",
+        "APIs/Python/Test_Scripts/Test_Rpc_Live_Session.py"
       ],
       "fixtures": [
         "Create/replace/rename/remove commands, undo branches and a deliberately failing multi-operation transaction"
@@ -436,7 +471,7 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "Material patch/rename plus typed constant-elastic creation, solid-section assignment and unused removal/recreation qualified. Material IDs persist; source rename-section discrepancy remains explicit. Other entity IDs, broader definitions/equations, PMX and journal/script gates remain open.",
+      "notes": "Material patch/rename plus typed constant-elastic creation, solid-section assignment and unused removal/recreation qualified. Material IDs persist; source rename-section discrepancy remains explicit. Other entity IDs, broader definitions/equations, PMX and journal/script gates remain open. Node-set IDs/create/update/unused-remove and reference integrity qualified on 2026-11-16. Raw desktop support/force rename differences are retained separately; full gate remains open. Element-set identities/typed create-update-unused-remove qualified on Nov 16. Nine definition checkpoints match; section-reference differences remain explicit. True part-backed preservation has portable coverage; full source-script and broader gates remain open. Surface IDs and typed create/update/unused-remove qualified on Nov 17: eight bounded checkpoints, including dependent traction rename/membership, match exactly. PMA v11 and HTTP/browser coverage pass. Full gate remains open.",
       "implementation_paths": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectCommandSession.cs",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectMaterials.cs",
@@ -452,7 +487,26 @@
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-material-identity-parity.py",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectMaterialLifecycleChecks.cs",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-material-lifecycle-parity.py",
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_material_lifecycle.py"
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_material_lifecycle.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/ProjectNodeSetIdentities.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectNodeSetEditing.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectNodeSetCommandChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-nodeset-command-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_nodeset_commands.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M01_NODESET_COMMANDS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/ProjectElementSetIdentities.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectElementSets.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectElementSetCommandChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-elementset-command-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_elementset_commands.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M01_ELEMENTSET_COMMANDS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/ProjectSurfaceIdentities.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectSurfaceEditing.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectSurfaces.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectSurfaceCommandChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-surface-command-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_surface_commands.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M01_SURFACE_COMMANDS.md"
       ],
       "evidence": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-material-2026-11-06/REPORT.md",
@@ -460,7 +514,13 @@
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-identity-2026-11-09/REPORT.md",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-identity-2026-11-09/summary.json",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-lifecycle-2026-11-09/REPORT.md",
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-lifecycle-2026-11-09/summary.json"
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-lifecycle-2026-11-09/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-nodesets-2026-11-16/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-nodesets-2026-11-16/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-elementsets-2026-11-16/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-elementsets-2026-11-16/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-surfaces-2026-11-17/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M01-surfaces-2026-11-17/summary.json"
       ]
     },
     {
@@ -575,9 +635,14 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": " Revision-scoped workspace reads and scene reuse measured on a 316930-node mesh. Functional HTTP/browser regression passes; full navigation and tree parity remain open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/WEB_WORKSPACE_PERFORMANCE.md"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-workspace-performance-2026-11-17/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-editor-responsiveness-2026-11-17/summary.json"
+      ]
     },
     {
       "id": "M03-T02",
@@ -641,14 +706,15 @@
       "id": "M04-T01",
       "milestone": "M04",
       "title": "Mesh import and append with reference remapping",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Document.py",
         "APIs/Python/Test_Scripts/Test_Model_Parts.py",
         "APIs/Python/Test_Scripts/Test_Model_Mesh_Tools.py",
         "APIs/Python/Test_Scripts/Test_Model_Export_Sources.py",
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs"
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs",
+        "CaeModel/FileInOut/Input/InpModel/InpFileReader.cs"
       ],
       "fixtures": [
         "Mesh fixtures with sparse IDs, same-name parts/sets, duplicate node/element IDs and linear/quadratic element types"
@@ -665,9 +731,54 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Tolerant flat-deck mesh extraction, a single untransformed instance, isotropic elastic/density tables and solid-section assignments are implemented with explicit skip reports. First static-step/settings/support/CLOAD definitions and their exports were qualified against two desktop formatting fixtures; the linear cube matches externally solved displacement fingerprints. Bounded multi-step inheritance, replacement/addition and explicit CalculiX/Abaqus OP rules now match the desktop public editing API and source/editor/browser external CalculiX results across all four steps. Raw desktop INP-reader inheritance/reset differences are retained as known mismatches; this is not raw importer equivalence or Abaqus solver qualification. Relative tabular model-level amplitudes and support/CLOAD links now import with step-time endpoint holds and total-time continuation; tables/links/controls match the desktop editing oracle, and all 12 emitted U1 frames per three-step case match source/editor/browser external CalculiX solves. General alias remapping, other amplitude forms, pressure import, broader definitions/assemblies, append and the full gate remain open. User priority update (2026-11-18): defer pressure import for now; keep it outside current implementation priorities.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/WEB_INP_IMPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/InpAnalysisImport.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/InpAnalysisImportChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-inp-analysis-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_inp_analysis.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/material-sections-calculix.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/material-sections-abaqus.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M04_INP_MATERIALS_SECTIONS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/InpStaticImport.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/InpStaticImportChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-inp-static-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_inp_static.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/static-step-calculix.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/static-step-abaqus.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M04_INP_STATIC_STEPS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M04_INP_STATIC_HISTORIES.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/InpHistoryImportChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-inp-history-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_inp_history.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/static-history-first.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/static-history-calculix.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/static-history-abaqus.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M04_INP_AMPLITUDES.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/InpAmplitudeImport.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/InpAmplitudeImportChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-inp-amplitude-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_inp_amplitudes.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-step.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-step-first.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-total.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-total-first.inp"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-2026-11-17/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-2026-11-17/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-crown-import-2026-11-17/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-crown-import-2026-11-17/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-analysis-2026-11-17/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-analysis-2026-11-17/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-static-2026-11-18/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-static-2026-11-18/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-history-2026-11-18/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-history-2026-11-18/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-amplitudes-2026-11-18/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-amplitudes-2026-11-18/summary.json"
+      ]
     },
     {
       "id": "M04-T02",
@@ -794,7 +905,7 @@
       "id": "M05-T02",
       "milestone": "M05",
       "title": "Static steps, mechanical supports/loads and propagation",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Steps.py",
@@ -817,9 +928,46 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Bounded 3D static named-node-set support editing qualified Nov 18: fixed/displacement support creation, six Free/prescribed components, translation Fixed holds, region/name changes and removal preserve amplitude/active state. Nine unchanged-desktop public-command domain/mechanical-export checkpoints match; final prescribed-displacement cube externally solves with equal all-node U1 fingerprints and analytic maximum .0012. HTTP atomic rejection, PMA reupload, result invalidation/restoration and browser lifecycle pass. Numeric rotations are retained in the domain; ordinary solid-node CalculiX exports have translational DOFs. Local-coordinate/equation/other-region editors, full activation, typed support identity/replay, broader load/step behavior and the full gate remain open. Pressure import is deferred by user preference. Relative tabular amplitude authoring/preview and static displacement-support/nodal-force assignment qualified Nov 18. Ten desktop command-oracle snapshots, exact exported curves and materialized mechanical states match; twelve all-node U1 frames match in external CalculiX. Raw desktop rename needs explicit public-command reference repair; raw reset/patch export differences are retained separately. Used removal is guarded; PMA/Undo/Redo, lazy revision-tagged detail reads, result invalidation and browser workflows pass. Broader curve/assignment/analysis families, full activation, typed IDs/replay and full gates remain open. Nov 19 static step editor slice: controls/solver/frequency, copied or empty creation, independent duplication, activation/removal and explicit replacement of target supports/loads qualified through eleven prepared desktop domain/materialized-export checkpoints and three external-solver final U1 frames (.001/.002/.002). Initial desktop output defaults are explicitly aligned; raw import and reset/patch differences retained. Step metadata restore ordering now preserves reference-permitted increments. Invalid nonlinear flag sequences are refused with actionable messages; full controls/reordering, typed IDs/replay and full gate remain open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M05_SUPPORT_EDITING.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectSupportEditing.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectModelTree.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectSupportEditingChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/Parity.Probe/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/workspace.html",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-support-editing-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_support_editing.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/support-edit.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M05_AMPLITUDE_EDITING.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectAmplitudes.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectAmplitudeEditingChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/amplitudeEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-amplitude-editing-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_amplitude_editing.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-edit.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M05_STEP_EDITING.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectSteps.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/StaticModelMetadata.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/StepBrowserLifecycleChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectStepChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/stepEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-step-editing-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_step_editing.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-support-editing-2026-11-18/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-support-editing-2026-11-18/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-amplitude-editing-2026-11-18/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-amplitude-editing-2026-11-18/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-step-editing-2026-11-19/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-step-editing-2026-11-19/summary.json"
+      ]
     },
     {
       "id": "M05-T03",
@@ -1147,7 +1295,7 @@
       "id": "M08-T01",
       "milestone": "M08",
       "title": "Remaining material/section types and model definitions",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Materials_Sections.py",
@@ -1170,9 +1318,26 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": " Relative tabular amplitude authoring/preview and static displacement-support/nodal-force assignment qualified Nov 18. Ten desktop command-oracle snapshots, exact exported curves and materialized mechanical states match; twelve all-node U1 frames match in external CalculiX. Raw desktop rename needs explicit public-command reference repair; raw reset/patch export differences are retained separately. Used removal is guarded; PMA/Undo/Redo, lazy revision-tagged detail reads, result invalidation and browser workflows pass. Broader curve/assignment/analysis families, full activation, typed IDs/replay and full gates remain open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M05_AMPLITUDE_EDITING.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectAmplitudes.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectAmplitudeEditingChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/amplitudeEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/workspace.html",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-amplitude-editing-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_amplitude_editing.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-edit.inp"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-amplitude-editing-2026-11-18/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-amplitude-editing-2026-11-18/summary.json"
+      ]
     },
     {
       "id": "M08-T02",
@@ -1565,7 +1730,7 @@
         "Compare the expected outputs, save/reopen and failure behavior; retain both runs and diffs."
       ],
       "expected": [
-        "Match individual range assignment/conflict rejection, unassigned gray and 0\u2013100% legend while physical values remain unchanged.",
+        "Match individual range assignment/conflict rejection, unassigned gray and 0–100% legend while physical values remain unchanged.",
         "Persist modes/ranges across components/increments/reopen; verify actual pixels on a recorded physical GPU before visual qualification.",
         "Local extrema match connected-threshold regions, lowest-ID plateau tie-break, tolerance, count limit and visible-part filtering."
       ],
@@ -1636,6 +1801,40 @@
       "comparison_policy": "native-numerical",
       "additional_dependencies": [],
       "notes": "Added to the current inventory on 2026-11-09 after these reference features appeared since M00. The dated M00 baseline and current material-identity slice do not qualify them.",
+      "implementation_paths": [],
+      "evidence": []
+    },
+    {
+      "id": "M11-T06",
+      "milestone": "M11",
+      "title": "Assembly naming, sweeps, bearing contacts and steerer preload",
+      "status": "planned",
+      "reference_mode": "desktop",
+      "reference_paths": [
+        "macOS/verify-assembly-names.py",
+        "macOS/verify-assembly-sweeps.py",
+        "macOS/verify-bearing-contacts.py",
+        "macOS/verify-steerer-preload.py"
+      ],
+      "fixtures": [
+        "Disposable generated profiles/bearings with repeated imports and tilted-axis placement; an explicitly selected preload model and qualified native tools where required"
+      ],
+      "steps": [
+        "Run the original four assembly validators in disposable workspaces with their declared tools and explicit model inputs.",
+        "Implement matching web/API profile placement, assembly naming, sweep controls, bearing-contact creation and preload authoring.",
+        "Compare repeat safety, namespace collisions, surface-reference renames, ordering, failure atomicity, replay/persistence, nearest 3D pairing and real two-step solver forces using the source tolerances."
+      ],
+      "expected": [
+        "Generated geometry/mesh placement and names match the original validators, including paired spacing and tilted axes.",
+        "Bearing-contact creation preserves references, repeat behavior and collision/failure handling.",
+        "Steerer-preload inputs, history/PMX state, pairing and CalculiX response match the reference; no private model is opened implicitly."
+      ],
+      "comparison_policy": "native-numerical",
+      "additional_dependencies": [
+        "M07",
+        "M08"
+      ],
+      "notes": "Current reference inventory extension 2026-11-16. These four validators were not executed or qualified by the node-set slice.",
       "implementation_paths": [],
       "evidence": []
     },
@@ -2326,6 +2525,8 @@
       "path": "APIs/Python/Test_Scripts/Test_Model_Node_Sets.py",
       "sha256": "e6f67520b610e5373bbdaf22d91b256396b40aaa8daa32d9305867b19ee76575",
       "cases": [
+        "M01-T01",
+        "M01-T03",
         "M04-T02"
       ]
     },
@@ -2375,6 +2576,8 @@
       "path": "APIs/Python/Test_Scripts/Test_Model_Regions.py",
       "sha256": "5b82b77e67f4182b7a437e22a6336f0222bf21e34c36452ce76923063df261f0",
       "cases": [
+        "M01-T01",
+        "M01-T03",
         "M04-T02",
         "M04-T03"
       ]
@@ -2540,6 +2743,41 @@
       ]
     },
     {
+      "path": "CaeModel/Contact/VirtualFrictionExportContext.cs",
+      "sha256": "186f5a4cf0a0bf5145d5f0cf4d2280286196d4437a2a7cab5e90aa8216df5fa1",
+      "cases": [
+        "M11-T05"
+      ]
+    },
+    {
+      "path": "CaeModel/Contact/VirtualFrictionPairing.cs",
+      "sha256": "71af65052f8836e0908bdc9022df5d285733b0815dfff149beffb2f03470dc19",
+      "cases": [
+        "M11-T05"
+      ]
+    },
+    {
+      "path": "CaeModel/Contact/VirtualFrictionSettings.cs",
+      "sha256": "3007e4134418b68c0db5fa99bb6846439186b139fe6e1d198ecc0db777583737",
+      "cases": [
+        "M11-T05"
+      ]
+    },
+    {
+      "path": "CaeModel/FileInOut/Input/InpModel/InpFileReader.cs",
+      "sha256": "2d4488cc10619acaee6d3cbd3f94fdc967bd95220a5b34bad3060996000c696b",
+      "cases": [
+        "M04-T01"
+      ]
+    },
+    {
+      "path": "CaeModel/FileInOut/Output/Calculix/CalculixFileWriter.VirtualFriction.cs",
+      "sha256": "e650dc1f5dd409779f8e97342782804f7d1e1e94b43bda7b02b5723b0579d43b",
+      "cases": [
+        "M11-T05"
+      ]
+    },
+    {
       "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/VTKJS_STREAMING_RENDERER_SPEC.md",
       "sha256": "b15514f881e9981e7a1be0eb8b28c77e41678706cf0b322caa141bc7df9275e3",
       "cases": [
@@ -2569,7 +2807,7 @@
     },
     {
       "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs",
-      "sha256": "ffced4ec07784392e6eca6cda130d096171264a1a6375ee7ec5c8d1b36723fe5",
+      "sha256": "0209ab6857cf96c8f2bab76e601773d314660f451ea460c55fcf4eb123e7baf9",
       "cases": [
         "M04-T01"
       ]
@@ -2583,7 +2821,7 @@
     },
     {
       "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectResultChecks.cs",
-      "sha256": "efd610203b2ae9cfc5065eed21abe8eb3d7813976cafab4e0471f4eccfc2072a",
+      "sha256": "384fc9aa3777d983776c3d55cf137240194ec343ea403e6842f19cba795d053b",
       "cases": [
         "M06-T03"
       ]
@@ -2598,7 +2836,7 @@
     },
     {
       "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/StaticProjectChecks.cs",
-      "sha256": "566d902be6a95091a7dd672e90ebfc49863bf9997bfe88def73c82c79b5fa816",
+      "sha256": "4df7b285f9530bc062b2dbfc2630bc11e5b62df1a298e2a8d1a6ce271d90d29d",
       "cases": [
         "M01-T02"
       ]
@@ -2619,7 +2857,7 @@
     },
     {
       "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
-      "sha256": "091cdb412ffa7c528d36a12a880ce010031cd02c18436a97f9c89510a67e0056",
+      "sha256": "41fdc936f3665d54c806c0ea6da88131b2ba2b0548c594513b9b6fdc67d63fa8",
       "cases": [
         "M02-T01",
         "M02-T02",
@@ -2630,7 +2868,7 @@
     },
     {
       "path": "macOS/CaeModel/CaeModel.csproj",
-      "sha256": "edb2b0ae382f7586348736f46be72485dbc5e9c559e797c67143452876e22239",
+      "sha256": "5f08a02fd600bdeebe2fba61107c36058cc6de96228ec76c00267a6618bd0990",
       "cases": [
         "M10-T03",
         "M11-T05"
@@ -2650,6 +2888,34 @@
       "cases": [
         "M08-T03",
         "M10-T04"
+      ]
+    },
+    {
+      "path": "macOS/verify-assembly-names.py",
+      "sha256": "d5a9415cefce2c3b2291957e5dc45457394b975149ed2686d2687f3fbc09567c",
+      "cases": [
+        "M11-T06"
+      ]
+    },
+    {
+      "path": "macOS/verify-assembly-sweeps.py",
+      "sha256": "17715d2aff93a8203dc8a136cf2d260643d1977f70f2859350b7df1dcf861787",
+      "cases": [
+        "M11-T06"
+      ]
+    },
+    {
+      "path": "macOS/verify-automatic-virtual-friction.py",
+      "sha256": "144bb63d4f1f1c1853c1145d025f0df05ecc6619c406369ca554241141bc4ae4",
+      "cases": [
+        "M11-T05"
+      ]
+    },
+    {
+      "path": "macOS/verify-bearing-contacts.py",
+      "sha256": "c19f197cf34698620af1556fe2780597cdbf2ef0626044146fed591696c1a4d2",
+      "cases": [
+        "M11-T06"
       ]
     },
     {
@@ -2676,7 +2942,7 @@
     },
     {
       "path": "macOS/verify-custom-features.py",
-      "sha256": "5359d61e55c1de5a3cf27f5515fc347ef41a2ff895f4003a30bc0ea15f86201f",
+      "sha256": "7ad6308db202721494f40f292771d5864174d720eb456b91c90d580439dae522",
       "cases": [
         "M01-T02",
         "M04-T04",
@@ -2694,8 +2960,15 @@
       ]
     },
     {
+      "path": "macOS/verify-dialog-layout.py",
+      "sha256": "402f697750bf320c413be3b68297ae9354f4bb283ac3cf8d0d8a4bd04f04909e",
+      "cases": [
+        "M14-T02"
+      ]
+    },
+    {
       "path": "macOS/verify-fatigue-backend.py",
-      "sha256": "d5efba975770644a18e31f06d34e8d5ca8f3f6f5abdc1082b3771c369d508e33",
+      "sha256": "bbf7d8fb122179349ca2594a1f8c544ad0d63304a22bbebaa3e968e1aacb599d",
       "cases": [
         "M12-T02",
         "M12-T03"
@@ -2754,52 +3027,17 @@
       ]
     },
     {
+      "path": "macOS/verify-steerer-preload.py",
+      "sha256": "7b5e49c0ab2eb22688044344c2f4cce9507792192a3610cde1b2976f6faee5bd",
+      "cases": [
+        "M11-T06"
+      ]
+    },
+    {
       "path": "macOS/verify-virtual-friction.py",
-      "sha256": "85e83e6db387ecda0544b8f51b47fe41ca331748ed753c81fa028673ea985ff4",
+      "sha256": "2dd68bf62e5158d3144d57dc3e855a6267bba0d413542eccea8e9b1ae8c70c25",
       "cases": [
         "M11-T05"
-      ]
-    },
-    {
-      "path": "macOS/verify-automatic-virtual-friction.py",
-      "sha256": "144bb63d4f1f1c1853c1145d025f0df05ecc6619c406369ca554241141bc4ae4",
-      "cases": [
-        "M11-T05"
-      ]
-    },
-    {
-      "path": "CaeModel/Contact/VirtualFrictionSettings.cs",
-      "sha256": "3007e4134418b68c0db5fa99bb6846439186b139fe6e1d198ecc0db777583737",
-      "cases": [
-        "M11-T05"
-      ]
-    },
-    {
-      "path": "CaeModel/Contact/VirtualFrictionExportContext.cs",
-      "sha256": "186f5a4cf0a0bf5145d5f0cf4d2280286196d4437a2a7cab5e90aa8216df5fa1",
-      "cases": [
-        "M11-T05"
-      ]
-    },
-    {
-      "path": "CaeModel/Contact/VirtualFrictionPairing.cs",
-      "sha256": "2bb9b71984c48ad07f0a2eb2ac749bc943c5f8a0ac36dd943530e0972bf18379",
-      "cases": [
-        "M11-T05"
-      ]
-    },
-    {
-      "path": "CaeModel/FileInOut/Output/Calculix/CalculixFileWriter.VirtualFriction.cs",
-      "sha256": "ebbcb277faefb8d141291abc9fde5d5f285c0699f82b76e1f361e6fa668a4ca9",
-      "cases": [
-        "M11-T05"
-      ]
-    },
-    {
-      "path": "macOS/verify-dialog-layout.py",
-      "sha256": "402f697750bf320c413be3b68297ae9354f4bb283ac3cf8d0d8a4bd04f04909e",
-      "cases": [
-        "M14-T02"
       ]
     }
   ],
@@ -4253,11 +4491,18 @@
     {
       "path": "macOS/verify-custom-features.py",
       "kind": "custom",
-      "status": "passed",
-      "evidence": [
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M00-2026-11-06/reference-outcomes.json"
-      ],
-      "invocation_notes": "Use the invocation and environment setup in this verifier; preserve numerical and application assertions."
+      "status": "not_run",
+      "evidence": [],
+      "invocation_notes": "Use the invocation and environment setup in this verifier; preserve numerical and application assertions. Current source changed by Nov 16; earlier outcome is historical and a new reference run is pending.",
+      "historical_outcomes": [
+        {
+          "status": "passed",
+          "sourceSha256": "5359d61e55c1de5a3cf27f5515fc347ef41a2ff895f4003a30bc0ea15f86201f",
+          "evidence": [
+            "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M00-2026-11-06/reference-outcomes.json"
+          ]
+        }
+      ]
     },
     {
       "path": "macOS/verify-cylinders.py",
@@ -4271,11 +4516,18 @@
     {
       "path": "macOS/verify-fatigue-backend.py",
       "kind": "custom",
-      "status": "passed",
-      "evidence": [
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M00-2026-11-06/reference-outcomes.json"
-      ],
-      "invocation_notes": "Use the invocation and environment setup in this verifier; preserve numerical and application assertions."
+      "status": "not_run",
+      "evidence": [],
+      "invocation_notes": "Use the invocation and environment setup in this verifier; preserve numerical and application assertions. Current source changed by Nov 16; earlier outcome is historical and a new reference run is pending. Reviewed Nov 18 extension remains pending: FATLAB/Octave comparisons or steerer-direction regressions, respectively. The static INP slice did not execute these verifiers.",
+      "historical_outcomes": [
+        {
+          "status": "passed",
+          "sourceSha256": "d5efba975770644a18e31f06d34e8d5ca8f3f6f5abdc1082b3771c369d508e33",
+          "evidence": [
+            "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M00-2026-11-06/reference-outcomes.json"
+          ]
+        }
+      ]
     },
     {
       "path": "macOS/verify-file-tools.py",
@@ -4345,7 +4597,7 @@
       "kind": "custom",
       "status": "not_run",
       "evidence": [],
-      "invocation_notes": "Pending baseline extension: run the original validator with a qualified ccx in a disposable directory; this material slice did not execute it."
+      "invocation_notes": "Pending baseline extension: run the original validator with a qualified ccx in a disposable directory; this material slice did not execute it. Nov 19 pairing-diagnostic/context-menu extensions were reviewed/captured; this step slice does not execute them."
     },
     {
       "path": "macOS/verify-automatic-virtual-friction.py",
@@ -4360,6 +4612,34 @@
       "status": "not_run",
       "evidence": [],
       "invocation_notes": "Pending baseline extension: run the original resize validator; adapt control reachability and resize intent for browser qualification."
+    },
+    {
+      "path": "macOS/verify-assembly-names.py",
+      "kind": "custom",
+      "status": "not_run",
+      "evidence": [],
+      "invocation_notes": "Pending current-reference baseline extension. Use the original validator in a disposable workspace with its declared native tools; provide any required PMX explicitly. Not executed by this node-set slice."
+    },
+    {
+      "path": "macOS/verify-assembly-sweeps.py",
+      "kind": "custom",
+      "status": "not_run",
+      "evidence": [],
+      "invocation_notes": "Pending current-reference baseline extension. Use the original validator in a disposable workspace with its declared native tools; provide any required PMX explicitly. Not executed by this node-set slice."
+    },
+    {
+      "path": "macOS/verify-bearing-contacts.py",
+      "kind": "custom",
+      "status": "not_run",
+      "evidence": [],
+      "invocation_notes": "Pending current-reference baseline extension. Use the original validator in a disposable workspace with its declared native tools; provide any required PMX explicitly. Not executed by this node-set slice."
+    },
+    {
+      "path": "macOS/verify-steerer-preload.py",
+      "kind": "custom",
+      "status": "not_run",
+      "evidence": [],
+      "invocation_notes": "Pending current-reference baseline extension. Use the original validator in a disposable workspace with its declared native tools; provide any required PMX explicitly. Not executed by this node-set slice. Reviewed Nov 18 extension remains pending: FATLAB/Octave comparisons or steerer-direction regressions, respectively. The static INP slice did not execute these verifiers."
     }
   ],
   "reference_source_adjustments": [
@@ -4398,6 +4678,162 @@
       "oldSha256": "25b2159418945a41a3b0455e00fd68389d8241dc7f417579296b5f73360a902f",
       "newSha256": "091cdb412ffa7c528d36a12a880ce010031cd02c18436a97f9c89510a67e0056",
       "reason": "Add real HTTP coverage for typed material creation/assignment/unused removal, empty-workspace compatibility, retry after undo/name recreation and stale IDs. Original Prepomac source tests are unchanged."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs",
+      "oldSha256": "ffced4ec07784392e6eca6cda130d096171264a1a6375ee7ec5c8d1b36723fe5",
+      "newSha256": "4a3d630a9d820f72c9b69252bf332e8fb95c60061df77329bdf599837860f07e",
+      "reason": "Independent trial source changes since the registry snapshot include named Gmsh import/surface/provenance checks. This node-set slice did not modify that file; current full characterization executes its current checks."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/StaticProjectChecks.cs",
+      "oldSha256": "566d902be6a95091a7dd672e90ebfc49863bf9997bfe88def73c82c79b5fa816",
+      "newSha256": "936d886bf1c7ab6d12f9117964038a2ce3660bcbf9f31c2224629b08c4e80b35",
+      "reason": "Advance editable PMA save expectation from v8 to v9 for persisted node-set IDs; previous format migration remains explicitly covered."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
+      "oldSha256": "091cdb412ffa7c528d36a12a880ce010031cd02c18436a97f9c89510a67e0056",
+      "newSha256": "7bd0ae95f03005ddbe8dd582deef9cf33a32e93a34dade2e40f3d63c284a3239",
+      "reason": "Strengthen HTTP coverage with typed node-set create/update/remove, rename references, immutable membership retries, undo and stale deleted IDs; existing viewport/region checks are retained."
+    },
+    {
+      "path": "macOS/CaeModel/CaeModel.csproj",
+      "oldSha256": "edb2b0ae382f7586348736f46be72485dbc5e9c559e797c67143452876e22239",
+      "newSha256": "5f08a02fd600bdeebe2fba61107c36058cc6de96228ec76c00267a6618bd0990",
+      "reason": "Reference compile inputs changed independently since the previous registry; captured as part of the Nov 16 source/runtime snapshot. Not modified by this slice."
+    },
+    {
+      "path": "macOS/verify-custom-features.py",
+      "oldSha256": "5359d61e55c1de5a3cf27f5515fc347ef41a2ff895f4003a30bc0ea15f86201f",
+      "newSha256": "7ad6308db202721494f40f292771d5864174d720eb456b91c90d580439dae522",
+      "reason": "Reference validator evolved independently since its dated M00 outcome. Preserve that historical outcome and mark the current validator not_run pending baseline extension."
+    },
+    {
+      "path": "macOS/verify-fatigue-backend.py",
+      "oldSha256": "d5efba975770644a18e31f06d34e8d5ca8f3f6f5abdc1082b3771c369d508e33",
+      "newSha256": "92008bed24a8f1555a3ac200138abdceaa42bd0fe63be2074d61c9a73a2912a0",
+      "reason": "Reference numerical/input-contract validator evolved independently since M00. Preserve its dated outcome and mark the current version not_run pending baseline extension."
+    },
+    {
+      "path": "CaeModel/Contact/VirtualFrictionPairing.cs",
+      "oldSha256": "2bb9b71984c48ad07f0a2eb2ac749bc943c5f8a0ac36dd943530e0972bf18379",
+      "newSha256": "7aecf3bf365b97163bca2fabfaf50f7e1671f4d25e684d0c09705f4b35e31f8e",
+      "reason": "Reference virtual-friction implementation evolved independently; current source/runtime capture retained, not qualified by node-set work."
+    },
+    {
+      "path": "CaeModel/FileInOut/Output/Calculix/CalculixFileWriter.VirtualFriction.cs",
+      "oldSha256": "ebbcb277faefb8d141291abc9fde5d5f285c0699f82b76e1f361e6fa668a4ca9",
+      "newSha256": "f6c339e771d36086d9a830e446198c66e0b2ea0142ae626311dce90ef11ee745",
+      "reason": "Reference virtual-friction exporter evolved independently; captured for current reference identity, not qualified by node-set work."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/StaticProjectChecks.cs",
+      "oldSha256": "936d886bf1c7ab6d12f9117964038a2ce3660bcbf9f31c2224629b08c4e80b35",
+      "newSha256": "6cb41966aaaceccf0e9c1f51e2f497bdb9c1b7fe6148584950f9db990c0e8070",
+      "reason": "Advance new editable PMA save expectation to v10 for element-set identity persistence. Explicit legacy-format migration coverage is retained."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
+      "oldSha256": "7bd0ae95f03005ddbe8dd582deef9cf33a32e93a34dade2e40f3d63c284a3239",
+      "newSha256": "e06f051d0608c517913b22f84716efaa3fa4ef8528ba5cea7d32128cad23b0e3",
+      "reason": "Add HTTP element-set command/retry/dependency/unused-remove/recreation coverage and assert ID retention across external result attachment; preserve earlier selection and command tests."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/StaticProjectChecks.cs",
+      "oldSha256": "6cb41966aaaceccf0e9c1f51e2f497bdb9c1b7fe6148584950f9db990c0e8070",
+      "newSha256": "4df7b285f9530bc062b2dbfc2630bc11e5b62df1a298e2a8d1a6ce271d90d29d",
+      "reason": "Surface slice: advance new editable PMA output to v11 while retaining legacy migration checks."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
+      "oldSha256": "e06f051d0608c517913b22f84716efaa3fa4ef8528ba5cea7d32128cad23b0e3",
+      "newSha256": "0314e8ee0b747a8c4765e8d35717cf2792f6a24c657716f956ae31e9987e5d5d",
+      "reason": "Add HTTP surface command/retry/unused-removal/recreation coverage and external-result surface identity retention; retain earlier workflows."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs",
+      "oldSha256": "4a3d630a9d820f72c9b69252bf332e8fb95c60061df77329bdf599837860f07e",
+      "newSha256": "82272151bfb8a794652ddd2c8f753564ac5c9149b3f9237e985248823547c520",
+      "reason": "User-requested tolerant INP import: add full flat-deck skip-report, mixed unsupported elements and preserved malformed-data rejection checks. Root Prepomac tests are unchanged."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
+      "oldSha256": "0314e8ee0b747a8c4765e8d35717cf2792f6a24c657716f956ae31e9987e5d5d",
+      "newSha256": "0a5486615fee655e213a4aaddac649a28ccfa8da5663d6b7a7428102be78dffc",
+      "reason": "User-requested tolerant INP import: add full flat-deck skip-report, mixed unsupported elements and preserved malformed-data rejection checks. Root Prepomac tests are unchanged."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs",
+      "oldSha256": "82272151bfb8a794652ddd2c8f753564ac5c9149b3f9237e985248823547c520",
+      "newSha256": "a44a6c2df87f386e54778a7fea02adddecde5a7a337f70599900dfea9466bc9f",
+      "reason": "User-file import repair: qualify one untransformed Abaqus instance, retain inverted connectivity with a quality report, and refuse transformed/multiple-instance flattening."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectResultChecks.cs",
+      "oldSha256": "efd610203b2ae9cfc5065eed21abe8eb3d7813976cafab4e0471f4eccfc2072a",
+      "newSha256": "384fc9aa3777d983776c3d55cf137240194ec343ea403e6842f19cba795d053b",
+      "reason": "Large-mesh latency repair: assert unchanged scene reuse, stable cached descriptions, and binary-over-FRD catalogue precedence when querying a validated snapshot. Existing invalidation/ownership workflows remain."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
+      "oldSha256": "0a5486615fee655e213a4aaddac649a28ccfa8da5663d6b7a7428102be78dffc",
+      "newSha256": "b7b215e2d8386805c2fb4836216fe111799f01490bb77376b5d8a51027beb0db",
+      "reason": "Large-mesh latency repair: assert unchanged scene reuse, stable cached descriptions, and binary-over-FRD catalogue precedence when querying a validated snapshot. Existing invalidation/ownership workflows remain."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs",
+      "oldSha256": "a44a6c2df87f386e54778a7fea02adddecde5a7a337f70599900dfea9466bc9f",
+      "newSha256": "0209ab6857cf96c8f2bab76e601773d314660f451ea460c55fcf4eb123e7baf9",
+      "reason": "INP material/section import: supported elastic declarations now import; keep skip-report assertions on unsupported engineering constants/plasticity, with previous mesh/corruption checks retained."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
+      "oldSha256": "b7b215e2d8386805c2fb4836216fe111799f01490bb77376b5d8a51027beb0db",
+      "newSha256": "408c349605cba0494f74ffb4f64ee21483ff4ef94cf5bfa95c57257167d4a006",
+      "reason": "INP material/section import: supported elastic declarations now import; keep skip-report assertions on unsupported engineering constants/plasticity, with previous mesh/corruption checks retained."
+    },
+    {
+      "path": "macOS/verify-fatigue-backend.py",
+      "oldSha256": "92008bed24a8f1555a3ac200138abdceaa42bd0fe63be2074d61c9a73a2912a0",
+      "newSha256": "bbf7d8fb122179349ca2594a1f8c544ad0d63304a22bbebaa3e968e1aacb599d",
+      "reason": "Reference verifier independently added optional FATLAB/Octave cross-engine cases; reviewed against Nov 17 capture. Captured in the Nov 18 baseline, not executed or qualified by static INP work."
+    },
+    {
+      "path": "macOS/verify-steerer-preload.py",
+      "oldSha256": "a424642cb33ce90bd4005ea1e3bf081a5c4c519522f534730ad22fdab31c1eb9",
+      "newSha256": "7b5e49c0ab2eb22688044344c2f4cce9507792192a3610cde1b2976f6faee5bd",
+      "reason": "Reference verifier independently extended steerer preload direction, export/journal/PMX and solver cases; reviewed against Nov 17 capture. Captured, not executed or qualified by static INP work."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
+      "oldSha256": "408c349605cba0494f74ffb4f64ee21483ff4ef94cf5bfa95c57257167d4a006",
+      "newSha256": "59f31a6c852b94387dc8c61f10523534fe95f75a581fc99e9d26cf85afb8f526",
+      "reason": "Add an isolated HTTP multi-step INP history session, explicit Abaqus dialect, and revision/byte-preserving invalid dialect/OP controls. Existing checks retained. Full workspace HTTP regression passed; no desktop baseline requalification claim."
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
+      "oldSha256": "59f31a6c852b94387dc8c61f10523534fe95f75a581fc99e9d26cf85afb8f526",
+      "newSha256": "41fdc936f3665d54c806c0ea6da88131b2ba2b0548c594513b9b6fdc67d63fa8",
+      "reason": "Extend the isolated INP HTTP session with relative tabular total-time curves, all-step production-export links and revision/byte-preserving malformed-curve rejection. Existing checks retained; complete HTTP regression passed. No desktop baseline requalification claim."
+    },
+    {
+      "path": "CaeModel/Contact/VirtualFrictionPairing.cs",
+      "oldSha256": "7aecf3bf365b97163bca2fabfaf50f7e1671f4d25e684d0c09705f4b35e31f8e",
+      "newSha256": "71af65052f8836e0908bdc9022df5d285733b0815dfff149beffb2f03470dc19",
+      "reason": "Independent reference change extracts a shared surface-node resolution helper; reviewed against the Nov 18 source capture. Captured in the Nov 19 step reference, not numerically qualified by step editing."
+    },
+    {
+      "path": "CaeModel/FileInOut/Output/Calculix/CalculixFileWriter.VirtualFriction.cs",
+      "oldSha256": "f6c339e771d36086d9a830e446198c66e0b2ea0142ae626311dce90ef11ee745",
+      "newSha256": "e650dc1f5dd409779f8e97342782804f7d1e1e94b43bda7b02b5723b0579d43b",
+      "reason": "Independent virtual-friction exporter refactor uses the shared surface-node helper; reviewed against Nov 18. Nov 19 source/runtime captured, virtual-friction execution remains pending."
+    },
+    {
+      "path": "macOS/verify-virtual-friction.py",
+      "oldSha256": "85e83e6db387ecda0544b8f51b47fe41ca331748ed753c81fa028673ea985ff4",
+      "newSha256": "2dd68bf62e5158d3144d57dc3e855a6267bba0d413542eccea8e9b1ae8c70c25",
+      "reason": "Independent verifier adds non-mutating pairing diagnostics and contact-tree menu visibility tests, including partial/empty pairing. Reviewed against Nov 18 capture; captured but not executed by step qualification."
     }
   ]
 }

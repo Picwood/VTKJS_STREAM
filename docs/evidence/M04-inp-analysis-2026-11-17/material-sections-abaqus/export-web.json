@@ -1,0 +1,81 @@
+[
+  {
+    "keyword": "*MATERIAL",
+    "options": {
+      "NAME": "Steel"
+    },
+    "rows": []
+  },
+  {
+    "keyword": "*DENSITY",
+    "options": {},
+    "rows": [
+      [
+        7.85e-09
+      ]
+    ]
+  },
+  {
+    "keyword": "*ELASTIC",
+    "options": {},
+    "rows": [
+      [
+        210000.0,
+        0.3
+      ]
+    ]
+  },
+  {
+    "keyword": "*MATERIAL",
+    "options": {
+      "NAME": "Hot"
+    },
+    "rows": []
+  },
+  {
+    "keyword": "*ELASTIC",
+    "options": {},
+    "rows": [
+      [
+        70000.0,
+        0.33,
+        20.0
+      ],
+      [
+        68000.0,
+        0.32,
+        100.0
+      ]
+    ]
+  },
+  {
+    "keyword": "*DENSITY",
+    "options": {},
+    "rows": [
+      [
+        2.7e-09,
+        20.0
+      ],
+      [
+        2.6e-09,
+        100.0
+      ]
+    ]
+  },
+  {
+    "keyword": "*SOLID SECTION",
+    "options": {
+      "ELSET": "FIRST",
+      "MATERIAL": "Steel"
+    },
+    "rows": []
+  },
+  {
+    "keyword": "*SOLID SECTION",
+    "options": {
+      "ELSET": "SECOND",
+      "MATERIAL": "Hot"
+    },
+    "rows": []
+  }
+]

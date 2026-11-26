@@ -1,0 +1,52 @@
+{
+  "qualificationPassed": true,
+  "stageComparisons": [
+    {
+      "stage": "initial",
+      "passed": true
+    },
+    {
+      "stage": "edited",
+      "passed": true
+    },
+    {
+      "stage": "added",
+      "passed": true
+    },
+    {
+      "stage": "renamed",
+      "passed": true
+    },
+    {
+      "stage": "removed",
+      "passed": true
+    },
+    {
+      "stage": "held",
+      "passed": true
+    },
+    {
+      "stage": "fixed",
+      "passed": true
+    },
+    {
+      "stage": "moved-fixed",
+      "passed": true
+    },
+    {
+      "stage": "final",
+      "passed": true
+    }
+  ],
+  "negativeControlsDetected": 7,
+  "externalSolverCompared": true,
+  "referenceSourceAndRuntimeDrift": [],
+  "claim": "Bounded real 3D static node-set support creation/replacement/rename/removal; numeric/free/fixed modes and amplitude links; exact desktop domain/mechanical export at nine stages and final analytic external solve. Rotations retained in the model; ordinary solid nodes have no rotational DOFs.",
+  "domainChecks": 3764,
+  "browserWorkflows": 9,
+  "httpRegressionPassed": true,
+  "clientBuildPassed": true,
+  "artifacts": "artifacts/parity/support-editing-2026-11-18-qualified",
+  "referenceCapture": "artifacts/parity/reference-support-editing-2026-11-18/manifest.json",
+  "scopeNote": "Bounded real 3D static named-node-set supports. Domain retains six component modes; ordinary solid node-set CalculiX exports write translations. Local-coordinate/equation/non-node-set editors, amplitude assignment and full activation remain open. M05-T02/M05 are in progress."
+}

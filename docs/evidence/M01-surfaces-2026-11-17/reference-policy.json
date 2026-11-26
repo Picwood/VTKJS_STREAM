@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "differences": [],
+  "policy": "Renamed surfaces remain the target of dependent loads. Raw desktop differences remain in comparison.json."
+}

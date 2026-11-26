@@ -1,0 +1,212 @@
+{
+  "stages": [
+    {
+      "surfaces": [
+        {
+          "name": "SU_CASE",
+          "type": "Element",
+          "faces": [
+            10,
+            11
+          ],
+          "area": 1.9999999999999991
+        }
+      ],
+      "forces": []
+    },
+    {
+      "surfaces": [
+        {
+          "name": "SU_CASE",
+          "type": "Element",
+          "faces": [
+            12
+          ],
+          "area": 0.9999999999999996
+        }
+      ],
+      "forces": []
+    },
+    {
+      "surfaces": [
+        {
+          "name": "SU_CASE",
+          "type": "Element",
+          "faces": [
+            12
+          ],
+          "area": 0.9999999999999996
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "SU_CASE",
+          "faces": [
+            12
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "surfaces": [
+        {
+          "name": "SU_RENAMED",
+          "type": "Element",
+          "faces": [
+            12
+          ],
+          "area": 0.9999999999999996
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "SU_RENAMED",
+          "faces": [
+            12
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "surfaces": [
+        {
+          "name": "SU_RENAMED",
+          "type": "Element",
+          "faces": [
+            13
+          ],
+          "area": 0.9999999999999996
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "SU_RENAMED",
+          "faces": [
+            13
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "surfaces": [
+        {
+          "name": "SU_RENAMED",
+          "type": "Element",
+          "faces": [
+            13
+          ],
+          "area": 0.9999999999999996
+        },
+        {
+          "name": "SU_SPARE",
+          "type": "Element",
+          "faces": [
+            14
+          ],
+          "area": 0.9999999999999996
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "SU_RENAMED",
+          "faces": [
+            13
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "surfaces": [
+        {
+          "name": "SU_RENAMED",
+          "type": "Element",
+          "faces": [
+            13
+          ],
+          "area": 0.9999999999999996
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "SU_RENAMED",
+          "faces": [
+            13
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "surfaces": [
+        {
+          "name": "SU_RENAMED",
+          "type": "Element",
+          "faces": [
+            13
+          ],
+          "area": 0.9999999999999996
+        },
+        {
+          "name": "SU_SPARE",
+          "type": "Element",
+          "faces": [
+            10,
+            15
+          ],
+          "area": 1.9999999999999991
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "SU_RENAMED",
+          "faces": [
+            13
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "unknownFaceRefused": true,
+  "refusedNames": [
+    "left",
+    " SU_BAD ",
+    "Bad Name",
+    "Bad#",
+    "123"
+  ]
+}

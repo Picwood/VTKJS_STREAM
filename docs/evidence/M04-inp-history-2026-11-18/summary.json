@@ -1,0 +1,46 @@
+{
+  "qualificationPassed": true,
+  "desktopEditorComparisons": [
+    {
+      "dialect": "calculix",
+      "passed": true
+    },
+    {
+      "dialect": "abaqus",
+      "passed": true
+    }
+  ],
+  "solverComparisons": [
+    {
+      "dialect": "calculix",
+      "passed": true
+    },
+    {
+      "dialect": "abaqus",
+      "passed": true
+    }
+  ],
+  "rawDesktopImport": [
+    {
+      "dialect": "calculix",
+      "rawImportMatches": false,
+      "differences": 4
+    },
+    {
+      "dialect": "abaqus",
+      "rawImportMatches": false,
+      "differences": 4
+    }
+  ],
+  "negativeControlsDetected": 12,
+  "referenceSourceAndRuntimeDrift": [],
+  "claim": "Bounded named/numeric-region static histories, explicit dialect reset rules. Matches desktop editing effective conditions and external CalculiX final U1 fields across all four steps. Raw desktop INP import differences retained; no general INP or Abaqus solver equivalence claim.",
+  "domainChecks": 3644,
+  "browserWorkflows": 7,
+  "httpRegressionPassed": true,
+  "clientBuildPassed": true,
+  "artifacts": "artifacts/parity/inp-history-2026-11-18-qualified-final",
+  "referenceCapture": "artifacts/parity/reference-inp-history-2026-11-18/manifest.json",
+  "fixtureNote": "The two dialect fixtures intentionally use the same common four-step syntax; the importer receives an explicit dialect header. Mixed/reset dialect distinctions have separate domain coverage.",
+  "scopeNote": "Desktop and solver qualification uses named regions in the linear cube. Numeric region reuse and broader skip/guard behavior have portable characterization coverage. U1 final frames only; no Abaqus solver run or full engineering-deck parity claim."
+}

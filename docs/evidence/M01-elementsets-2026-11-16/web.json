@@ -1,0 +1,279 @@
+{
+  "stages": [
+    {
+      "elementSets": [
+        {
+          "name": "ES_PARTS",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "ES_CASE",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        }
+      ],
+      "sections": []
+    },
+    {
+      "elementSets": [
+        {
+          "name": "ES_PARTS",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "ES_CASE",
+          "createdFromParts": false,
+          "elements": [
+            2
+          ]
+        }
+      ],
+      "sections": []
+    },
+    {
+      "elementSets": [
+        {
+          "name": "ES_PARTS",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "ES_CASE",
+          "createdFromParts": false,
+          "elements": [
+            2
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "name": "COMPARE",
+          "region": "ES_CASE",
+          "elements": [
+            2
+          ],
+          "material": "ELASTIC"
+        }
+      ]
+    },
+    {
+      "elementSets": [
+        {
+          "name": "ES_PARTS",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "ES_RENAMED",
+          "createdFromParts": false,
+          "elements": [
+            2
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "name": "COMPARE",
+          "region": "ES_RENAMED",
+          "elements": [
+            2
+          ],
+          "material": "ELASTIC"
+        }
+      ]
+    },
+    {
+      "elementSets": [
+        {
+          "name": "ES_PARTS",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "ES_RENAMED",
+          "createdFromParts": false,
+          "elements": [
+            1
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "name": "COMPARE",
+          "region": "ES_RENAMED",
+          "elements": [
+            1
+          ],
+          "material": "ELASTIC"
+        }
+      ]
+    },
+    {
+      "elementSets": [
+        {
+          "name": "ES_PARTS",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "ES_RENAMED",
+          "createdFromParts": false,
+          "elements": [
+            1
+          ]
+        },
+        {
+          "name": "ES_SPARE",
+          "createdFromParts": false,
+          "elements": [
+            2
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "name": "COMPARE",
+          "region": "ES_RENAMED",
+          "elements": [
+            1
+          ],
+          "material": "ELASTIC"
+        }
+      ]
+    },
+    {
+      "elementSets": [
+        {
+          "name": "ES_PARTS",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "ES_RENAMED",
+          "createdFromParts": false,
+          "elements": [
+            1
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "name": "COMPARE",
+          "region": "ES_RENAMED",
+          "elements": [
+            1
+          ],
+          "material": "ELASTIC"
+        }
+      ]
+    },
+    {
+      "elementSets": [
+        {
+          "name": "ES_PARTS",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "ES_RENAMED",
+          "createdFromParts": false,
+          "elements": [
+            1
+          ]
+        },
+        {
+          "name": "ES_SPARE",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "name": "COMPARE",
+          "region": "ES_RENAMED",
+          "elements": [
+            1
+          ],
+          "material": "ELASTIC"
+        }
+      ]
+    },
+    {
+      "elementSets": [
+        {
+          "name": "ES_PARTS_RENAMED",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "ES_RENAMED",
+          "createdFromParts": false,
+          "elements": [
+            1
+          ]
+        },
+        {
+          "name": "ES_SPARE",
+          "createdFromParts": false,
+          "elements": [
+            1,
+            2
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "name": "COMPARE",
+          "region": "ES_RENAMED",
+          "elements": [
+            1
+          ],
+          "material": "ELASTIC"
+        }
+      ]
+    }
+  ],
+  "unknownElementRefused": true,
+  "refusedNames": [
+    "left",
+    " ES_BAD ",
+    "Bad Name",
+    "Bad#",
+    "123"
+  ]
+}

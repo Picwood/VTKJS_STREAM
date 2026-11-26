@@ -1,15 +1,15 @@
 # Prepomac browser implementation roadmap
 
-Version 1 — 2026-11-06; updated 2026-11-09. This is the implementation order and acceptance contract
+Version 1 — 2026-11-06; updated 2026-11-16. This is the implementation order and acceptance contract
 for the [Prepomac functional parity target](PREPOMAC_WEB_PARITY.md). The current
 working tree at the repository root, including its custom additions, is the
 reference. The [local web pilot](ONLINE_PRE_POST.md) is an existing subset, not
 evidence that a parity milestone below is complete.
 
-The [test catalogue](PREPOMAC_PARITY_TESTS.md) defines **52 acceptance
+The [test catalogue](PREPOMAC_PARITY_TESTS.md) defines **53 acceptance
 cases**. Its source of truth is [the machine-readable plan](parity/plan.json),
 which maps **74 desktop API scripts / 77 declared runs**, **3 offline checks**
-and **15 custom verification scripts** to cases, with additional portable and
+and **19 custom verification scripts** to cases, with additional portable and
 renderer references. These counts are inventory results, not tests passed.
 No reference application, solver or GPU suite was run to create this roadmap.
 
@@ -34,7 +34,7 @@ initial planning counts above are not runtime pass claims.
 | M08 | Broader definitions, analysis types and solver adapters | M02, M05, M06 | M08-T01–T04 |
 | M09 | Advanced fields, histories and presentation | M06 | M09-T01–T03 |
 | M10 | Composite modeler and composite results | M08, M09; M07 for CAD mapping | M10-T01–T04 |
-| M11 | SRSuntour, pressure springs and custom result tools | M04, M05, M06; M07 for sweep/chamfer qualification | M11-T01–T05 |
+| M11 | SRSuntour, pressure springs and custom result tools | M04, M05, M06; M07 for sweep/chamfer qualification | M11-T01–T06 |
 | M12 | Fatigue setup, packages and numerical behavior | M09 | M12-T01–T03 |
 | M13 | Complete Python/API, journals and automation | Starts at M01; full cases require the domain milestones they exercise | M13-T01–T03 |
 | M14 | Whole-project parity, performance and production qualification | M02, M07–M13 | M14-T01–T03 |
@@ -116,6 +116,9 @@ project need, and update the registry and affected acceptance gates together.
 (virtual friction, automatic pressure weighting and native dialog resizing).
 The completed November 6 capture/outcomes remain historical evidence. Current
 sources/runtime have a new immutable capture; those three verifier runs remain pending.
+The November 16 inventory also adds four assembly/bearing/preload validators and
+reopens outcomes for changed custom-feature and fatigue validators. Their old
+dated outcomes remain historical evidence; current reference qualification is pending.
 
 1. Capture the current root working tree: revision, dirty/untracked file list,
    content hashes, build inputs, binaries, fixtures and tool versions. Include
@@ -142,6 +145,19 @@ adds PMA identity persistence and records a desktop section-reference defect.
 The [material lifecycle slice](evidence/M01-lifecycle-2026-11-09/REPORT.md) adds
 typed creation, solid-section assignment and unused removal with exact bounded
 reference comparisons.
+The [section slice](M01_SECTION_COMMANDS.md) adds persistent section IDs (PMA v8) and typed
+create/rename/activate/remove commands, [compared with Prepomac](evidence/M01-sections-2026-11-11/REPORT.md)
+for create/rename/remove; activation is a reported web-only deviation.
+The [node-set slice](M01_NODESET_COMMANDS.md) adds persistent node-set IDs (PMA v9),
+typed create/update/unused-remove commands and preserved dependencies, with an
+[explicit desktop rename-reference discrepancy](evidence/M01-nodesets-2026-11-16/REPORT.md).
+The [element-set slice](M01_ELEMENTSET_COMMANDS.md) adds persistent element-set IDs
+(PMA v10), typed membership/rename/unused removal, preserved surface/section
+references, and [recorded source differences](evidence/M01-elementsets-2026-11-16/REPORT.md).
+The [surface slice](M01_SURFACE_COMMANDS.md) adds persistent surface IDs (PMA v11),
+shared face membership/rename/unused-remove commands and browser undo/redo.
+[Eight checkpoints match Prepomac exactly](evidence/M01-surfaces-2026-11-17/REPORT.md),
+including a dependent traction through rename and membership updates.
 M01-T01/T03 remain in progress; M01-T02 and the remaining contracts below are open.
 
 1. Map root Prepomac sources against the trial's selected source lists. Extract
@@ -195,6 +211,29 @@ not select the wrong object. Test IDs and camera behavior, not screenshots alone
 
 ### M04 — Mesh integration, region lifecycle and maintenance
 
+User priority (2026-11-17): robust CalculiX/Abaqus INP import with explicit skipping
+of unsupported features. [Tolerant flat-deck mesh extraction](WEB_INP_IMPORT.md)
+is implemented. A single untransformed part instance and larger bounded INP files are now
+supported. Full analysis reconstruction, multiple/transformed instance remapping
+and include bundles remain open. [Material/solid-section import](M04_INP_MATERIALS_SECTIONS.md)
+now retains isotropic elastic/density tables, temperature flags and assignments,
+with two formatting fixtures and exported definition blocks compared exactly with
+Prepomac. The [first static-step import slice](M04_INP_STATIC_STEPS.md) now preserves supported
+settings, initial/in-step displacement conditions and translational forces. Two
+desktop fixtures and their mechanical exports match; an externally solved linear
+cube has equal displacement fingerprints and the expected analytic maximum.
+[Bounded multi-step static histories](M04_INP_STATIC_HISTORIES.md) now carry
+supports/forces and apply supported OP resets. Qualification compares effective
+conditions with desktop editing and solves every step externally; raw desktop
+INP-reader inheritance differences are recorded explicitly. [Tabular amplitude import](M04_INP_AMPLITUDES.md) now retains curves, support/force
+links, step-time endpoint holds and total-time continuation. Qualification compares
+every emitted U1 frame in three-step source/desktop/browser external solves.
+Distributed pressure import is deferred at the user’s request (2026-11-18);
+it is outside the current priorities. General alias
+remapping, other amplitude forms, broader conditions and durable hosted projects
+remain open.
+The milestone is not complete.
+
 1. Extend import formats/element families by reference fixtures. Treat mesh-only
    and full analysis-deck import as different capabilities.
 2. Add mesh to the existing model with explicit collision/remapping rules for
@@ -210,6 +249,22 @@ not select the wrong object. Test IDs and camera behavior, not screenshots alone
 compare membership/connectivity before and after save/reopen and failed append.
 
 ### M05 — Complete static-solid authoring
+
+[Browser support editing](M05_SUPPORT_EDITING.md) now covers bounded real 3D
+static node-set supports: six Free/prescribed component modes, translation Fixed
+holds, region/name changes and removal, with preserved amplitude/active state.
+Nine desktop domain/export checkpoints and an analytic external solve qualify
+this slice. Browser tests cover tree editing and Undo/Redo. Local-coordinate,
+equation and other region/type editors, full activation and the full gate remain
+open. [Amplitude table editing and assignment](M05_AMPLITUDE_EDITING.md) now covers
+relative tabular curves, preview, time bases/shifts, support/nodal-force links,
+rename repair and guarded unused removal. Ten desktop command-oracle checkpoints
+and twelve external-solver frames qualify the bounded slice; raw rename and
+reset/patch export differences are retained. [Static step settings/lifecycle](M05_STEP_EDITING.md) now includes settings,
+duplication, activation/removal and explicit support/load replacement in an
+existing step. Eleven prepared desktop checkpoints and an analytic three-step
+external solve qualify this bounded slice. Durable storage/restart recovery is
+the next release priority; broader controls and complete gates remain open. Pressure import remains deferred.
 
 1. Complete materials needed by static-solid fixtures, solid-section lifecycle,
    assignment precedence and coverage. Keep equations and table order intact.
@@ -320,8 +375,11 @@ not exclusions silently inferred from what the API suite happens to exercise.
    automatic pressure weighting, including its later controlled two-pass job flow.
    These source features and three new verifiers entered the inventory after M00;
    the current-reference baseline extension is pending.
+6. Port the newer assembly naming/sweep, tilted bearing-contact and steerer-preload
+   workflows, including repeat/collision/failure handling and their original solver
+   checks. The four validators added to the November 16 inventory remain unrun.
 
-**Gate:** M11-T01–T05. Keep numerical, project/journal and GPU checks separate.
+**Gate:** M11-T01–T06. Keep numerical, project/journal and GPU checks separate.
 CAD-dependent sweep/chamfer branches need M07 even if simpler mesh-only branches
 are ready earlier.
 

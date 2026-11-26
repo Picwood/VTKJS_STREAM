@@ -11,6 +11,8 @@ from Prepomac's existing suites.
 The first local web pilot reuses the portable production core and VTK.js, with
 separate workspace state and private renderer processes. See the
 [online pivot, implemented scope and next release gates](docs/ONLINE_PRE_POST.md).
+The [large-model specifications](docs/large-model/README.md) cover capacity,
+result ingestion, viewport rendering and editing.
 
 From this directory, build and start the pilot, then open http://localhost:5180:
 

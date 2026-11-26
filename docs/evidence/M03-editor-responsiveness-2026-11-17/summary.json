@@ -1,0 +1,19 @@
+{
+  "milestoneComplete": false,
+  "browserWorkflows": 6,
+  "httpPassed": true,
+  "description": "Nonblocking tree preview with cancellation and stale-response guards; region editor membership loads independently. Large-mesh timing includes rejected previews at existing size limits, not full large-region highlighting.",
+  "implementationSha256": {
+    "prototypes/VtkJsStreaming/src/client/src/workspace.ts": "039c11ddede7c242d19f6c8a646a29f7a2b9d13b4b853d60c412f5695e43dd0e",
+    "prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts": "79252eae8c49a5ce870f2c0d64914024234e4785214195ffda078b11d120e691",
+    "portable/PrePoMax.Web/Workspace.cs": "5bd20b566f81d10d66f25d874d3f206515d679eeae321981003b7ee51eeaeeaa",
+    "docs/WEB_WORKSPACE_PERFORMANCE.md": "fe2f34b4f3cd9f3938a37a7629a5473403b795738650692b1538595e0adabf41"
+  },
+  "evidenceSha256": {
+    "client-build.log": "a7e47408761afd4513838b78baf38fb2e584fc1e0b750e128e66ffd88ded9a9a",
+    "http.log": "d30b09d09917770e45d738fd7b05b00af25073ba51cb1b6b837c966c398d4ed2",
+    "selection-timing.log": "a5458e5bd8a185c7c1c814cbd7eaef30b0976a254afd02c624d949ed17f3917e",
+    "browser.log": "6e9bb18304af18a957562048498f06c41ce5c46834c9d379f6f8b107fc7dc9c8",
+    "web-build.log": "5e87abf6348b54dfbad8a8ac85a9821b154187c05bd122c8e1b3ed769f32bf5f"
+  }
+}

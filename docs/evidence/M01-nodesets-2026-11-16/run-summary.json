@@ -1,0 +1,153 @@
+{
+  "schema": "prepomac.nodeset-commands-evidence/1",
+  "qualificationPassed": true,
+  "rawExactParityPassed": false,
+  "definitionParityPassed": true,
+  "referenceIntegrityPassed": true,
+  "referenceDeviations": [
+    {
+      "path": "$.stages[3].forces[0].nodes",
+      "reference": null,
+      "candidate": [
+        2,
+        4
+      ]
+    },
+    {
+      "path": "$.stages[3].forces[0].region",
+      "reference": "NS_CASE",
+      "candidate": "NS_RENAMED"
+    },
+    {
+      "path": "$.stages[3].supports[0].nodes",
+      "reference": null,
+      "candidate": [
+        2,
+        4
+      ]
+    },
+    {
+      "path": "$.stages[3].supports[0].region",
+      "reference": "NS_CASE",
+      "candidate": "NS_RENAMED"
+    },
+    {
+      "path": "$.stages[4].forces[0].nodes",
+      "reference": null,
+      "candidate": [
+        1,
+        8
+      ]
+    },
+    {
+      "path": "$.stages[4].forces[0].region",
+      "reference": "NS_CASE",
+      "candidate": "NS_RENAMED"
+    },
+    {
+      "path": "$.stages[4].supports[0].nodes",
+      "reference": null,
+      "candidate": [
+        1,
+        8
+      ]
+    },
+    {
+      "path": "$.stages[4].supports[0].region",
+      "reference": "NS_CASE",
+      "candidate": "NS_RENAMED"
+    },
+    {
+      "path": "$.stages[5].forces[0].nodes",
+      "reference": null,
+      "candidate": [
+        1,
+        8
+      ]
+    },
+    {
+      "path": "$.stages[5].forces[0].region",
+      "reference": "NS_CASE",
+      "candidate": "NS_RENAMED"
+    },
+    {
+      "path": "$.stages[5].supports[0].nodes",
+      "reference": null,
+      "candidate": [
+        1,
+        8
+      ]
+    },
+    {
+      "path": "$.stages[5].supports[0].region",
+      "reference": "NS_CASE",
+      "candidate": "NS_RENAMED"
+    },
+    {
+      "path": "$.stages[6].forces[0].nodes",
+      "reference": null,
+      "candidate": [
+        1,
+        8
+      ]
+    },
+    {
+      "path": "$.stages[6].forces[0].region",
+      "reference": "NS_CASE",
+      "candidate": "NS_RENAMED"
+    },
+    {
+      "path": "$.stages[6].supports[0].nodes",
+      "reference": null,
+      "candidate": [
+        1,
+        8
+      ]
+    },
+    {
+      "path": "$.stages[6].supports[0].region",
+      "reference": "NS_CASE",
+      "candidate": "NS_RENAMED"
+    },
+    {
+      "path": "$.stages[7].forces[0].nodes",
+      "reference": null,
+      "candidate": [
+        1,
+        8
+      ]
+    },
+    {
+      "path": "$.stages[7].forces[0].region",
+      "reference": "NS_CASE",
+      "candidate": "NS_RENAMED"
+    },
+    {
+      "path": "$.stages[7].supports[0].nodes",
+      "reference": null,
+      "candidate": [
+        1,
+        8
+      ]
+    },
+    {
+      "path": "$.stages[7].supports[0].region",
+      "reference": "NS_CASE",
+      "candidate": "NS_RENAMED"
+    }
+  ],
+  "unexpectedDifferences": [],
+  "definitionCheckpoints": 8,
+  "negativeControlsDetected": 4,
+  "refusedNames": [
+    "left",
+    " NS_BAD ",
+    "Bad Name",
+    "Bad#",
+    "123"
+  ],
+  "unknownNodeRefused": true,
+  "recreatedIdIsNew": true,
+  "referenceSourceAndRuntimeDrift": [],
+  "claim": "Bounded explicit node sets, reference-preserving rename/membership and unused removal/recreation. Derived-surface membership and opaque regions remain guarded; full M01 and source-script parity remain open."
+}

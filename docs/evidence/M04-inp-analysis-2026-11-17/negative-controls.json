@@ -1,0 +1,98 @@
+[
+  {
+    "fixture": "material-sections-calculix.inp",
+    "case": "wrong-density",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.materials[0].properties[0].rows[0][0]",
+        "reference": 7.85e-09,
+        "candidate": 1
+      }
+    ]
+  },
+  {
+    "fixture": "material-sections-calculix.inp",
+    "case": "lost-temperature-flag",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.materials[1].temperatureDependent",
+        "reference": true,
+        "candidate": false
+      }
+    ]
+  },
+  {
+    "fixture": "material-sections-calculix.inp",
+    "case": "wrong-section-material",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.sections[0].material",
+        "reference": "Steel",
+        "candidate": "Hot"
+      }
+    ]
+  },
+  {
+    "fixture": "material-sections-calculix.inp",
+    "case": "wrong-exported-modulus",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.export[2].rows[0][0]",
+        "reference": 210000.0,
+        "candidate": 999
+      }
+    ]
+  },
+  {
+    "fixture": "material-sections-abaqus.inp",
+    "case": "wrong-density",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.materials[0].properties[0].rows[0][0]",
+        "reference": 7.85e-09,
+        "candidate": 1
+      }
+    ]
+  },
+  {
+    "fixture": "material-sections-abaqus.inp",
+    "case": "lost-temperature-flag",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.materials[1].temperatureDependent",
+        "reference": true,
+        "candidate": false
+      }
+    ]
+  },
+  {
+    "fixture": "material-sections-abaqus.inp",
+    "case": "wrong-section-material",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.sections[0].material",
+        "reference": "Steel",
+        "candidate": "Hot"
+      }
+    ]
+  },
+  {
+    "fixture": "material-sections-abaqus.inp",
+    "case": "wrong-exported-modulus",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.export[2].rows[0][0]",
+        "reference": 210000.0,
+        "candidate": 999
+      }
+    ]
+  }
+]

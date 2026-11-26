@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "differences": [],
+  "rawDifferences": [
+    {
+      "path": "$.deactivationRefused",
+      "reference": true,
+      "candidate": false
+    }
+  ],
+  "reportedDeviations": [
+    {
+      "path": "$.deactivationRefused",
+      "reference": true,
+      "candidate": false
+    }
+  ]
+}

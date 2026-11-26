@@ -1,0 +1,268 @@
+{
+  "stages": [
+    {
+      "nodeSets": [
+        {
+          "name": "NS_CASE",
+          "nodes": [
+            1,
+            3
+          ]
+        }
+      ],
+      "supports": [],
+      "forces": []
+    },
+    {
+      "nodeSets": [
+        {
+          "name": "NS_CASE",
+          "nodes": [
+            2,
+            4
+          ]
+        }
+      ],
+      "supports": [],
+      "forces": []
+    },
+    {
+      "nodeSets": [
+        {
+          "name": "NS_CASE",
+          "nodes": [
+            2,
+            4
+          ]
+        }
+      ],
+      "supports": [
+        {
+          "name": "Hold",
+          "region": "NS_CASE",
+          "nodes": [
+            2,
+            4
+          ]
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "NS_CASE",
+          "nodes": [
+            2,
+            4
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "nodeSets": [
+        {
+          "name": "NS_RENAMED",
+          "nodes": [
+            2,
+            4
+          ]
+        }
+      ],
+      "supports": [
+        {
+          "name": "Hold",
+          "region": "NS_RENAMED",
+          "nodes": [
+            2,
+            4
+          ]
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "NS_RENAMED",
+          "nodes": [
+            2,
+            4
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "nodeSets": [
+        {
+          "name": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ]
+        }
+      ],
+      "supports": [
+        {
+          "name": "Hold",
+          "region": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ]
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "nodeSets": [
+        {
+          "name": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ]
+        },
+        {
+          "name": "NS_SPARE",
+          "nodes": [
+            5,
+            6
+          ]
+        }
+      ],
+      "supports": [
+        {
+          "name": "Hold",
+          "region": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ]
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "nodeSets": [
+        {
+          "name": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ]
+        }
+      ],
+      "supports": [
+        {
+          "name": "Hold",
+          "region": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ]
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "nodeSets": [
+        {
+          "name": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ]
+        },
+        {
+          "name": "NS_SPARE",
+          "nodes": [
+            7,
+            8
+          ]
+        }
+      ],
+      "supports": [
+        {
+          "name": "Hold",
+          "region": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ]
+        }
+      ],
+      "forces": [
+        {
+          "name": "Pull",
+          "region": "NS_RENAMED",
+          "nodes": [
+            1,
+            8
+          ],
+          "values": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "unknownNodeRefused": true,
+  "refusedNames": [
+    "left",
+    " NS_BAD ",
+    "Bad Name",
+    "Bad#",
+    "123"
+  ]
+}

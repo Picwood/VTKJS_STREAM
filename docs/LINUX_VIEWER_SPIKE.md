@@ -1,10 +1,8 @@
 # Linux Chromium viewer candidate
 
-Implemented and tested 2026-09-22. `scripts/start-linux-viewer.mjs` opens a real
-Chromium window displaying a supported editable project. Unlike the earlier test
-harness, it remains open for interaction and owns the renderer until the window
-closes. This is an experimental viewer, not the complete PrePoMax desktop or a
-final shell choice.
+Implemented and tested 2026-09-22. `scripts/start-linux-viewer.mjs` opens a Chromium
+window displaying a supported project in read-only mode. It remains open for
+interaction and owns the renderer until the window closes.
 
 The launcher uses the new `PrePoMax.ViewerHost` companion from the portable
 solution, not a characterization executable. The companion calls the production
@@ -12,6 +10,20 @@ application services, publishes the model and performs the trusted bootstrap.
 Bounded private pipe messages carry credentials; stdout from the companion is
 never a user log. The companion refuses terminal I/O and returns generic errors
 instead of echoing sensitive messages. EOF disposes its renderer process.
+
+The Chromium launcher starts the companion in read-only mode. For archives with
+an external mesh, it verifies the archive payloads and streams the mesh from
+disk on first open. It keeps the most recently prepared exterior surface under
+`$XDG_CACHE_HOME/prepomax/viewer-surface/` (`~/.cache/prepomax/viewer-surface/`
+by default). A matching archive and exporter build can reopen that surface
+directly. Full editable inspection and solver-deck equivalence checks are
+part of the editable companion's open path. See the
+[large-model benchmark](large-model/BASELINE.md#prepared-exterior-surface).
+
+The result-reference capture uses the same read-only companion. When it
+requests fields from an eligible binary archive, the companion prepares a
+local result index that subsequent captures can reuse. See the
+[prepared result benchmark](large-model/BASELINE.md#prepared-result-reopen).
 
 The browser adapter checks native frame/navigation metadata, serializes readiness
 messages and rechecks navigation before delivering credentials. It blocks
@@ -41,9 +53,10 @@ node scripts/start-linux-viewer.mjs /absolute/path/to/dotnet /absolute/path/to/m
 
 Close the window or press Ctrl+C in its launching terminal to stop. Optional
 `PREPOMAX_VIEWER_SOFTWARE=1` forces SwiftShader for troubleshooting. The default
-launcher does not force software rendering, but physical GPU support is not yet
-qualified. Existing project schema restrictions apply, and the view currently
-shows undeformed mesh geometry only.
+launcher uses Chromium's graphics configuration. The
+[brake measurement](large-model/BASELINE.md#prepared-exterior-surface)
+records the device Chromium selected. Existing project schema restrictions
+apply. The interactive launcher shows undeformed mesh geometry.
 
 ## Candidate evidence and open decisions
 
@@ -62,13 +75,13 @@ from the portable characterization count.
 
 | PEND-006 concern | Chromium spike evidence | Remaining work |
 |---|---|---|
-| Renderer/domain connection | Editable project to real window; reload and stable-frame acknowledgement | Result fields, editing, mesh/solve UI |
+| Renderer/domain connection | Read-only project view, reload and stable-frame acknowledgement | Result controls, editing, mesh/solve UI |
 | Input and resize | Camera controls and viewport resize exercised | Keyboard workflow, DPI, selection and clipboard |
 | Ownership | Window/companion/renderer orderly shutdown tested | Crash recovery and parent-death handling |
 | Navigation and bootstrap | Trusted source checks, private pipes, external requests blocked | Independent security review and hostile-frame coverage |
 | Dialogs and accessibility | Not measured | Native file dialogs, accessibility tree and assistive input |
 | Distribution and updates | Existing Playwright browser install used | Runtime size, licensing/staging, updates and uninstall |
-| Graphics | Headed/headless software WebGL passes | Native physical GPU/driver matrix and manual visual review |
+| Graphics | Software WebGL smoke tests and local Intel GPU brake benchmark | GPU/driver matrix and manual visual review |
 
 This comparison input is superseded by the accepted
 [shell decision](LINUX_SHELL_CANDIDATES.md): GTK/WebKitGTK is the production

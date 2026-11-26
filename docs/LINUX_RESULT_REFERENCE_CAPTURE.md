@@ -18,6 +18,28 @@ The capture uses Playwright Chromium with SwiftShader so that repeated reference
 captures do not depend on the workstation's physical GPU. It is evidence for
 data transport and a reproducible Linux rendering reference. Human comparison
 with the original application and physical-GPU qualification remain separate.
+The capture allows up to 120 seconds for the viewer companion to start on large
+projects. `reference.json` records time from launch to the first acknowledged
+geometry frame, catalogue latency and time from field request to the acknowledged
+result frame. `CatalogAccess` identifies whether the catalog was restored from a
+prepared result entry. The capture also includes result-session and
+scene-publication diagnostics from the field request. Use these measurements
+for startup and result-switch comparisons.
+
+To exercise the integrated Rust pilot, set
+`PREPOMAX_EXPERIMENTAL_RESULT_WORKER` to the absolute path of the built worker.
+Run a single Mises field capture with a fresh result cache. The integrated
+path uses C# for archive verification, index preparation and scene publication.
+In `ResultAccess.RustWorker`, `Used` confirms a successful handoff.
+See the [integrated benchmark](large-model/BASELINE.md#integrated-rust-field-transfer).
+
+Append `--warm-scalar` to publish the selected result first and then alternate
+it with another component in the same frame for 20 switches. This mode verifies
+the stable scene ID and scalar transfer count and records the samples in
+`WarmScalarSamples`. The capture includes selection timing and allocation
+diagnostics when the companion supplies them. `InitialField` records the
+initial full scene publish. The requested component is restored for the
+screenshot, manifest resource hashes and independent fingerprint.
 
 The output directory must not exist. Capture is fail-closed through a temporary
 directory, and the command hashes the source project before and after the run.

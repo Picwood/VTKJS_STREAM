@@ -1,7 +1,11 @@
-# Portable analysis snapshot archive, versions 1–7
+# Portable analysis snapshot archive, versions 1–11
 
-Current editable saves use version 7 with a checksummed material identity map;
-versions 1–6 remain readable. See the [M01 material persistence contract](M01_MATERIAL_COMMANDS.md#material-rename-and-project-persistence).
+Current editable saves use version 11 with checksummed material, section, node-set, element-set and surface identity maps;
+versions 1–10 remain readable. See the [M01 material persistence contract](M01_MATERIAL_COMMANDS.md#material-rename-and-project-persistence)
+and the [M01 section persistence contract](M01_SECTION_COMMANDS.md#persistence).
+See also the [node-set persistence contract](M01_NODESET_COMMANDS.md#persistence).
+See the [element-set persistence contract](M01_ELEMENTSET_COMMANDS.md#persistence) for v10.
+See the [surface persistence contract](M01_SURFACE_COMMANDS.md#persistence) for v11.
 The original container design and earlier format additions are documented below.
 
 Implemented 2026-09-16 in the dependency-free .NET 10 library
@@ -25,8 +29,12 @@ The ZIP layout is fixed:
 | `model.mesh` | Required binary mesh payload in versions 3–4; optional in version 5 |
 | `results.bin` | Required bounded versioned CaeResults stream in version 4 |
 | `geometry.source` | Required retained source-geometry bytes in version 5 |
-| `geometry.topology.json` | Source-bound CAD topology, required in version 6 and optional in version 7 |
-| `material-identities.json` | Required versioned material ID/name map in version 7; editable metadata is also required |
+| `geometry.topology.json` | Source-bound CAD topology, required in version 6 and optional in versions 7–8 |
+| `material-identities.json` | Required versioned material ID/name map in versions 7–8; editable metadata is also required |
+| `section-identities.json` | Required versioned section ID/name map in versions 8–9; material identities are also required |
+| `nodeset-identities.json` | Required versioned node-set ID/name map in versions 9–10; material and section identities are also required |
+| `elementset-identities.json` | Required versioned element-set ID/name map in versions 10–11; the preceding identity maps are also required |
+| `surface-identities.json` | Required versioned surface ID/name map in version 11; all preceding identity maps are also required |
 
 Manifest property names are case sensitive. Each Payloads item contains Name,
 Length and an uppercase SHA-256 hex checksum. Unknown manifest members, unknown
@@ -69,7 +77,7 @@ Archive version 3 requires both `model.json` and `model.mesh`. The mesh entry
 removes large numeric arrays from JSON while retaining manifest length and
 SHA-256 checks. Versions 1–2 remain readable. Saving a mesh without model
 metadata, or opening a version whose declared entries do not match, is rejected.
-Current model-only saves use archive version 3 with model metadata v28.
+At that earlier stage, model-only saves used archive version 3 with model metadata v28; current editable saves use version 9.
 
 ## Binary result extension (2026-10-08)
 

@@ -1,0 +1,22 @@
+[
+  "xvfb-run",
+  "-a",
+  "/home/flopipo/prepomac/macOS/PrePoMax/bin/Release/net10.0/PrePoMax.com",
+  "--noSettingsSave",
+  "-f",
+  "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/static-step-calculix.inp",
+  "-u",
+  "M_KG_S_C",
+  "--script",
+  "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_inp_static.py",
+  "-g",
+  "No",
+  "-x",
+  "Yes",
+  "-w",
+  "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/artifacts/parity/inp-static-2026-11-18-qualified-final/static-step-calculix",
+  "--report",
+  "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/artifacts/parity/inp-static-2026-11-18-qualified-final/static-step-calculix/reference-run.json",
+  "--timeout",
+  "90"
+]

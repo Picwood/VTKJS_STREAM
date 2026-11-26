@@ -1,0 +1,95 @@
+{
+  "schema": "prepomac.elementset-commands-evidence/1",
+  "qualificationPassed": true,
+  "rawExactParityPassed": false,
+  "definitionParityPassed": true,
+  "referenceIntegrityPassed": true,
+  "referenceDeviations": [
+    {
+      "path": "$.stages[3].sections[0].elements",
+      "reference": null,
+      "candidate": [
+        2
+      ]
+    },
+    {
+      "path": "$.stages[3].sections[0].region",
+      "reference": "ES_CASE",
+      "candidate": "ES_RENAMED"
+    },
+    {
+      "path": "$.stages[4].sections[0].elements",
+      "reference": null,
+      "candidate": [
+        1
+      ]
+    },
+    {
+      "path": "$.stages[4].sections[0].region",
+      "reference": "ES_CASE",
+      "candidate": "ES_RENAMED"
+    },
+    {
+      "path": "$.stages[5].sections[0].elements",
+      "reference": null,
+      "candidate": [
+        1
+      ]
+    },
+    {
+      "path": "$.stages[5].sections[0].region",
+      "reference": "ES_CASE",
+      "candidate": "ES_RENAMED"
+    },
+    {
+      "path": "$.stages[6].sections[0].elements",
+      "reference": null,
+      "candidate": [
+        1
+      ]
+    },
+    {
+      "path": "$.stages[6].sections[0].region",
+      "reference": "ES_CASE",
+      "candidate": "ES_RENAMED"
+    },
+    {
+      "path": "$.stages[7].sections[0].elements",
+      "reference": null,
+      "candidate": [
+        1
+      ]
+    },
+    {
+      "path": "$.stages[7].sections[0].region",
+      "reference": "ES_CASE",
+      "candidate": "ES_RENAMED"
+    },
+    {
+      "path": "$.stages[8].sections[0].elements",
+      "reference": null,
+      "candidate": [
+        1
+      ]
+    },
+    {
+      "path": "$.stages[8].sections[0].region",
+      "reference": "ES_CASE",
+      "candidate": "ES_RENAMED"
+    }
+  ],
+  "unexpectedDifferences": [],
+  "definitionCheckpoints": 9,
+  "negativeControlsDetected": 4,
+  "refusedNames": [
+    "left",
+    " ES_BAD ",
+    "Bad Name",
+    "Bad#",
+    "123"
+  ],
+  "unknownElementRefused": true,
+  "recreatedIdIsNew": true,
+  "referenceSourceAndRuntimeDrift": [],
+  "claim": "Bounded explicit element sets, reference-preserving rename/membership and unused removal/recreation. Surface-backed membership and opaque regions remain guarded; full M01 and source-script parity remain open."
+}

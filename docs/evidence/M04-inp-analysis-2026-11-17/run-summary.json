@@ -1,0 +1,18 @@
+{
+  "qualificationPassed": true,
+  "fixtures": [
+    {
+      "fixture": "material-sections-calculix.inp",
+      "passed": true,
+      "differences": []
+    },
+    {
+      "fixture": "material-sections-abaqus.inp",
+      "passed": true,
+      "differences": []
+    }
+  ],
+  "negativeControlsDetected": 8,
+  "referenceSourceAndRuntimeDrift": [],
+  "claim": "Bounded isotropic elastic/density tables, temperature flags, property order, solid-section assignments and their exported definition blocks. Full INP and analysis-step parity remain open."
+}

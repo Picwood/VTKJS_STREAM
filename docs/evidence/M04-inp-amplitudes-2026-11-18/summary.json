@@ -1,0 +1,37 @@
+{
+  "qualificationPassed": true,
+  "desktopEditingComparisons": [
+    {
+      "mode": "step",
+      "dialect": "Calculix",
+      "passed": true
+    },
+    {
+      "mode": "total",
+      "dialect": "Abaqus",
+      "passed": true
+    }
+  ],
+  "solverComparisons": [
+    {
+      "mode": "step",
+      "passed": true,
+      "frames": 12
+    },
+    {
+      "mode": "total",
+      "passed": true,
+      "frames": 12
+    }
+  ],
+  "negativeControlsDetected": 12,
+  "referenceSourceAndRuntimeDrift": [],
+  "claim": "Bounded relative tabular model-level amplitudes, named support/force links, step-time endpoint hold and total-time continuation. All-node U1 compared for every emitted frame across three nonlinear-static steps, via source/desktop/browser external CalculiX solves. No general nonlinear or Abaqus solver qualification.",
+  "domainChecks": 3720,
+  "browserWorkflows": 8,
+  "httpRegressionPassed": true,
+  "clientBuildPassed": true,
+  "artifacts": "artifacts/parity/inp-amplitudes-2026-11-18-qualified",
+  "referenceCapture": "artifacts/parity/reference-inp-amplitudes-2026-11-18/manifest.json",
+  "limits": "Two named-region cube cases, every emitted U1 frame across three nonlinear-static steps each. Portable checks cover numeric/locale and guard cases. No Abaqus solver, full nonlinear or complete INP parity claim."
+}

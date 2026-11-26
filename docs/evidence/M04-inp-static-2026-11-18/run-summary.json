@@ -1,0 +1,19 @@
+{
+  "qualificationPassed": true,
+  "fixtures": [
+    {
+      "fixture": "static-step-calculix.inp",
+      "passed": true,
+      "differences": []
+    },
+    {
+      "fixture": "static-step-abaqus.inp",
+      "passed": true,
+      "differences": []
+    }
+  ],
+  "negativeControlsDetected": 8,
+  "referenceSourceAndRuntimeDrift": [],
+  "externalSolverCompared": true,
+  "claim": "Bounded first static step, in-step displacement supports and translational CLOAD definitions plus their exported blocks; linear cube externally solved through both exports. Full history/inheritance, amplitudes and other procedures remain open."
+}

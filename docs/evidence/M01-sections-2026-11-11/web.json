@@ -1,0 +1,160 @@
+{
+  "stages": [
+    {
+      "sections": [
+        {
+          "name": "solid-1",
+          "material": "ELASTIC",
+          "active": true,
+          "kind": "SolidSection",
+          "elements": [
+            1
+          ]
+        }
+      ],
+      "materials": [
+        "ELASTIC",
+        "OTHER"
+      ]
+    },
+    {
+      "sections": [
+        {
+          "name": "solid-1",
+          "material": "ELASTIC",
+          "active": true,
+          "kind": "SolidSection",
+          "elements": [
+            1
+          ]
+        },
+        {
+          "name": "override",
+          "material": "OTHER",
+          "active": true,
+          "kind": "SolidSection",
+          "elements": [
+            1
+          ]
+        }
+      ],
+      "materials": [
+        "ELASTIC",
+        "OTHER"
+      ]
+    },
+    {
+      "sections": [
+        {
+          "name": "solid-1",
+          "material": "ELASTIC",
+          "active": true,
+          "kind": "SolidSection",
+          "elements": [
+            1
+          ]
+        },
+        {
+          "name": "renamed",
+          "material": "OTHER",
+          "active": true,
+          "kind": "SolidSection",
+          "elements": [
+            1
+          ]
+        }
+      ],
+      "materials": [
+        "ELASTIC",
+        "OTHER"
+      ]
+    },
+    {
+      "sections": [
+        {
+          "name": "solid-1",
+          "material": "ELASTIC",
+          "active": true,
+          "kind": "SolidSection",
+          "elements": [
+            1
+          ]
+        },
+        {
+          "name": "RENAMED",
+          "material": "OTHER",
+          "active": true,
+          "kind": "SolidSection",
+          "elements": [
+            1
+          ]
+        }
+      ],
+      "materials": [
+        "ELASTIC",
+        "OTHER"
+      ]
+    },
+    {
+      "sections": [
+        {
+          "name": "solid-1",
+          "material": "ELASTIC",
+          "active": true,
+          "kind": "SolidSection",
+          "elements": [
+            1
+          ]
+        }
+      ],
+      "materials": [
+        "ELASTIC",
+        "OTHER"
+      ]
+    },
+    {
+      "sections": [
+        {
+          "name": "solid-1",
+          "material": "ELASTIC",
+          "active": true,
+          "kind": "SolidSection",
+          "elements": [
+            1
+          ]
+        },
+        {
+          "name": "override",
+          "material": "ELASTIC",
+          "active": true,
+          "kind": "SolidSection",
+          "elements": [
+            1
+          ]
+        }
+      ],
+      "materials": [
+        "ELASTIC",
+        "OTHER"
+      ]
+    }
+  ],
+  "refusedCreateNames": {
+    "Bad Name": true,
+    "Bad#": true,
+    "123": true,
+    " padded ": true,
+    "OVERRIDE": true,
+    "solid-1": true
+  },
+  "refusedRenameNames": {
+    "Bad Name": true,
+    "Bad#": true,
+    "123": true,
+    " padded ": true,
+    "SOLID-1": true,
+    "solid-1": true
+  },
+  "missingMaterialRefused": true,
+  "deactivationRefused": false
+}

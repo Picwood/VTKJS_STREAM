@@ -1,0 +1,98 @@
+[
+  {
+    "fixture": "static-step-calculix.inp",
+    "case": "wrong-step-time",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.steps[0].timePeriod",
+        "reference": 1.0,
+        "candidate": 99
+      }
+    ]
+  },
+  {
+    "fixture": "static-step-calculix.inp",
+    "case": "wrong-free-dof",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.steps[0].boundaries[0].values[5]",
+        "reference": null,
+        "candidate": 0
+      }
+    ]
+  },
+  {
+    "fixture": "static-step-calculix.inp",
+    "case": "wrong-force",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.steps[0].loads[0].values[0]",
+        "reference": 0.25,
+        "candidate": 1
+      }
+    ]
+  },
+  {
+    "fixture": "static-step-calculix.inp",
+    "case": "wrong-exported-force",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.export[6].rows[0][2]",
+        "reference": 0.25,
+        "candidate": 99
+      }
+    ]
+  },
+  {
+    "fixture": "static-step-abaqus.inp",
+    "case": "wrong-step-time",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.steps[0].timePeriod",
+        "reference": 2.0,
+        "candidate": 99
+      }
+    ]
+  },
+  {
+    "fixture": "static-step-abaqus.inp",
+    "case": "wrong-free-dof",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.steps[0].boundaries[0].values[5]",
+        "reference": null,
+        "candidate": 0
+      }
+    ]
+  },
+  {
+    "fixture": "static-step-abaqus.inp",
+    "case": "wrong-force",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.model.steps[0].loads[0].values[0]",
+        "reference": 0.25,
+        "candidate": 1
+      }
+    ]
+  },
+  {
+    "fixture": "static-step-abaqus.inp",
+    "case": "wrong-exported-force",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.export[6].rows[0][2]",
+        "reference": 0.25,
+        "candidate": 99
+      }
+    ]
+  }
+]

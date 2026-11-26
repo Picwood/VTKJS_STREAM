@@ -1,0 +1,82 @@
+[
+  {
+    "keyword": "*STEP",
+    "options": {
+      "NLGEOM": "",
+      "INC": "37"
+    },
+    "rows": []
+  },
+  {
+    "keyword": "*STATIC",
+    "options": {},
+    "rows": [
+      [
+        0.2,
+        2.0,
+        0.0001,
+        0.5
+      ]
+    ]
+  },
+  {
+    "keyword": "*BOUNDARY",
+    "options": {
+      "OP": "New"
+    },
+    "rows": []
+  },
+  {
+    "keyword": "*BOUNDARY",
+    "options": {},
+    "rows": [
+      [
+        "LEFT",
+        1.0,
+        1.0,
+        0.0
+      ]
+    ]
+  },
+  {
+    "keyword": "*BOUNDARY",
+    "options": {},
+    "rows": [
+      [
+        "ALLNODES",
+        2.0,
+        2.0,
+        0.0
+      ],
+      [
+        "ALLNODES",
+        3.0,
+        3.0,
+        0.0
+      ]
+    ]
+  },
+  {
+    "keyword": "*CLOAD",
+    "options": {
+      "OP": "New"
+    },
+    "rows": []
+  },
+  {
+    "keyword": "*CLOAD",
+    "options": {},
+    "rows": [
+      [
+        "RIGHT",
+        1.0,
+        0.25
+      ]
+    ]
+  },
+  {
+    "keyword": "*END STEP",
+    "options": {},
+    "rows": []
+  }
+]

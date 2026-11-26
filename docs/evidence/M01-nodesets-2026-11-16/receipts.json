@@ -1,0 +1,106 @@
+[
+  {
+    "kind": "nodeset.create/1",
+    "command": {
+      "operationId": "461f1f4a-244c-4aa8-a4b4-5a8e206c9403",
+      "expectedRevision": 1,
+      "name": "NS_CASE",
+      "nodeIds": "1,3"
+    },
+    "sourceRevision": 1,
+    "committedRevision": 2,
+    "sourceSha256": "4260B7F1D781179A610B23B62EE2194C2BC58FCB9A8AF916BC1CA5F9B5BEBAB1",
+    "resultSha256": "3BE9033492A1985EEDA8286CBADB16A9BEDCD2DE730317EFD7FB0C0DAE8C46B1",
+    "nodeSetId": "59c64589-138c-467d-b135-a41f162d7efc"
+  },
+  {
+    "kind": "nodeset.update/1",
+    "command": {
+      "operationId": "e05c5144-228f-4b8f-bb93-97be3e33c8b6",
+      "expectedRevision": 2,
+      "nodeSetId": "59c64589-138c-467d-b135-a41f162d7efc",
+      "newName": null,
+      "nodeIds": "2,4"
+    },
+    "previousName": "NS_CASE",
+    "sourceRevision": 2,
+    "committedRevision": 3,
+    "sourceSha256": "3BE9033492A1985EEDA8286CBADB16A9BEDCD2DE730317EFD7FB0C0DAE8C46B1",
+    "resultSha256": "ABF6C7F0FCE829D3EEE591B76A8B3FDC1FA3288149E12F408A96624E05C85F97",
+    "nodeSetId": "59c64589-138c-467d-b135-a41f162d7efc"
+  },
+  {
+    "kind": "nodeset.update/1",
+    "command": {
+      "operationId": "c36d6d3f-3273-4313-a683-472f98e93edb",
+      "expectedRevision": 5,
+      "nodeSetId": "59c64589-138c-467d-b135-a41f162d7efc",
+      "newName": "NS_RENAMED",
+      "nodeIds": null
+    },
+    "previousName": "NS_CASE",
+    "sourceRevision": 5,
+    "committedRevision": 6,
+    "sourceSha256": "C95DCBDEDB842937D058F59E712E801F774BB7A90EF0CAF84D9A0C554B2F92AB",
+    "resultSha256": "3B8AE1706E3A70958D13AF02D71B1230833BB3AB273D51B44581166AFA31B46A",
+    "nodeSetId": "59c64589-138c-467d-b135-a41f162d7efc"
+  },
+  {
+    "kind": "nodeset.update/1",
+    "command": {
+      "operationId": "678d759e-750e-4786-b773-579b2bc7f7dd",
+      "expectedRevision": 6,
+      "nodeSetId": "59c64589-138c-467d-b135-a41f162d7efc",
+      "newName": null,
+      "nodeIds": "1,8"
+    },
+    "previousName": "NS_RENAMED",
+    "sourceRevision": 6,
+    "committedRevision": 7,
+    "sourceSha256": "3B8AE1706E3A70958D13AF02D71B1230833BB3AB273D51B44581166AFA31B46A",
+    "resultSha256": "FF6180C11993EF20C9D570268E8E298DB2531CE62BD01C094681CCC6F9DE7B98",
+    "nodeSetId": "59c64589-138c-467d-b135-a41f162d7efc"
+  },
+  {
+    "kind": "nodeset.create/1",
+    "command": {
+      "operationId": "224c96a0-7373-4bee-a38f-56d8d0a6b634",
+      "expectedRevision": 7,
+      "name": "NS_SPARE",
+      "nodeIds": "5,6"
+    },
+    "sourceRevision": 7,
+    "committedRevision": 8,
+    "sourceSha256": "FF6180C11993EF20C9D570268E8E298DB2531CE62BD01C094681CCC6F9DE7B98",
+    "resultSha256": "09D54B6C98045F3AEAF359E8897DC93F9467BF6730A2884960C332AA0BE94301",
+    "nodeSetId": "e56ca2fd-e7c3-46a2-aa16-8ef71fc7a31c"
+  },
+  {
+    "kind": "nodeset.remove-unused/1",
+    "command": {
+      "operationId": "2523f5de-077f-4d73-9cc0-a3cd13aa6422",
+      "expectedRevision": 8,
+      "nodeSetId": "e56ca2fd-e7c3-46a2-aa16-8ef71fc7a31c"
+    },
+    "name": "NS_SPARE",
+    "sourceRevision": 8,
+    "committedRevision": 9,
+    "sourceSha256": "09D54B6C98045F3AEAF359E8897DC93F9467BF6730A2884960C332AA0BE94301",
+    "resultSha256": "2E6D57430ACC1A33134AE218F8D60DE68121BE0F2061798262A9A01D7B0E09BD",
+    "nodeSetId": "e56ca2fd-e7c3-46a2-aa16-8ef71fc7a31c"
+  },
+  {
+    "kind": "nodeset.create/1",
+    "command": {
+      "operationId": "1ac96155-2636-46a1-8096-a94d32cc1bf5",
+      "expectedRevision": 9,
+      "name": "NS_SPARE",
+      "nodeIds": "7,8"
+    },
+    "sourceRevision": 9,
+    "committedRevision": 10,
+    "sourceSha256": "2E6D57430ACC1A33134AE218F8D60DE68121BE0F2061798262A9A01D7B0E09BD",
+    "resultSha256": "C3BD29C6522F8DDB072DC5885000DEF701082A1DAF9504F140E3817319B63625",
+    "nodeSetId": "976fe0ae-e425-4799-a59f-a159927ee7e8"
+  }
+]

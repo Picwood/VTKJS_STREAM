@@ -1,8 +1,8 @@
 # Prepomac parity acceptance catalogue
 
-Generated from [parity/plan.json](parity/plan.json), updated 2026-11-09. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
+Generated from [parity/plan.json](parity/plan.json), updated 2026-11-19. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
 
-**52 acceptance cases** (3 in_progress, 1 passed, 48 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 15 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
+**53 acceptance cases** (6 in_progress, 1 passed, 46 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
 
 Implementation order, release gates, comparison rules, numerical thresholds and evidence requirements are in the [roadmap](PREPOMAC_IMPLEMENTATION_ROADMAP.md). Cases with `web_only` reference mode cover online behavior absent from desktop Prepomac. `mixed` cases retain desktop semantics and add an explicitly adapted hosted/native boundary.
 
@@ -26,7 +26,7 @@ Fixtures: Current root working tree, including untracked custom sources; all col
 2. Inventory every declared run, expected exit/report condition and generated-fixture dependency; never count a script name as one run when its header declares several.
 3. A missing, newly added or changed reference test is surfaced for review rather than silently omitted.
 
-The original 2026-11-06 baseline was completed and its immutable evidence is retained. The current reference inventory added virtual-friction and dialog-layout verifiers; M00 is reopened for that extension. Current sources/runtime are captured for the material slice, but three new reference verifiers remain not_run.
+The original 2026-11-06 baseline was completed and its immutable evidence is retained. The current reference inventory added virtual-friction and dialog-layout verifiers; M00 is reopened for that extension. Current sources/runtime are captured for the material slice, but three new reference verifiers remain not_run. November 16 inventory adds four assembly verifiers and current revisions of custom/fatigue validators; these pending reference checks do not invalidate the preserved historical evidence but keep the current gate open.
 
 Implementation: [capture-prepomac-baseline.py](../scripts/capture-prepomac-baseline.py), [run-prepomac-custom-baseline.py](../scripts/run-prepomac-custom-baseline.py), [record-parity-evidence.py](../scripts/record-parity-evidence.py).
 
@@ -56,7 +56,7 @@ Milestone prerequisites: M00. Status: **in_progress**.
 
 Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
-References: [Test_Api_Session_Rules.py](../../../../APIs/Python/Test_Scripts/Test_Api_Session_Rules.py), [Test_Model_Definition_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Model_Definition_Coverage.py), [Test_Model_Materials_Sections.py](../../../../APIs/Python/Test_Scripts/Test_Model_Materials_Sections.py), [Test_Model_Readback_Equations.py](../../../../APIs/Python/Test_Scripts/Test_Model_Readback_Equations.py).
+References: [Test_Api_Session_Rules.py](../../../../APIs/Python/Test_Scripts/Test_Api_Session_Rules.py), [Test_Model_Definition_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Model_Definition_Coverage.py), [Test_Model_Materials_Sections.py](../../../../APIs/Python/Test_Scripts/Test_Model_Materials_Sections.py), [Test_Model_Node_Sets.py](../../../../APIs/Python/Test_Scripts/Test_Model_Node_Sets.py), [Test_Model_Readback_Equations.py](../../../../APIs/Python/Test_Scripts/Test_Model_Readback_Equations.py), [Test_Model_Regions.py](../../../../APIs/Python/Test_Scripts/Test_Model_Regions.py).
 
 Fixtures: Prepared static model plus one unsupported/custom definition.
 
@@ -64,11 +64,11 @@ Fixtures: Prepared static model plus one unsupported/custom definition.
 2. The shared gateway validates a complete operation before publication; rejected operations preserve current model, revision and references.
 3. An unrelated edit preserves unsupported fields or is refused before changing the project; no silent narrowing of the model schema.
 
-Material patch/rename plus typed constant-elastic creation, solid-section assignment and unused removal/recreation qualified. Material IDs persist; source rename-section discrepancy remains explicit. Other entity IDs, broader definitions/equations, PMX and journal/script gates remain open.
+Material patch/rename plus typed constant-elastic creation, solid-section assignment and unused removal/recreation qualified. Material IDs persist; source rename-section discrepancy remains explicit. Other entity IDs, broader definitions/equations, PMX and journal/script gates remain open. Node-set IDs/create/update/unused-remove and reference integrity qualified on 2026-11-16. Raw desktop support/force rename differences are retained separately; full gate remains open. Element-set identities/typed create-update-unused-remove qualified on Nov 16. Nine definition checkpoints match; section-reference differences remain explicit. True part-backed preservation has portable coverage; full source-script and broader gates remain open. Surface IDs and typed create/update/unused-remove qualified on Nov 17: eight bounded checkpoints, including dependent traction rename/membership, match exactly. PMA v11 and HTTP/browser coverage pass. Full gate remains open.
 
-Implementation: [ProjectCommandSession.cs](../portable/PrePoMax.Application/ProjectCommandSession.cs), [ProjectMaterials.cs](../portable/PrePoMax.Application/ProjectMaterials.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [ProjectCommandChecks.cs](../portable/tests/MeshIO.Characterization/ProjectCommandChecks.cs), [run-material-command-parity.py](../scripts/run-material-command-parity.py), [M01_MATERIAL_COMMANDS.md](M01_MATERIAL_COMMANDS.md), [ProjectMaterialIdentities.cs](../portable/PrePoMax.Persistence/ProjectMaterialIdentities.cs), [StaticProjectArchive.cs](../portable/PrePoMax.Persistence/StaticProjectArchive.cs), [AnalysisArchive.cs](../portable/PrePoMax.Persistence/AnalysisArchive.cs), [ProjectMaterialIdentityChecks.cs](../portable/tests/MeshIO.Characterization/ProjectMaterialIdentityChecks.cs), [run-material-identity-parity.py](../scripts/run-material-identity-parity.py), [ProjectMaterialLifecycleChecks.cs](../portable/tests/MeshIO.Characterization/ProjectMaterialLifecycleChecks.cs), [run-material-lifecycle-parity.py](../scripts/run-material-lifecycle-parity.py), [reference_material_lifecycle.py](../tests/parity/reference_material_lifecycle.py).
+Implementation: [ProjectCommandSession.cs](../portable/PrePoMax.Application/ProjectCommandSession.cs), [ProjectMaterials.cs](../portable/PrePoMax.Application/ProjectMaterials.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [ProjectCommandChecks.cs](../portable/tests/MeshIO.Characterization/ProjectCommandChecks.cs), [run-material-command-parity.py](../scripts/run-material-command-parity.py), [M01_MATERIAL_COMMANDS.md](M01_MATERIAL_COMMANDS.md), [ProjectMaterialIdentities.cs](../portable/PrePoMax.Persistence/ProjectMaterialIdentities.cs), [StaticProjectArchive.cs](../portable/PrePoMax.Persistence/StaticProjectArchive.cs), [AnalysisArchive.cs](../portable/PrePoMax.Persistence/AnalysisArchive.cs), [ProjectMaterialIdentityChecks.cs](../portable/tests/MeshIO.Characterization/ProjectMaterialIdentityChecks.cs), [run-material-identity-parity.py](../scripts/run-material-identity-parity.py), [ProjectMaterialLifecycleChecks.cs](../portable/tests/MeshIO.Characterization/ProjectMaterialLifecycleChecks.cs), [run-material-lifecycle-parity.py](../scripts/run-material-lifecycle-parity.py), [reference_material_lifecycle.py](../tests/parity/reference_material_lifecycle.py), [ProjectNodeSetIdentities.cs](../portable/PrePoMax.Persistence/ProjectNodeSetIdentities.cs), [ProjectNodeSetEditing.cs](../portable/PrePoMax.Application/ProjectNodeSetEditing.cs), [ProjectNodeSetCommandChecks.cs](../portable/tests/MeshIO.Characterization/ProjectNodeSetCommandChecks.cs), [run-nodeset-command-parity.py](../scripts/run-nodeset-command-parity.py), [reference_nodeset_commands.py](../tests/parity/reference_nodeset_commands.py), [M01_NODESET_COMMANDS.md](M01_NODESET_COMMANDS.md), [ProjectElementSetIdentities.cs](../portable/PrePoMax.Persistence/ProjectElementSetIdentities.cs), [ProjectElementSets.cs](../portable/PrePoMax.Application/ProjectElementSets.cs), [ProjectElementSetCommandChecks.cs](../portable/tests/MeshIO.Characterization/ProjectElementSetCommandChecks.cs), [run-elementset-command-parity.py](../scripts/run-elementset-command-parity.py), [reference_elementset_commands.py](../tests/parity/reference_elementset_commands.py), [M01_ELEMENTSET_COMMANDS.md](M01_ELEMENTSET_COMMANDS.md), [ProjectSurfaceIdentities.cs](../portable/PrePoMax.Persistence/ProjectSurfaceIdentities.cs), [ProjectSurfaceEditing.cs](../portable/PrePoMax.Application/ProjectSurfaceEditing.cs), [ProjectSurfaces.cs](../portable/PrePoMax.Application/ProjectSurfaces.cs), [ProjectSurfaceCommandChecks.cs](../portable/tests/MeshIO.Characterization/ProjectSurfaceCommandChecks.cs), [run-surface-command-parity.py](../scripts/run-surface-command-parity.py), [reference_surface_commands.py](../tests/parity/reference_surface_commands.py), [M01_SURFACE_COMMANDS.md](M01_SURFACE_COMMANDS.md).
 
-Evidence: [REPORT.md](evidence/M01-material-2026-11-06/REPORT.md), [summary.json](evidence/M01-material-2026-11-06/summary.json), [REPORT.md](evidence/M01-identity-2026-11-09/REPORT.md), [summary.json](evidence/M01-identity-2026-11-09/summary.json), [REPORT.md](evidence/M01-lifecycle-2026-11-09/REPORT.md), [summary.json](evidence/M01-lifecycle-2026-11-09/summary.json).
+Evidence: [REPORT.md](evidence/M01-material-2026-11-06/REPORT.md), [summary.json](evidence/M01-material-2026-11-06/summary.json), [REPORT.md](evidence/M01-identity-2026-11-09/REPORT.md), [summary.json](evidence/M01-identity-2026-11-09/summary.json), [REPORT.md](evidence/M01-lifecycle-2026-11-09/REPORT.md), [summary.json](evidence/M01-lifecycle-2026-11-09/summary.json), [REPORT.md](evidence/M01-nodesets-2026-11-16/REPORT.md), [summary.json](evidence/M01-nodesets-2026-11-16/summary.json), [REPORT.md](evidence/M01-elementsets-2026-11-16/REPORT.md), [summary.json](evidence/M01-elementsets-2026-11-16/summary.json), [REPORT.md](evidence/M01-surfaces-2026-11-17/REPORT.md), [summary.json](evidence/M01-surfaces-2026-11-17/summary.json).
 
 ### M01-T02 — PMX/PMA compatibility, protection and atomic reopen
 
@@ -89,7 +89,7 @@ Evidence: none recorded.
 
 Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
-References: [Test_Rpc_Live_Session.py](../../../../APIs/Python/Test_Scripts/Test_Rpc_Live_Session.py), [Test_Record_And_Run_History_Output.py](../../../../APIs/Python/Test_Scripts/Test_Record_And_Run_History_Output.py).
+References: [Test_Model_Node_Sets.py](../../../../APIs/Python/Test_Scripts/Test_Model_Node_Sets.py), [Test_Model_Regions.py](../../../../APIs/Python/Test_Scripts/Test_Model_Regions.py), [Test_Record_And_Run_History_Output.py](../../../../APIs/Python/Test_Scripts/Test_Record_And_Run_History_Output.py), [Test_Rpc_Live_Session.py](../../../../APIs/Python/Test_Scripts/Test_Rpc_Live_Session.py).
 
 Fixtures: Create/replace/rename/remove commands, undo branches and a deliberately failing multi-operation transaction.
 
@@ -98,11 +98,11 @@ Fixtures: Create/replace/rename/remove commands, undo branches and a deliberatel
 3. Define Prepomac partial-script-failure semantics separately from atomic single-operation rejection; do not silently roll back or replay a different history.
 4. Snapshot history is not treated as journal/regeneration parity.
 
-Material patch/rename plus typed constant-elastic creation, solid-section assignment and unused removal/recreation qualified. Material IDs persist; source rename-section discrepancy remains explicit. Other entity IDs, broader definitions/equations, PMX and journal/script gates remain open.
+Material patch/rename plus typed constant-elastic creation, solid-section assignment and unused removal/recreation qualified. Material IDs persist; source rename-section discrepancy remains explicit. Other entity IDs, broader definitions/equations, PMX and journal/script gates remain open. Node-set IDs/create/update/unused-remove and reference integrity qualified on 2026-11-16. Raw desktop support/force rename differences are retained separately; full gate remains open. Element-set identities/typed create-update-unused-remove qualified on Nov 16. Nine definition checkpoints match; section-reference differences remain explicit. True part-backed preservation has portable coverage; full source-script and broader gates remain open. Surface IDs and typed create/update/unused-remove qualified on Nov 17: eight bounded checkpoints, including dependent traction rename/membership, match exactly. PMA v11 and HTTP/browser coverage pass. Full gate remains open.
 
-Implementation: [ProjectCommandSession.cs](../portable/PrePoMax.Application/ProjectCommandSession.cs), [ProjectMaterials.cs](../portable/PrePoMax.Application/ProjectMaterials.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [ProjectCommandChecks.cs](../portable/tests/MeshIO.Characterization/ProjectCommandChecks.cs), [run-material-command-parity.py](../scripts/run-material-command-parity.py), [M01_MATERIAL_COMMANDS.md](M01_MATERIAL_COMMANDS.md), [ProjectMaterialIdentities.cs](../portable/PrePoMax.Persistence/ProjectMaterialIdentities.cs), [StaticProjectArchive.cs](../portable/PrePoMax.Persistence/StaticProjectArchive.cs), [AnalysisArchive.cs](../portable/PrePoMax.Persistence/AnalysisArchive.cs), [ProjectMaterialIdentityChecks.cs](../portable/tests/MeshIO.Characterization/ProjectMaterialIdentityChecks.cs), [run-material-identity-parity.py](../scripts/run-material-identity-parity.py), [ProjectMaterialLifecycleChecks.cs](../portable/tests/MeshIO.Characterization/ProjectMaterialLifecycleChecks.cs), [run-material-lifecycle-parity.py](../scripts/run-material-lifecycle-parity.py), [reference_material_lifecycle.py](../tests/parity/reference_material_lifecycle.py).
+Implementation: [ProjectCommandSession.cs](../portable/PrePoMax.Application/ProjectCommandSession.cs), [ProjectMaterials.cs](../portable/PrePoMax.Application/ProjectMaterials.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [ProjectCommandChecks.cs](../portable/tests/MeshIO.Characterization/ProjectCommandChecks.cs), [run-material-command-parity.py](../scripts/run-material-command-parity.py), [M01_MATERIAL_COMMANDS.md](M01_MATERIAL_COMMANDS.md), [ProjectMaterialIdentities.cs](../portable/PrePoMax.Persistence/ProjectMaterialIdentities.cs), [StaticProjectArchive.cs](../portable/PrePoMax.Persistence/StaticProjectArchive.cs), [AnalysisArchive.cs](../portable/PrePoMax.Persistence/AnalysisArchive.cs), [ProjectMaterialIdentityChecks.cs](../portable/tests/MeshIO.Characterization/ProjectMaterialIdentityChecks.cs), [run-material-identity-parity.py](../scripts/run-material-identity-parity.py), [ProjectMaterialLifecycleChecks.cs](../portable/tests/MeshIO.Characterization/ProjectMaterialLifecycleChecks.cs), [run-material-lifecycle-parity.py](../scripts/run-material-lifecycle-parity.py), [reference_material_lifecycle.py](../tests/parity/reference_material_lifecycle.py), [ProjectNodeSetIdentities.cs](../portable/PrePoMax.Persistence/ProjectNodeSetIdentities.cs), [ProjectNodeSetEditing.cs](../portable/PrePoMax.Application/ProjectNodeSetEditing.cs), [ProjectNodeSetCommandChecks.cs](../portable/tests/MeshIO.Characterization/ProjectNodeSetCommandChecks.cs), [run-nodeset-command-parity.py](../scripts/run-nodeset-command-parity.py), [reference_nodeset_commands.py](../tests/parity/reference_nodeset_commands.py), [M01_NODESET_COMMANDS.md](M01_NODESET_COMMANDS.md), [ProjectElementSetIdentities.cs](../portable/PrePoMax.Persistence/ProjectElementSetIdentities.cs), [ProjectElementSets.cs](../portable/PrePoMax.Application/ProjectElementSets.cs), [ProjectElementSetCommandChecks.cs](../portable/tests/MeshIO.Characterization/ProjectElementSetCommandChecks.cs), [run-elementset-command-parity.py](../scripts/run-elementset-command-parity.py), [reference_elementset_commands.py](../tests/parity/reference_elementset_commands.py), [M01_ELEMENTSET_COMMANDS.md](M01_ELEMENTSET_COMMANDS.md), [ProjectSurfaceIdentities.cs](../portable/PrePoMax.Persistence/ProjectSurfaceIdentities.cs), [ProjectSurfaceEditing.cs](../portable/PrePoMax.Application/ProjectSurfaceEditing.cs), [ProjectSurfaces.cs](../portable/PrePoMax.Application/ProjectSurfaces.cs), [ProjectSurfaceCommandChecks.cs](../portable/tests/MeshIO.Characterization/ProjectSurfaceCommandChecks.cs), [run-surface-command-parity.py](../scripts/run-surface-command-parity.py), [reference_surface_commands.py](../tests/parity/reference_surface_commands.py), [M01_SURFACE_COMMANDS.md](M01_SURFACE_COMMANDS.md).
 
-Evidence: [REPORT.md](evidence/M01-material-2026-11-06/REPORT.md), [summary.json](evidence/M01-material-2026-11-06/summary.json), [REPORT.md](evidence/M01-identity-2026-11-09/REPORT.md), [summary.json](evidence/M01-identity-2026-11-09/summary.json), [REPORT.md](evidence/M01-lifecycle-2026-11-09/REPORT.md), [summary.json](evidence/M01-lifecycle-2026-11-09/summary.json).
+Evidence: [REPORT.md](evidence/M01-material-2026-11-06/REPORT.md), [summary.json](evidence/M01-material-2026-11-06/summary.json), [REPORT.md](evidence/M01-identity-2026-11-09/REPORT.md), [summary.json](evidence/M01-identity-2026-11-09/summary.json), [REPORT.md](evidence/M01-lifecycle-2026-11-09/REPORT.md), [summary.json](evidence/M01-lifecycle-2026-11-09/summary.json), [REPORT.md](evidence/M01-nodesets-2026-11-16/REPORT.md), [summary.json](evidence/M01-nodesets-2026-11-16/summary.json), [REPORT.md](evidence/M01-elementsets-2026-11-16/REPORT.md), [summary.json](evidence/M01-elementsets-2026-11-16/summary.json), [REPORT.md](evidence/M01-surfaces-2026-11-17/REPORT.md), [summary.json](evidence/M01-surfaces-2026-11-17/summary.json).
 
 ## M02 — Durable owned workspaces and artifact lifecycle
 
@@ -172,7 +172,11 @@ Fixtures: Populated Model tree with empty collections, identical names in differ
 2. Create/edit/duplicate/rename/remove/activate/show/hide actions attach to the correct object/collection; unavailable actions are explicit.
 3. Selection and expansion survive edits, refresh, undo and reopen without selecting the wrong step-local object.
 
-Evidence: none recorded.
+ Revision-scoped workspace reads and scene reuse measured on a 316930-node mesh. Functional HTTP/browser regression passes; full navigation and tree parity remain open.
+
+Implementation: [WEB_WORKSPACE_PERFORMANCE.md](WEB_WORKSPACE_PERFORMANCE.md).
+
+Evidence: [summary.json](evidence/M03-workspace-performance-2026-11-17/summary.json), [summary.json](evidence/M03-editor-responsiveness-2026-11-17/summary.json).
 
 ### M03-T02 — Source-ID picking and selection algebra
 
@@ -204,13 +208,13 @@ Evidence: none recorded.
 
 ## M04 — Mesh import/append, regions and mesh maintenance
 
-Milestone prerequisites: M03. Status: **planned**.
+Milestone prerequisites: M03. Status: **in_progress**.
 
 ### M04-T01 — Mesh import and append with reference remapping
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
-References: [Test_Model_Document.py](../../../../APIs/Python/Test_Scripts/Test_Model_Document.py), [Test_Model_Parts.py](../../../../APIs/Python/Test_Scripts/Test_Model_Parts.py), [Test_Model_Mesh_Tools.py](../../../../APIs/Python/Test_Scripts/Test_Model_Mesh_Tools.py), [Test_Model_Export_Sources.py](../../../../APIs/Python/Test_Scripts/Test_Model_Export_Sources.py), [ProjectMeshImportChecks.cs](../portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs).
+References: [Test_Model_Document.py](../../../../APIs/Python/Test_Scripts/Test_Model_Document.py), [Test_Model_Parts.py](../../../../APIs/Python/Test_Scripts/Test_Model_Parts.py), [Test_Model_Mesh_Tools.py](../../../../APIs/Python/Test_Scripts/Test_Model_Mesh_Tools.py), [Test_Model_Export_Sources.py](../../../../APIs/Python/Test_Scripts/Test_Model_Export_Sources.py), [ProjectMeshImportChecks.cs](../portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs), [InpFileReader.cs](../../../../CaeModel/FileInOut/Input/InpModel/InpFileReader.cs).
 
 Fixtures: Mesh fixtures with sparse IDs, same-name parts/sets, duplicate node/element IDs and linear/quadratic element types.
 
@@ -218,7 +222,11 @@ Fixtures: Mesh fixtures with sparse IDs, same-name parts/sets, duplicate node/el
 2. Append preserves existing model definitions and remaps every affected ID/name/reference explicitly; coincident nodes are not silently welded.
 3. Failed append leaves the original project and original export unchanged; save/reopen preserves combined connectivity and assignments.
 
-Evidence: none recorded.
+Tolerant flat-deck mesh extraction, a single untransformed instance, isotropic elastic/density tables and solid-section assignments are implemented with explicit skip reports. First static-step/settings/support/CLOAD definitions and their exports were qualified against two desktop formatting fixtures; the linear cube matches externally solved displacement fingerprints. Bounded multi-step inheritance, replacement/addition and explicit CalculiX/Abaqus OP rules now match the desktop public editing API and source/editor/browser external CalculiX results across all four steps. Raw desktop INP-reader inheritance/reset differences are retained as known mismatches; this is not raw importer equivalence or Abaqus solver qualification. Relative tabular model-level amplitudes and support/CLOAD links now import with step-time endpoint holds and total-time continuation; tables/links/controls match the desktop editing oracle, and all 12 emitted U1 frames per three-step case match source/editor/browser external CalculiX solves. General alias remapping, other amplitude forms, pressure import, broader definitions/assemblies, append and the full gate remain open. User priority update (2026-11-18): defer pressure import for now; keep it outside current implementation priorities.
+
+Implementation: [WEB_INP_IMPORT.md](WEB_INP_IMPORT.md), [InpAnalysisImport.cs](../portable/PrePoMax.Application/InpAnalysisImport.cs), [InpAnalysisImportChecks.cs](../portable/tests/MeshIO.Characterization/InpAnalysisImportChecks.cs), [run-inp-analysis-parity.py](../scripts/run-inp-analysis-parity.py), [reference_inp_analysis.py](../tests/parity/reference_inp_analysis.py), [material-sections-calculix.inp](../tests/parity/fixtures/material-sections-calculix.inp), [material-sections-abaqus.inp](../tests/parity/fixtures/material-sections-abaqus.inp), [M04_INP_MATERIALS_SECTIONS.md](M04_INP_MATERIALS_SECTIONS.md), [InpStaticImport.cs](../portable/PrePoMax.Application/InpStaticImport.cs), [InpStaticImportChecks.cs](../portable/tests/MeshIO.Characterization/InpStaticImportChecks.cs), [run-inp-static-parity.py](../scripts/run-inp-static-parity.py), [reference_inp_static.py](../tests/parity/reference_inp_static.py), [static-step-calculix.inp](../tests/parity/fixtures/static-step-calculix.inp), [static-step-abaqus.inp](../tests/parity/fixtures/static-step-abaqus.inp), [M04_INP_STATIC_STEPS.md](M04_INP_STATIC_STEPS.md), [M04_INP_STATIC_HISTORIES.md](M04_INP_STATIC_HISTORIES.md), [InpHistoryImportChecks.cs](../portable/tests/MeshIO.Characterization/InpHistoryImportChecks.cs), [run-inp-history-parity.py](../scripts/run-inp-history-parity.py), [reference_inp_history.py](../tests/parity/reference_inp_history.py), [static-history-first.inp](../tests/parity/fixtures/static-history-first.inp), [static-history-calculix.inp](../tests/parity/fixtures/static-history-calculix.inp), [static-history-abaqus.inp](../tests/parity/fixtures/static-history-abaqus.inp), [M04_INP_AMPLITUDES.md](M04_INP_AMPLITUDES.md), [InpAmplitudeImport.cs](../portable/PrePoMax.Application/InpAmplitudeImport.cs), [InpAmplitudeImportChecks.cs](../portable/tests/MeshIO.Characterization/InpAmplitudeImportChecks.cs), [run-inp-amplitude-parity.py](../scripts/run-inp-amplitude-parity.py), [reference_inp_amplitudes.py](../tests/parity/reference_inp_amplitudes.py), [amplitude-step.inp](../tests/parity/fixtures/amplitude-step.inp), [amplitude-step-first.inp](../tests/parity/fixtures/amplitude-step-first.inp), [amplitude-total.inp](../tests/parity/fixtures/amplitude-total.inp), [amplitude-total-first.inp](../tests/parity/fixtures/amplitude-total-first.inp).
+
+Evidence: [REPORT.md](evidence/M04-inp-2026-11-17/REPORT.md), [summary.json](evidence/M04-inp-2026-11-17/summary.json), [REPORT.md](evidence/M04-crown-import-2026-11-17/REPORT.md), [summary.json](evidence/M04-crown-import-2026-11-17/summary.json), [REPORT.md](evidence/M04-inp-analysis-2026-11-17/REPORT.md), [summary.json](evidence/M04-inp-analysis-2026-11-17/summary.json), [REPORT.md](evidence/M04-inp-static-2026-11-18/REPORT.md), [summary.json](evidence/M04-inp-static-2026-11-18/summary.json), [REPORT.md](evidence/M04-inp-history-2026-11-18/REPORT.md), [summary.json](evidence/M04-inp-history-2026-11-18/summary.json), [REPORT.md](evidence/M04-inp-amplitudes-2026-11-18/REPORT.md), [summary.json](evidence/M04-inp-amplitudes-2026-11-18/summary.json).
 
 ### M04-T02 — Node/element set lifecycle
 
@@ -264,7 +272,7 @@ Evidence: none recorded.
 
 ## M05 — Complete static-solid model authoring
 
-Milestone prerequisites: M04. Status: **planned**.
+Milestone prerequisites: M04. Status: **in_progress**.
 
 ### M05-T01 — Static materials, solid sections and assignment precedence
 
@@ -282,7 +290,7 @@ Evidence: none recorded.
 
 ### M05-T02 — Static steps, mechanical supports/loads and propagation
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Model_Steps.py](../../../../APIs/Python/Test_Scripts/Test_Model_Steps.py), [Test_Model_BCs.py](../../../../APIs/Python/Test_Scripts/Test_Model_BCs.py), [Test_Model_Loads.py](../../../../APIs/Python/Test_Scripts/Test_Model_Loads.py), [Test_Model_Readback_Equations.py](../../../../APIs/Python/Test_Scripts/Test_Model_Readback_Equations.py).
 
@@ -292,7 +300,11 @@ Fixtures: Static subset of the reference scripts; fixed/translational supports, 
 2. Verify per-node force versus total surface force, signs, axes, frames and units; export the same physical loading.
 3. Exercise invalid type/region/value and removal/activation cases; do not count non-static script branches as covered here.
 
-Evidence: none recorded.
+Bounded 3D static named-node-set support editing qualified Nov 18: fixed/displacement support creation, six Free/prescribed components, translation Fixed holds, region/name changes and removal preserve amplitude/active state. Nine unchanged-desktop public-command domain/mechanical-export checkpoints match; final prescribed-displacement cube externally solves with equal all-node U1 fingerprints and analytic maximum .0012. HTTP atomic rejection, PMA reupload, result invalidation/restoration and browser lifecycle pass. Numeric rotations are retained in the domain; ordinary solid-node CalculiX exports have translational DOFs. Local-coordinate/equation/other-region editors, full activation, typed support identity/replay, broader load/step behavior and the full gate remain open. Pressure import is deferred by user preference. Relative tabular amplitude authoring/preview and static displacement-support/nodal-force assignment qualified Nov 18. Ten desktop command-oracle snapshots, exact exported curves and materialized mechanical states match; twelve all-node U1 frames match in external CalculiX. Raw desktop rename needs explicit public-command reference repair; raw reset/patch export differences are retained separately. Used removal is guarded; PMA/Undo/Redo, lazy revision-tagged detail reads, result invalidation and browser workflows pass. Broader curve/assignment/analysis families, full activation, typed IDs/replay and full gates remain open. Nov 19 static step editor slice: controls/solver/frequency, copied or empty creation, independent duplication, activation/removal and explicit replacement of target supports/loads qualified through eleven prepared desktop domain/materialized-export checkpoints and three external-solver final U1 frames (.001/.002/.002). Initial desktop output defaults are explicitly aligned; raw import and reset/patch differences retained. Step metadata restore ordering now preserves reference-permitted increments. Invalid nonlinear flag sequences are refused with actionable messages; full controls/reordering, typed IDs/replay and full gate remain open.
+
+Implementation: [M05_SUPPORT_EDITING.md](M05_SUPPORT_EDITING.md), [ProjectSupportEditing.cs](../portable/PrePoMax.Application/ProjectSupportEditing.cs), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [ProjectSupportEditingChecks.cs](../portable/tests/MeshIO.Characterization/ProjectSupportEditingChecks.cs), [Program.cs](../portable/tests/Parity.Probe/Program.cs), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workflow.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts), [playwright.config.mts](../prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts), [run-support-editing-parity.py](../scripts/run-support-editing-parity.py), [reference_support_editing.py](../tests/parity/reference_support_editing.py), [support-edit.inp](../tests/parity/fixtures/support-edit.inp), [M05_AMPLITUDE_EDITING.md](M05_AMPLITUDE_EDITING.md), [ProjectAmplitudes.cs](../portable/PrePoMax.Application/ProjectAmplitudes.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [ProjectAmplitudeEditingChecks.cs](../portable/tests/MeshIO.Characterization/ProjectAmplitudeEditingChecks.cs), [amplitudeEditor.ts](../prototypes/VtkJsStreaming/src/client/src/amplitudeEditor.ts), [run-amplitude-editing-parity.py](../scripts/run-amplitude-editing-parity.py), [reference_amplitude_editing.py](../tests/parity/reference_amplitude_editing.py), [amplitude-edit.inp](../tests/parity/fixtures/amplitude-edit.inp), [M05_STEP_EDITING.md](M05_STEP_EDITING.md), [ProjectSteps.cs](../portable/PrePoMax.Application/ProjectSteps.cs), [StaticModelMetadata.cs](../portable/PrePoMax.Persistence/StaticModelMetadata.cs), [StepBrowserLifecycleChecks.cs](../portable/tests/MeshIO.Characterization/StepBrowserLifecycleChecks.cs), [ProjectStepChecks.cs](../portable/tests/MeshIO.Characterization/ProjectStepChecks.cs), [stepEditor.ts](../prototypes/VtkJsStreaming/src/client/src/stepEditor.ts), [run-step-editing-parity.py](../scripts/run-step-editing-parity.py), [reference_step_editing.py](../tests/parity/reference_step_editing.py).
+
+Evidence: [REPORT.md](evidence/M05-support-editing-2026-11-18/REPORT.md), [summary.json](evidence/M05-support-editing-2026-11-18/summary.json), [REPORT.md](evidence/M05-amplitude-editing-2026-11-18/REPORT.md), [summary.json](evidence/M05-amplitude-editing-2026-11-18/summary.json), [REPORT.md](evidence/M05-step-editing-2026-11-19/REPORT.md), [summary.json](evidence/M05-step-editing-2026-11-19/summary.json).
 
 ### M05-T03 — Reference-dependent constraints and contact authoring
 
@@ -448,11 +460,11 @@ Evidence: none recorded.
 
 ## M08 — Broader definitions, analysis types and solver settings
 
-Milestone prerequisites: M05, M06, M02. Status: **planned**.
+Milestone prerequisites: M05, M06, M02. Status: **in_progress**.
 
 ### M08-T01 — Remaining material/section types and model definitions
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Model_Materials_Sections.py](../../../../APIs/Python/Test_Scripts/Test_Model_Materials_Sections.py), [Test_Model_Fields.py](../../../../APIs/Python/Test_Scripts/Test_Model_Fields.py), [Test_Model_Definition_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Model_Definition_Coverage.py), [Test_Model_Readback_Equations.py](../../../../APIs/Python/Test_Scripts/Test_Model_Readback_Equations.py).
 
@@ -462,7 +474,11 @@ Fixtures: All non-composite source branches: temperature tables, shells/membrane
 2. Preserve units, table order, equations, coordinate systems and reference-dependent semantics.
 3. Compare model snapshots and keyword output before/after replace/rename/reopen; run reference numerical fixtures where defined.
 
-Evidence: none recorded.
+ Relative tabular amplitude authoring/preview and static displacement-support/nodal-force assignment qualified Nov 18. Ten desktop command-oracle snapshots, exact exported curves and materialized mechanical states match; twelve all-node U1 frames match in external CalculiX. Raw desktop rename needs explicit public-command reference repair; raw reset/patch export differences are retained separately. Used removal is guarded; PMA/Undo/Redo, lazy revision-tagged detail reads, result invalidation and browser workflows pass. Broader curve/assignment/analysis families, full activation, typed IDs/replay and full gates remain open.
+
+Implementation: [M05_AMPLITUDE_EDITING.md](M05_AMPLITUDE_EDITING.md), [ProjectAmplitudes.cs](../portable/PrePoMax.Application/ProjectAmplitudes.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [ProjectAmplitudeEditingChecks.cs](../portable/tests/MeshIO.Characterization/ProjectAmplitudeEditingChecks.cs), [amplitudeEditor.ts](../prototypes/VtkJsStreaming/src/client/src/amplitudeEditor.ts), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workflow.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts), [playwright.config.mts](../prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts), [run-amplitude-editing-parity.py](../scripts/run-amplitude-editing-parity.py), [reference_amplitude_editing.py](../tests/parity/reference_amplitude_editing.py), [amplitude-edit.inp](../tests/parity/fixtures/amplitude-edit.inp).
+
+Evidence: [REPORT.md](evidence/M05-amplitude-editing-2026-11-18/REPORT.md), [summary.json](evidence/M05-amplitude-editing-2026-11-18/summary.json).
 
 ### M08-T02 — Non-static steps, thermal and remaining loads/supports
 
@@ -704,6 +720,24 @@ Fixtures: Temporary contact/mesh fixtures generated by verify-virtual-friction.p
 3. Automatic pressure weighting and asynchronous two-pass execution match the original validator; no private PMX is read implicitly.
 
 Added to the current inventory on 2026-11-09 after these reference features appeared since M00. The dated M00 baseline and current material-identity slice do not qualify them.
+
+Evidence: none recorded.
+
+### M11-T06 — Assembly naming, sweeps, bearing contacts and steerer preload
+
+Status: **planned**. Policy: `native-numerical`. Reference mode: `desktop`.
+
+References: [verify-assembly-names.py](../../../../macOS/verify-assembly-names.py), [verify-assembly-sweeps.py](../../../../macOS/verify-assembly-sweeps.py), [verify-bearing-contacts.py](../../../../macOS/verify-bearing-contacts.py), [verify-steerer-preload.py](../../../../macOS/verify-steerer-preload.py).
+
+Fixtures: Disposable generated profiles/bearings with repeated imports and tilted-axis placement; an explicitly selected preload model and qualified native tools where required.
+
+Additional completion prerequisites: M07, M08.
+
+1. Generated geometry/mesh placement and names match the original validators, including paired spacing and tilted axes.
+2. Bearing-contact creation preserves references, repeat behavior and collision/failure handling.
+3. Steerer-preload inputs, history/PMX state, pairing and CalculiX response match the reference; no private model is opened implicitly.
+
+Current reference inventory extension 2026-11-16. These four validators were not executed or qualified by the node-set slice.
 
 Evidence: none recorded.
 
@@ -953,9 +987,9 @@ Reference execution is tracked separately from matched web-case evidence. An off
 | [test_runner_offline.py](../../../../APIs/Python/Test_Scripts/test_runner_offline.py) | offline | passed | Use Run_Tests.py --filter test_runner_offline; preserve its expected outcome. |
 | [verify-calculix.py](../../../../macOS/verify-calculix.py) | custom | passed | This is an embedded-Prepomac child script. Invoke through bash macOS/verify-calculix.sh <configured-ccx> Release, not standalone Python. |
 | [verify-chamfer-model.py](../../../../macOS/verify-chamfer-model.py) | custom | blocked | Use the source-defined generated checks and a consented copy for the real-model regression; never overwrite the source PMX. |
-| [verify-custom-features.py](../../../../macOS/verify-custom-features.py) | custom | passed | Use the invocation and environment setup in this verifier; preserve numerical and application assertions. |
+| [verify-custom-features.py](../../../../macOS/verify-custom-features.py) | custom | not_run | Use the invocation and environment setup in this verifier; preserve numerical and application assertions. Current source changed by Nov 16; earlier outcome is historical and a new reference run is pending. |
 | [verify-cylinders.py](../../../../macOS/verify-cylinders.py) | custom | passed | Use the invocation and environment setup in this verifier; preserve numerical and application assertions. |
-| [verify-fatigue-backend.py](../../../../macOS/verify-fatigue-backend.py) | custom | passed | Use the invocation and environment setup in this verifier; preserve numerical and application assertions. |
+| [verify-fatigue-backend.py](../../../../macOS/verify-fatigue-backend.py) | custom | not_run | Use the invocation and environment setup in this verifier; preserve numerical and application assertions. Current source changed by Nov 16; earlier outcome is historical and a new reference run is pending. Reviewed Nov 18 extension remains pending: FATLAB/Octave comparisons or steerer-direction regressions, respectively. The static INP slice did not execute these verifiers. |
 | [verify-file-tools.py](../../../../macOS/verify-file-tools.py) | custom | passed | Run the offline unittest part and the --integration application path; one does not establish the other. |
 | [verify-individual-colors.py](../../../../macOS/verify-individual-colors.py) | custom | passed | Run application checks plus the --gpu path on recorded supported physical hardware; software WebGL is only functional evidence. |
 | [verify-navigation.py](../../../../macOS/verify-navigation.py) | custom | passed | Use the invocation and environment setup in this verifier; preserve numerical and application assertions. |
@@ -963,8 +997,12 @@ Reference execution is tracked separately from matched web-case evidence. An off
 | [verify-pressure-springs.py](../../../../macOS/verify-pressure-springs.py) | custom | passed | Use the invocation and environment setup in this verifier; preserve numerical and application assertions. |
 | [verify-result-springs.py](../../../../macOS/verify-result-springs.py) | custom | passed | Use the invocation and environment setup in this verifier; preserve numerical and application assertions. |
 | [verify-srsuntour.py](../../../../macOS/verify-srsuntour.py) | custom | passed | Use the invocation and environment setup in this verifier; preserve numerical and application assertions. |
-| [verify-virtual-friction.py](../../../../macOS/verify-virtual-friction.py) | custom | not_run | Pending baseline extension: run the original validator with a qualified ccx in a disposable directory; this material slice did not execute it. |
+| [verify-virtual-friction.py](../../../../macOS/verify-virtual-friction.py) | custom | not_run | Pending baseline extension: run the original validator with a qualified ccx in a disposable directory; this material slice did not execute it. Nov 19 pairing-diagnostic/context-menu extensions were reviewed/captured; this step slice does not execute them. |
 | [verify-automatic-virtual-friction.py](../../../../macOS/verify-automatic-virtual-friction.py) | custom | not_run | Pending baseline extension: requires an explicitly supplied interference PMX fixture and qualified solver. No default/private PMX was accessed for this slice. |
 | [verify-dialog-layout.py](../../../../macOS/verify-dialog-layout.py) | custom | not_run | Pending baseline extension: run the original resize validator; adapt control reachability and resize intent for browser qualification. |
+| [verify-assembly-names.py](../../../../macOS/verify-assembly-names.py) | custom | not_run | Pending current-reference baseline extension. Use the original validator in a disposable workspace with its declared native tools; provide any required PMX explicitly. Not executed by this node-set slice. |
+| [verify-assembly-sweeps.py](../../../../macOS/verify-assembly-sweeps.py) | custom | not_run | Pending current-reference baseline extension. Use the original validator in a disposable workspace with its declared native tools; provide any required PMX explicitly. Not executed by this node-set slice. |
+| [verify-bearing-contacts.py](../../../../macOS/verify-bearing-contacts.py) | custom | not_run | Pending current-reference baseline extension. Use the original validator in a disposable workspace with its declared native tools; provide any required PMX explicitly. Not executed by this node-set slice. |
+| [verify-steerer-preload.py](../../../../macOS/verify-steerer-preload.py) | custom | not_run | Pending current-reference baseline extension. Use the original validator in a disposable workspace with its declared native tools; provide any required PMX explicitly. Not executed by this node-set slice. Reviewed Nov 18 extension remains pending: FATLAB/Octave comparisons or steerer-direction regressions, respectively. The static INP slice did not execute these verifiers. |
 
 The JSON registry also records every declared switch/report condition and source SHA-256. A source hash identifies a reference input, not a production build, numerical qualification or pass.

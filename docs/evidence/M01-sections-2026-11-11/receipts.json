@@ -1,0 +1,95 @@
+[
+  {
+    "kind": "material.elastic.create/1",
+    "command": {
+      "operationId": "4d433a47-7af5-4b8a-9eb0-4ca71ea9769b",
+      "expectedRevision": 1,
+      "name": "OTHER",
+      "youngsModulus": 700,
+      "poissonsRatio": 0.2
+    },
+    "sourceRevision": 1,
+    "committedRevision": 2,
+    "sourceSha256": "9B94CC048F626C4594281A3AB5409D9BD5C50C38BEEC96F764CCBD6F470EF4C0",
+    "resultSha256": "6288E0A0F18935C24B5ADD8363CC9FC9E012436461796A475FBD19B67DCC116C",
+    "materialId": "ebc81b00-fbed-4809-b219-504aa195560a"
+  },
+  {
+    "kind": "section.solid.create/1",
+    "command": {
+      "operationId": "43f96333-409a-4c95-9880-6305d796fee0",
+      "expectedRevision": 2,
+      "name": "override",
+      "materialId": "ebc81b00-fbed-4809-b219-504aa195560a",
+      "regionType": "PartName",
+      "region": "Solid_part-1"
+    },
+    "sourceRevision": 2,
+    "committedRevision": 3,
+    "sourceSha256": "6288E0A0F18935C24B5ADD8363CC9FC9E012436461796A475FBD19B67DCC116C",
+    "resultSha256": "AD7F931B8561418C8516D49EFBC9A4A696D6042F1BE456F7E13FB26F604B4ABC",
+    "sectionId": "aadff079-4ca7-425b-9396-907d562b6d9c",
+    "materialId": "ebc81b00-fbed-4809-b219-504aa195560a"
+  },
+  {
+    "kind": "section.rename/1",
+    "command": {
+      "operationId": "d2a939ba-88f2-4c4f-b910-ae68d440feb4",
+      "expectedRevision": 3,
+      "sectionId": "aadff079-4ca7-425b-9396-907d562b6d9c",
+      "newName": "renamed"
+    },
+    "previousName": "override",
+    "sourceRevision": 3,
+    "committedRevision": 4,
+    "sourceSha256": "AD7F931B8561418C8516D49EFBC9A4A696D6042F1BE456F7E13FB26F604B4ABC",
+    "resultSha256": "C4025B841FD14BCA2FB771A32D1BD767115897382360400C12C2911957C689DD",
+    "sectionId": "aadff079-4ca7-425b-9396-907d562b6d9c"
+  },
+  {
+    "kind": "section.rename/1",
+    "command": {
+      "operationId": "eda48ff2-588f-463e-8a1f-0b1333933d36",
+      "expectedRevision": 4,
+      "sectionId": "aadff079-4ca7-425b-9396-907d562b6d9c",
+      "newName": "RENAMED"
+    },
+    "previousName": "renamed",
+    "sourceRevision": 4,
+    "committedRevision": 5,
+    "sourceSha256": "C4025B841FD14BCA2FB771A32D1BD767115897382360400C12C2911957C689DD",
+    "resultSha256": "2CC66F84AC5B0E79A2681637461080E78F575888A313526ED9CE32212FC03E92",
+    "sectionId": "aadff079-4ca7-425b-9396-907d562b6d9c"
+  },
+  {
+    "kind": "section.remove/1",
+    "command": {
+      "operationId": "889091da-b9da-4e5e-855f-ac14f96f77ea",
+      "expectedRevision": 7,
+      "sectionId": "aadff079-4ca7-425b-9396-907d562b6d9c"
+    },
+    "sectionName": "RENAMED",
+    "sourceRevision": 7,
+    "committedRevision": 8,
+    "sourceSha256": "2CC66F84AC5B0E79A2681637461080E78F575888A313526ED9CE32212FC03E92",
+    "resultSha256": "83F88C5E8B0C4C1AB8C7CBB1080D8DB79B5F7648B39419A72E3F67BB6C562CE4",
+    "sectionId": "aadff079-4ca7-425b-9396-907d562b6d9c"
+  },
+  {
+    "kind": "section.solid.create/1",
+    "command": {
+      "operationId": "0f45f00c-4532-41d3-b473-40a6bbe6a92b",
+      "expectedRevision": 8,
+      "name": "override",
+      "materialId": "6ac1d1fc-b2a5-4e1f-90eb-357f6fc2f440",
+      "regionType": "PartName",
+      "region": "Solid_part-1"
+    },
+    "sourceRevision": 8,
+    "committedRevision": 9,
+    "sourceSha256": "83F88C5E8B0C4C1AB8C7CBB1080D8DB79B5F7648B39419A72E3F67BB6C562CE4",
+    "resultSha256": "A2293DBD2A3624324A1F1E3BEFFEE0F8FEC7B7512E7B66D29C0558FCC1FF5FA6",
+    "sectionId": "1e9a7bac-813f-4beb-aa71-877cf82aa07e",
+    "materialId": "6ac1d1fc-b2a5-4e1f-90eb-357f6fc2f440"
+  }
+]

@@ -1,0 +1,22 @@
+{
+  "schema": "prepomac.surface-commands-evidence/1",
+  "qualificationPassed": true,
+  "rawExactParityPassed": true,
+  "definitionParityPassed": true,
+  "referenceIntegrityPassed": true,
+  "referenceDeviations": [],
+  "unexpectedDifferences": [],
+  "definitionCheckpoints": 8,
+  "negativeControlsDetected": 4,
+  "refusedNames": [
+    "left",
+    " SU_BAD ",
+    "Bad Name",
+    "Bad#",
+    "123"
+  ],
+  "unknownFaceRefused": true,
+  "recreatedIdIsNew": true,
+  "referenceSourceAndRuntimeDrift": [],
+  "claim": "Bounded explicit solid surfaces, reference-preserving rename/membership and unused removal/recreation. Traction precondition is prepared by the domain service. Full M01 and source-script parity remain open."
+}

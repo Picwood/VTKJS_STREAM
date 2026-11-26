@@ -1,0 +1,26 @@
+{
+  "milestoneComplete": false,
+  "desktopParityQualified": false,
+  "portableChecks": 3502,
+  "browserWorkflows": 5,
+  "httpPassed": true,
+  "implementationSha256": {
+    "portable/PrePoMax.Application/InpMeshImport.cs": "7ca1b607000ce7d064b4fdb47d8ce04a6966647f79cae54da001734e973ca883",
+    "portable/PrePoMax.Application/ProjectMeshImport.cs": "a03b0ab93c0f628e74076c102b84612a023a53f18d2b10039e6e9b754de82904",
+    "portable/PrePoMax.Web/Program.cs": "a698bb3a059e0252a0659da1f1e10b0f179db8844ccaffe76a3c4fc6a8874420",
+    "portable/tests/MeshIO.Characterization/InpImportChecks.cs": "d0c722c185b442a38aa48dec356ba9fb27dcdfcba0c239e6727122e9962088d7",
+    "portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs": "82272151bfb8a794652ddd2c8f753564ac5c9149b3f9237e985248823547c520",
+    "prototypes/VtkJsStreaming/src/client/src/workspace.ts": "ae3d6d5ab0ad82decba7c95b57e1e23ee6aaa6798d3c85dcc374a07b1ca28eb4",
+    "prototypes/VtkJsStreaming/src/client/workspace.html": "19ebe750ba6079ded1207fbbac7b74fda686c1247aeadab2ff2ee40f7872e720",
+    "prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts": "4539d6f433ee0a360601e39473c3a21e4fd7c71e160b905712ded97144a115d3",
+    "scripts/test-web-workspace.py": "0a5486615fee655e213a4aaddac649a28ccfa8da5663d6b7a7428102be78dffc"
+  },
+  "evidenceSha256": {
+    "domain.log": "b6d9f7a20227c9ec33902f095a9adfdc214ba352c18be55d399c5134aa7cfee8",
+    "client-build.log": "886cb919d49b7b84a7b1f64ab77ab597192b06735c4348243a76158e91ee796a",
+    "REPORT.md": "dfc24313239ba5065a8a0e64519c62132ebf1dec27df3e54976b74fa07a5a43f",
+    "http.log": "d30b09d09917770e45d738fd7b05b00af25073ba51cb1b6b837c966c398d4ed2",
+    "browser.log": "1d643c8a065e1ae322afae094854e79b008581631aa32f4e79ea0a5a07a13fdc",
+    "web-build.log": "2d727cfa1d1b6b03dbc96089bbce17d54be45b948cc2bbbef68470e524ff6012"
+  }
+}

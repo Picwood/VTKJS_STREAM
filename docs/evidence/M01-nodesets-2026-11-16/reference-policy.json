@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "differences": [],
+  "policy": "Renamed sets remain the target of their support/force references. Raw desktop differences remain in comparison.json."
+}

@@ -1,0 +1,53 @@
+{
+  "version": "3.0.0.0",
+  "startTime": "2026-11-17T11:15:05.4691135+01:00",
+  "endTime": "2026-11-17T11:15:32.2371628+01:00",
+  "durationSeconds": 26.7680493,
+  "exitCode": 0,
+  "exitStatus": "Ok",
+  "error": null,
+  "invocation": {
+    "arguments": "--noSettingsSave -f /home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/material-sections-abaqus.inp -u M_KG_S_C --script /home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_inp_analysis.py -g No -x Yes -w /home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/artifacts/parity/inp-analysis-2026-11-17-attempt3/material-sections-abaqus --report /home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/artifacts/parity/inp-analysis-2026-11-17-attempt3/material-sections-abaqus/reference-run.json --timeout 90",
+    "workDirectory": "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/artifacts/parity/inp-analysis-2026-11-17-attempt3/material-sections-abaqus",
+    "file": "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/material-sections-abaqus.inp",
+    "script": "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_inp_analysis.py",
+    "scriptArguments": null,
+    "save": null,
+    "journal": null,
+    "regenerationFile": null,
+    "parameters": null,
+    "parametersExport": null,
+    "unitSystem": "M_KG_S_C",
+    "rpc": "Off",
+    "showGui": "No",
+    "overwrite": "No",
+    "onPrompt": "Fail",
+    "timeoutSeconds": 90,
+    "settingsFile": null,
+    "settingsSaved": false
+  },
+  "commands": [
+    {
+      "name": "Clear",
+      "seconds": 0.0198712
+    },
+    {
+      "name": "Set new model properties",
+      "seconds": 0.0042138
+    },
+    {
+      "name": "Import file",
+      "seconds": 0.1508449
+    },
+    {
+      "name": "Run Python script",
+      "seconds": 0.1157184
+    }
+  ],
+  "messages": [],
+  "prompts": [],
+  "jobs": [],
+  "artifacts": [
+    "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/artifacts/parity/inp-analysis-2026-11-17-attempt3/material-sections-abaqus/reference.json.inp"
+  ]
+}

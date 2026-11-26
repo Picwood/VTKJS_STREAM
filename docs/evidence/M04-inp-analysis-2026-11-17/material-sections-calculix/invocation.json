@@ -1,0 +1,22 @@
+[
+  "xvfb-run",
+  "-a",
+  "/home/flopipo/prepomac/macOS/PrePoMax/bin/Release/net10.0/PrePoMax.com",
+  "--noSettingsSave",
+  "-f",
+  "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/material-sections-calculix.inp",
+  "-u",
+  "M_KG_S_C",
+  "--script",
+  "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_inp_analysis.py",
+  "-g",
+  "No",
+  "-x",
+  "Yes",
+  "-w",
+  "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/artifacts/parity/inp-analysis-2026-11-17-attempt3/material-sections-calculix",
+  "--report",
+  "/home/flopipo/prepomac/PERSONAL/Linux_Port_trial/VTKJS_STREAM/artifacts/parity/inp-analysis-2026-11-17-attempt3/material-sections-calculix/reference-run.json",
+  "--timeout",
+  "90"
+]

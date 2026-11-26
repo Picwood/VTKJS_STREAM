@@ -1,0 +1,68 @@
+[
+  {
+    "case": "wrong-created-material",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[1].sections[1].material",
+        "reference": "OTHER",
+        "candidate": "ELASTIC"
+      }
+    ]
+  },
+  {
+    "case": "wrong-created-elements",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[1].sections[1].elements[0]",
+        "reference": 1,
+        "candidate": 2
+      }
+    ]
+  },
+  {
+    "case": "rename-not-applied",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[2].sections[1].name",
+        "reference": "renamed",
+        "candidate": "override"
+      }
+    ]
+  },
+  {
+    "case": "removed-wrong-section",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[4].sections[0].name",
+        "reference": "solid-1",
+        "candidate": "RENAMED"
+      }
+    ]
+  },
+  {
+    "case": "accepted-refused-name",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.refusedCreateNames.Bad#",
+        "reference": true,
+        "candidate": false
+      }
+    ]
+  },
+  {
+    "case": "section-left-inactive",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[3].sections[1].active",
+        "reference": true,
+        "candidate": false
+      }
+    ]
+  }
+]

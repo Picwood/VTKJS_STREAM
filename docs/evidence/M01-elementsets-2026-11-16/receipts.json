@@ -1,0 +1,122 @@
+[
+  {
+    "kind": "elementset.create/1",
+    "command": {
+      "operationId": "4e9b8584-b803-4227-9f8b-03320c0ca96b",
+      "expectedRevision": 1,
+      "name": "ES_CASE",
+      "elementIds": "1,2"
+    },
+    "sourceRevision": 1,
+    "committedRevision": 2,
+    "sourceSha256": "FEC6F91339854675A73EF3695ECE8354FAF5B86CA783A3FFCB7B00C199C41D7F",
+    "resultSha256": "5E7254A0626F6E95A4969FDE4A233F02A3961371A9DC806E8664E62B4D3786C5",
+    "elementSetId": "4d18fa3d-d5a7-4d7b-9c69-be24453a11d4"
+  },
+  {
+    "kind": "elementset.update/1",
+    "command": {
+      "operationId": "ec70db78-2645-41cc-978f-2ce1382399b6",
+      "expectedRevision": 2,
+      "elementSetId": "4d18fa3d-d5a7-4d7b-9c69-be24453a11d4",
+      "newName": null,
+      "elementIds": "2"
+    },
+    "previousName": "ES_CASE",
+    "sourceRevision": 2,
+    "committedRevision": 3,
+    "sourceSha256": "5E7254A0626F6E95A4969FDE4A233F02A3961371A9DC806E8664E62B4D3786C5",
+    "resultSha256": "3F0A51D382705CE3FBE45EC3F650A2654D100A4A1980E7C8CF659D9BB131BC38",
+    "elementSetId": "4d18fa3d-d5a7-4d7b-9c69-be24453a11d4"
+  },
+  {
+    "kind": "elementset.update/1",
+    "command": {
+      "operationId": "73be4fab-a6ff-436e-b8ca-dc45ff916f6d",
+      "expectedRevision": 4,
+      "elementSetId": "4d18fa3d-d5a7-4d7b-9c69-be24453a11d4",
+      "newName": "ES_RENAMED",
+      "elementIds": null
+    },
+    "previousName": "ES_CASE",
+    "sourceRevision": 4,
+    "committedRevision": 5,
+    "sourceSha256": "949AFE9223FB96E9BDF84AE6A5CC1993D55D058D29127BEE04E2A8650C9252F2",
+    "resultSha256": "FDBC78D29DDD4B170E7B7331529C4D0AC2B419AA03D72482A792E32CCA99FAAF",
+    "elementSetId": "4d18fa3d-d5a7-4d7b-9c69-be24453a11d4"
+  },
+  {
+    "kind": "elementset.update/1",
+    "command": {
+      "operationId": "a4b5ec52-d713-4890-911d-14659ff04b1f",
+      "expectedRevision": 5,
+      "elementSetId": "4d18fa3d-d5a7-4d7b-9c69-be24453a11d4",
+      "newName": null,
+      "elementIds": "1"
+    },
+    "previousName": "ES_RENAMED",
+    "sourceRevision": 5,
+    "committedRevision": 6,
+    "sourceSha256": "FDBC78D29DDD4B170E7B7331529C4D0AC2B419AA03D72482A792E32CCA99FAAF",
+    "resultSha256": "4EEB5CCBAEB70B14C67946B12969516716C56844DE251EE66E397817680EEC4D",
+    "elementSetId": "4d18fa3d-d5a7-4d7b-9c69-be24453a11d4"
+  },
+  {
+    "kind": "elementset.create/1",
+    "command": {
+      "operationId": "4ac5b36f-077e-4f7d-a0e8-6f8eb0a11802",
+      "expectedRevision": 6,
+      "name": "ES_SPARE",
+      "elementIds": "2"
+    },
+    "sourceRevision": 6,
+    "committedRevision": 7,
+    "sourceSha256": "4EEB5CCBAEB70B14C67946B12969516716C56844DE251EE66E397817680EEC4D",
+    "resultSha256": "016831C575490A40B77EBE7659FF427CAD9BE413711BA8442EAA1BC746769DF8",
+    "elementSetId": "ca693606-fa20-4034-a30d-d6643048e94e"
+  },
+  {
+    "kind": "elementset.remove-unused/1",
+    "command": {
+      "operationId": "24623971-6fd3-4885-af86-78d5ba4c6781",
+      "expectedRevision": 7,
+      "elementSetId": "ca693606-fa20-4034-a30d-d6643048e94e"
+    },
+    "name": "ES_SPARE",
+    "sourceRevision": 7,
+    "committedRevision": 8,
+    "sourceSha256": "016831C575490A40B77EBE7659FF427CAD9BE413711BA8442EAA1BC746769DF8",
+    "resultSha256": "FCB3D55857EA0B48D5A2173BD14D25561C176998940B305EA126B7BCA2118B55",
+    "elementSetId": "ca693606-fa20-4034-a30d-d6643048e94e"
+  },
+  {
+    "kind": "elementset.create/1",
+    "command": {
+      "operationId": "073ad1c2-a7c2-4cb8-a9f2-1949f9885744",
+      "expectedRevision": 8,
+      "name": "ES_SPARE",
+      "elementIds": "1,2"
+    },
+    "sourceRevision": 8,
+    "committedRevision": 9,
+    "sourceSha256": "FCB3D55857EA0B48D5A2173BD14D25561C176998940B305EA126B7BCA2118B55",
+    "resultSha256": "B0D2B87E0421ABC289B5BC2F69DFB0654484A4268BCDC8907A0788BD42022FD2",
+    "elementSetId": "7e3120be-2a80-47be-8aab-f0e88749c742"
+  },
+  {
+    "kind": "elementset.update/1",
+    "command": {
+      "operationId": "70a2af4a-23d3-4969-88f6-105b67698909",
+      "expectedRevision": 9,
+      "elementSetId": "ad7ba124-23b2-4e51-979f-3748b8725b8d",
+      "newName": "ES_PARTS_RENAMED",
+      "elementIds": null
+    },
+    "previousName": "ES_PARTS",
+    "sourceRevision": 9,
+    "committedRevision": 10,
+    "sourceSha256": "B0D2B87E0421ABC289B5BC2F69DFB0654484A4268BCDC8907A0788BD42022FD2",
+    "resultSha256": "9A97BC5AC903BAC5909DD2AA61E05B2011E5F408B688396806C1D614F7CD97EF",
+    "elementSetId": "ad7ba124-23b2-4e51-979f-3748b8725b8d"
+  }
+]

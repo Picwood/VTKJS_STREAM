@@ -1,0 +1,46 @@
+[
+  {
+    "case": "wrong-faces",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[1].surfaces[0].faces[0]",
+        "reference": 12,
+        "candidate": 10
+      }
+    ]
+  },
+  {
+    "case": "dangling-traction",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[3].forces[0].region",
+        "reference": "SU_RENAMED",
+        "candidate": "SU_CASE"
+      }
+    ]
+  },
+  {
+    "case": "wrong-recreated-faces",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[7].surfaces[1].faces[0]",
+        "reference": 10,
+        "candidate": 11
+      }
+    ]
+  },
+  {
+    "case": "wrong-area",
+    "detected": true,
+    "differences": [
+      {
+        "path": "$.stages[0].surfaces[0].area",
+        "reference": 1.9999999999999991,
+        "candidate": 0
+      }
+    ]
+  }
+]

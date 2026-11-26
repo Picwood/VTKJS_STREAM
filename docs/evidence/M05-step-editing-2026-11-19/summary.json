@@ -1,0 +1,60 @@
+{
+  "qualificationPassed": true,
+  "stageComparisons": [
+    {
+      "stage": "initial",
+      "passed": true
+    },
+    {
+      "stage": "edited",
+      "passed": true
+    },
+    {
+      "stage": "added",
+      "passed": true
+    },
+    {
+      "stage": "independent",
+      "passed": true
+    },
+    {
+      "stage": "duplicated",
+      "passed": true
+    },
+    {
+      "stage": "inactive",
+      "passed": true
+    },
+    {
+      "stage": "reactivated",
+      "passed": true
+    },
+    {
+      "stage": "copied",
+      "passed": true
+    },
+    {
+      "stage": "empty",
+      "passed": true
+    },
+    {
+      "stage": "removed",
+      "passed": true
+    },
+    {
+      "stage": "direct",
+      "passed": true
+    }
+  ],
+  "negativeControlsDetected": 10,
+  "externalSolverCompared": true,
+  "referenceSourceAndRuntimeDrift": [],
+  "claim": "Bounded static step settings, copied/empty creation, independent duplication, activation, replacement of target supports/loads, removal and direct mode. Eleven exact desktop public-command domain/materialized mechanical-export checkpoints; raw reset/patch differences retained and all-node final U1 frames in three external-solver steps; numerical maxima .001/.002/.002. Initial desktop field/history outputs explicitly aligned to web import U/S requests with no history; raw import retained. Full step/analysis parity remains open.",
+  "domainChecks": 3840,
+  "browserWorkflows": 11,
+  "httpRegressionPassed": true,
+  "clientBuildPassed": true,
+  "artifacts": "artifacts/parity/step-editing-2026-11-19-qualified-final",
+  "referenceCapture": "artifacts/parity/reference-step-editing-2026-11-19/manifest.json",
+  "scopeNote": "Bounded static step settings and lifecycle. Prepared reference baseline aligns desktop import output requests to U/S with no histories; raw import retained. Exact model and materialized mechanical state; raw reset/patch differences retained. Linear final-frame external qualification only; full analysis/step parity remains open."
+}

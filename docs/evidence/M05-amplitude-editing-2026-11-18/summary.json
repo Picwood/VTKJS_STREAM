@@ -1,0 +1,58 @@
+{
+  "qualificationPassed": true,
+  "stageComparisons": [
+    {
+      "stage": "initial",
+      "passed": true
+    },
+    {
+      "stage": "created",
+      "passed": true
+    },
+    {
+      "stage": "support",
+      "passed": true
+    },
+    {
+      "stage": "force",
+      "passed": true
+    },
+    {
+      "stage": "assigned-all",
+      "passed": true
+    },
+    {
+      "stage": "edited",
+      "passed": true
+    },
+    {
+      "stage": "renamed",
+      "passed": true
+    },
+    {
+      "stage": "detached",
+      "passed": true
+    },
+    {
+      "stage": "reattached",
+      "passed": true
+    },
+    {
+      "stage": "removed-unused",
+      "passed": true
+    }
+  ],
+  "negativeControlsDetected": 7,
+  "externalSolverCompared": true,
+  "framesCompared": 12,
+  "referenceSourceAndRuntimeDrift": [],
+  "rawDesktopRenameMatches": false,
+  "claim": "Bounded tabular amplitude authoring and static node-set support/nodal-force assignment. Ten exact desktop command-oracle checkpoints including exported curves and materialized mechanical state; raw reset/patch differences are retained; reference rename requires explicit public-command link repair. Twelve emitted all-node U1 frames match between desktop/browser external CalculiX solves. No general analysis or Abaqus solver qualification.",
+  "domainChecks": 3806,
+  "browserWorkflows": 10,
+  "httpRegressionPassed": true,
+  "clientBuildPassed": true,
+  "artifacts": "artifacts/parity/amplitude-editing-2026-11-18-qualified",
+  "referenceCapture": "artifacts/parity/reference-amplitude-editing-2026-11-18/manifest.json",
+  "scopeNote": "Relative tabular curves and real 3D static node-set displacement/nodal-force assignments. Exact exported curve definitions and materialized mechanical states; raw reset/patch export differences and raw desktop rename mismatch retained. Full activation, typed IDs/replay, other curve/analysis/assignment families remain open."
+}

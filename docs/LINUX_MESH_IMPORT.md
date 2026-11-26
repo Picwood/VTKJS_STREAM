@@ -29,7 +29,10 @@ The bounded mesh-only reader accepts case-insensitive keywords and options:
 - `*HEADING` and `**` comments.
 - `*NODE`, optionally with an implicit NSET; finite coordinates, including
   Fortran D exponents. Missing Y/Z coordinates default to zero.
-- `*ELEMENT, TYPE=C3D4`, `C3D8` or `C3D8R`, optionally with an implicit ELSET.
+- `*ELEMENT, TYPE=C3D4`, `C3D8`, `C3D8R`, `C3D10`, `C3D15`, `C3D20` or `C3D20R`
+  (second-order types added 2026-11-11), optionally with an implicit ELSET.
+  Each element type becomes its own part. Linear wedges (`C3D6`) and pyramids
+  remain refused because the project format does not store them.
   Connectivity may continue over multiple lines. Sparse positive node and
   element IDs and reduced-integration formulation are preserved.
 - `*NSET` and `*ELSET` with numeric members, named-set references or `GENERATE` ranges.

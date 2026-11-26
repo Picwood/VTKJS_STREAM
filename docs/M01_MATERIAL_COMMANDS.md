@@ -12,8 +12,8 @@ material command receipts and the existing 21-snapshot undo/redo mechanism.
 The web host serializes access with its workspace gate and invalidates renderer
 state after an accepted publication or history move. Imports, result attachments
 and the other pilot editors use that same snapshot history. Elastic creation/editing, material rename, unused removal and solid-section
-assignment now have typed commands and receipts. Section targets still use names;
-stable entity IDs currently cover materials only.
+assignment now have typed commands and receipts. Sections have since gained their own
+stable IDs and typed commands; see [M01 section commands](M01_SECTION_COMMANDS.md).
 
 The browser material actions and compatibility `material-add`, `material-save`
 and `section-assign` actions all call this shared service. Existing CLI/desktop service callers of
@@ -90,7 +90,8 @@ Creation adds one constant isotropic elastic material with a new persistent ID.
 It rejects malformed names, surrounding spaces, case-insensitive collisions and
 invalid elastic values before publication. Names are not silently trimmed.
 Assignment resolves the material ID to its canonical name on an existing solid
-section. Section IDs and section rename are not part of this slice.
+section. Section IDs and section rename were added later by the
+[section slice](M01_SECTION_COMMANDS.md); assignment now also accepts `sectionId`.
 
 Removal is limited to unused materials. Typed section references are checked
 without regard to case; possible references in raw solver keywords also prevent
@@ -131,7 +132,9 @@ exact material-state comparisons and a separate reference-integrity check. It
 does not report full exact parity for assigned-material rename or modify the
 reference application to make the result pass.
 
-New editable PMAs use archive version **7**, with checksummed
+Material identity was introduced in archive version **7**; current output uses
+[v10 with material, section and region IDs](M01_ELEMENTSET_COMMANDS.md#persistence).
+The material map remains checksummed
 `material-identities.json` containing identity-schema version 1. The map must
 cover every material exactly once with unique nonempty IDs and canonical names.
 It is capped at 10,000 materials and 2 MiB. Unknown fields/versions, duplicate IDs,
@@ -139,7 +142,8 @@ missing entries and dangling names are rejected by project and scene readers.
 Version 1–6 archives remain readable: their material IDs derive deterministically
 from stored model metadata/mesh and material name, then persist on the next edit.
 Older portable binaries that only accept archive versions through 6 cannot open
-new version 7 output. PMX interoperability is unchanged and remains a separate gate.
+new version 7 output. Current saves use version 8, which adds section identities
+([section slice](M01_SECTION_COMMANDS.md)). PMX interoperability is unchanged and remains a separate gate.
 
 The edit, result-attachment and local-solver paths preserve IDs. Deletion removes
 the ID; recreating the name allocates a new ID. Undo restores the old ID from its

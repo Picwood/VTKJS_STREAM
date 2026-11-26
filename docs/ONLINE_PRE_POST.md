@@ -20,7 +20,13 @@ M01 has started with [shared material commands](M01_MATERIAL_COMMANDS.md):
 partial elastic edits, operation receipts, revision checks and retry-safe
 publication through the existing snapshot history. Materials now have persistent
 IDs and browser rename, including section-reference updates. Creation, solid-section
-assignment and unused removal also use typed commands and receipts. The milestone remains open.
+assignment and unused removal also use typed commands and receipts. Persistent section and node-set IDs/commands are also available; node-set edits
+retain typed references and support viewport membership selection. See the
+[node-set command contract](M01_NODESET_COMMANDS.md). Element sets now have the
+same persistent command lifecycle; see the [element-set contract](M01_ELEMENTSET_COMMANDS.md).
+Surfaces now also have persistent IDs, typed face membership/rename/unused-remove
+commands and undo/redo; see the [surface contract](M01_SURFACE_COMMANDS.md).
+The milestone remains open.
 
 ## Run the first slice
 
@@ -32,7 +38,10 @@ bash scripts/start-web-workspace.sh --build
 
 Open **http://localhost:5180**. Subsequent launches can omit `--build` when the
 sources have not changed. `PREPOMAX_WEB_PORT` selects another local port;
-`PREPOMAX_DOTNET` selects the .NET executable. Build prerequisites are .NET 10
+`PREPOMAX_DOTNET` selects the .NET executable. `PREPOMAX_WEB_WORK_ROOT` selects
+the workspace storage directory. It defaults to
+`$XDG_CACHE_HOME/prepomax/web-work` or `~/.cache/prepomax/web-work`.
+Build prerequisites are .NET 10
 and the Node/npm versions used by the existing VTK.js client. The launcher
 allows the existing .NET 8 renderer to use the installed newer Linux runtime.
 Neither GTK nor ActiViz is required by this web host.
@@ -47,23 +56,37 @@ Crash recovery, hosted identity and durable storage remain release gates.
 
 ## Implemented browser workflow
 
-1. Open a supported portable PMA, or import mesh-only INP, ASCII Medit MESH or
+1. Open a supported portable PMA, or import a flat CalculiX/Abaqus INP deck (supported mesh/material/solid-section import), ASCII Medit MESH or
    ASCII Gmsh MSH 2.2. For a mesh, supply the initial elastic modulus and Poisson
    ratio in a consistent unit system. The production importer creates solid
-   sections and a static step. Full INP analysis-deck import and arbitrary PMX
-   import are not supported by this pilot.
+   sections and a static step. Unsupported INP features are skipped with an import report. Supported elastic/density
+   tables and solid-section assignments are retained. Supported [static histories](M04_INP_STATIC_HISTORIES.md), displacement supports
+   and translational nodal forces also import, with inheritance and bounded OP
+   resets under explicit CalculiX/Abaqus rules. [Relative tabular amplitudes](M04_INP_AMPLITUDES.md)
+   retain curves, condition links and time-base propagation. Unsupported/incomplete history
+   blocks stop later dependent steps and remain reported.
+   Declared unsupported sections stay unassigned. Mesh-only sources use the entered
+   defaults. A single untransformed Abaqus instance is supported; more complex assemblies
+   and arbitrary PMX import remain unsupported. See [INP import behavior](WEB_INP_IMPORT.md).
 2. Navigate the production model hierarchy. Select a region object to request
    server-resolved node highlighting within existing preview limits. The tree
    preserves the [reference hierarchy](LINUX_MODEL_TREE_TARGET.md). Inspectable
    objects without web editors are identified as such.
 3. Create/edit/rename constant elastic materials, assign materials to existing
-   solid sections, remove unused materials, create explicit-ID node sets, create fixed supports, create/edit
-   nodal forces and add static steps. Force creation uses **force per node**.
+   solid sections, remove unused materials, create/rename/activate/remove solid
+   sections ([section commands](M01_SECTION_COMMANDS.md)), create and edit node sets, element sets
+   and element-face surfaces by [selecting on the mesh](WEB_MESH_SELECTION.md), create explicit-ID node sets, [create/edit/rename/remove fixed and
+   displacement/rotation supports](M05_SUPPORT_EDITING.md), create/edit
+   nodal forces and [edit static steps](M05_STEP_EDITING.md), including duplication,
+   activation and explicit condition copying. Force creation uses **force per node**.
    Existing supported surface-traction force components can also be edited.
-   Domain validation comes from the existing portable services. General
-   element-set/surface editing, full boundary editors, graphical set creation,
-   contacts, constraints, mesh append and the remaining native editors are not
-   yet exposed in the web UI.
+   Domain validation comes from the existing portable services. Local-coordinate/equation and non-node-set boundary editors, contacts,
+   constraints, mesh append and the remaining native editors are not yet exposed
+   in the web UI. Support amplitude links remain preserved. [Tabular amplitude editing and
+   assignment](M05_AMPLITUDE_EDITING.md) is available through the tree and Action
+   menu, with a live preview and guarded unused removal. Static step settings,
+   duplication/activation/removal and explicit condition copying are also available.
+   Durable storage and restart recovery remain the next release priority.
 4. Use Undo/Redo or download the current PMA. Each accepted edit changes the
    workspace revision and discards that revision's stale result payloads. Undo
    can restore a result-bearing snapshot. Concurrent stale-tab mutations fail
@@ -83,11 +106,29 @@ Crash recovery, hosted identity and durable storage remain release gates.
    DAT histories, animation, complex results or the entire renderer interaction
    surface.
 
-Uploads are limited to 64 MiB. PMA uploads additionally allow at most 16 ZIP
-entries and 128 MiB total expanded payload. Existing stricter importer and
-scene limits remain authoritative: mesh inputs are at most 32 MiB, with
-format-specific element/count limits. The pilot does not establish a large-model
-performance qualification.
+The local pilot accepts PMA uploads up to 1 GiB with up to 1.5 GiB of expanded
+payloads. Its PMA intake also checks a 2 GiB budget for the upload plus retained
+workspace archive history. Projects above 64 MiB on disk or 128 MiB expanded
+open for read-only geometry and result viewing. Large PMAs need a portable
+external mesh and either indexed binary results or no field results. They
+support project download and Undo. Editing, input export and attaching FRD
+belong to editable revisions. INP and FRD uploads allow up to 64 MiB. Other
+mesh imports have a 32 MiB limit and their own element and count bounds.
+
+The import shows upload progress and offers cancellation during validation.
+The host streams to private workspace files and accepts a revision after
+validating the archive, preparing geometry and indexing its binary results.
+The [brake browser qualification](large-model/BASELINE.md#large-pma-web-intake)
+covers the large archive path.
+
+Accepted read-only PMAs with eligible binary results can reuse the local
+prepared index on a fresh workspace upload. This cache survives host shutdown
+and checks the complete uploaded archive against the saved digest. The
+[web reopen benchmark](large-model/BASELINE.md#prepared-results-in-the-web-workspace)
+separates result preparation from the rest of the import.
+
+Read-only workspace data and unchanged scenes now reuse the current revision;
+see [large-mesh measurements and cache behavior](WEB_WORKSPACE_PERFORMANCE.md).
 
 ## Application boundaries
 
@@ -171,3 +212,5 @@ production build passes, all 98 existing client unit tests pass, all 2,892
 mesh/project characterization checks pass, the HTTP acceptance passes, and
 the Chromium browser workflow passes. The browser check also verifies no
 uncaught page errors and no horizontal overflow at a 390-pixel viewport.
+The 2026-11-11 section slice repeated these checks; its counts are in
+[M01 section commands](M01_SECTION_COMMANDS.md#verification).
