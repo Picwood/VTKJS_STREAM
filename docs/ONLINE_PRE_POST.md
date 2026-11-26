@@ -46,13 +46,16 @@ and the Node/npm versions used by the existing VTK.js client. The launcher
 allows the existing .NET 8 renderer to use the installed newer Linux runtime.
 Neither GTK nor ActiViz is required by this web host.
 
-This is a **local, bounded web pilot**, not a deployed online service. It listens
-only on loopback and validates the Host header. Workspaces are owned by an
-opaque HttpOnly, SameSite=Strict cookie; there are no user accounts yet. A
-workspace lasts eight hours, retains up to 21 project snapshots, and is deleted
-on normal server shutdown. There are at most eight workspaces per process.
-Download a PMA to retain work. Restarting the server starts fresh workspaces.
-Crash recovery, hosted identity and durable storage remain release gates.
+This is a **local, loopback durable workspace host**, not yet a public HTTPS internet deployment. It listens
+only on loopback and validates the Host header. Owners can either use the default
+durable local session or register/sign in with password-backed accounts to manage
+multiple isolated projects. Owners, hashed sessions, atomic project manifests,
+command receipts, tree selection and content-addressed artifacts persist across
+server restarts under `PREPOMAX_WEB_WORK_ROOT`. Graceful shutdown retires child
+renderer processes and transient scratch files without deleting committed work.
+Configurable quotas bound sessions, projects per owner, active renderers, upload/expanded
+sizes, retention history and per-owner disk usage. See [M02 durable workspaces](M02_DURABLE_WORKSPACES.md).
+Public HTTPS termination and external identity providers remain online deployment gates.
 
 ## Implemented browser workflow
 

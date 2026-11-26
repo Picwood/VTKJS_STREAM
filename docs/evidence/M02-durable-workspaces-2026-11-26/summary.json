@@ -1,0 +1,56 @@
+{
+  "milestone": "M02",
+  "date": "2026-11-26",
+  "cases": {
+    "M02-T01": "passed",
+    "M02-T02": "passed",
+    "M02-T03": "passed"
+  },
+  "qualificationPassed": true,
+  "portableChecks": {
+    "STL": 60,
+    "NCalc": 178,
+    "CaeGlobals": 794,
+    "CaeMesh": 1600,
+    "MeshIO": 4274,
+    "CaeJob": 29,
+    "CaeResults": 354,
+    "total": 7289
+  },
+  "clientUnitTests": {
+    "files": 28,
+    "tests": 107,
+    "passed": true
+  },
+  "clientBuildPassed": true,
+  "httpM02AcceptancePassed": true,
+  "httpWebRegressionPassed": true,
+  "browserWorkflows": {
+    "passed": 12,
+    "skipped": 1,
+    "failed": 0
+  },
+  "implementationSha256": {
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableStorageOptions.cs": "0b16e467bc2221f86811674a5864a0da101eff191742e0e4289a2de74c67540b",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableArtifactStore.cs": "ce95cebfd98f6c3ceba2333485d452545d69993065f7069a337c11a9b934a6a1",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableOwnerStore.cs": "406dc444728aec5de32c4b7376db6244c67361aa53e6509706e43143c06d8480",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableProjectStore.cs": "08a2cb816c92f1042a3f2cc73a3b498ad4fadc38dd7d1cfeed3d4083155cb476",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectCommandSession.cs": "4a5270a340e80527c2b9ddbb4fc8c0bc7bb966f433da400659879c5b9d9c49b1",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectResultSession.cs": "5e4feeea00acfff3cb36d7a8dcddb5c682e4f607f595e4ac0f1aa931a955ea7a",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectScene.cs": "201e9c14b3cba9d9141d01f9a3956084baecf07cded29537b6f0960d2cb81d26",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/RendererHost.cs": "f4ca6c689b73002128b99a64ffb77c2273a9854224fe2f3f34e7fee603492bb9",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/WorkspaceStore.cs": "a7e84de25770473ad6724c615ed8658311935ea4f818cb9cd83e0fbb6f285b66",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs": "28b7f8ae1fcb7cfe4301ed12258fe7a2ddc7573f08b0a678b2140f8e55e613b9",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs": "fde71990cb1d80702623d74ab95d46d56bf9187cd9a3322d232158c7e353aa02",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/workspace.html": "e2cbcde47b300242622dd7d9effd882a05cfaf0598b489b0f0520e2646277bbb",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.css": "db74bf1ef41d658f6ec5734b471008bb1c65ea61727b4bd19d2ef11bbfc00bae",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts": "3a3757e8badf7c5893a0afdbe063d32c60f129f8389bbae1c6a6663fecd33783",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/start-web-workspace.sh": "e5918f9a27174a2f3e4f5ef2bd8fb521ede5b237f4c8507e7103d086bb6ce823",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/DurableWorkspaceStoreChecks.cs": "0f4c0a80d956dfc606daaa189af86de88bcbef60768f09c0dc4e112167aa4a9a",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m02-durable-workspaces.py": "6cf5b03dd9f1d2b1c122328f3bad49cb14f147446b113c0da4c3af9cf65932ed",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m02-durable.spec.mts": "d73fa2a691576005572bb8f74f492aebcd03a2d5d074ae19b2ea1ba65db8ccc1",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M02_DURABLE_WORKSPACES.md": "ba8e0bbf013a3662078957d878a36ec20dca18203c2fb14d3718dd452f72b4d2"
+  },
+  "reportSha256": "9260a476a224590d0afc6de3c27c9c0e47a7692306c74962c92718a53d06d432",
+  "scopeNote": "All M02-T01, M02-T02 and M02-T03 acceptance criteria pass on the local loopback host with durable storage, password-backed multi-owner auth, multi-project isolation, managed artifacts, crash recovery, safe GC and configurable quotas. M02 milestone completion remains gated in plan.json on upstream M01 completion; public internet deployment still requires external HTTPS termination."
+}

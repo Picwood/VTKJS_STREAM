@@ -1,8 +1,8 @@
 # Prepomac parity acceptance catalogue
 
-Generated from [parity/plan.json](parity/plan.json), updated 2026-11-19. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
+Generated from [parity/plan.json](parity/plan.json), updated 2026-11-26. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
 
-**53 acceptance cases** (6 in_progress, 1 passed, 46 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
+**53 acceptance cases** (6 in_progress, 4 passed, 43 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
 
 Implementation order, release gates, comparison rules, numerical thresholds and evidence requirements are in the [roadmap](PREPOMAC_IMPLEMENTATION_ROADMAP.md). Cases with `web_only` reference mode cover online behavior absent from desktop Prepomac. `mixed` cases retain desktop semantics and add an explicitly adapted hosted/native boundary.
 
@@ -106,11 +106,11 @@ Evidence: [REPORT.md](evidence/M01-material-2026-11-06/REPORT.md), [summary.json
 
 ## M02 — Durable owned workspaces and artifact lifecycle
 
-Milestone prerequisites: M01. Status: **planned**.
+Milestone prerequisites: M01. Status: **in_progress**.
 
 ### M02-T01 — Durable revisions, restart and artifact recovery
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `web_only`.
+Status: **passed**. Policy: `exact-domain`. Reference mode: `web_only`.
 
 References: [test-web-workspace.py](../scripts/test-web-workspace.py), [ProjectServiceChecks.cs](../portable/tests/MeshIO.Characterization/ProjectServiceChecks.cs).
 
@@ -120,13 +120,15 @@ Fixtures: Two saved projects with revisions and referenced source/result files; 
 2. Crash before/after atomic revision publication exposes either the old complete revision or the new complete revision, never a mixture.
 3. Download/reopen produces the same semantic model and result association; garbage collection never deletes a referenced revision/artifact.
 
-Durable multi-user service behavior has no direct desktop-equivalent test; desktop project preservation remains the semantic reference.
+Durable multi-user service behavior has no direct desktop-equivalent test; desktop project preservation remains the semantic reference. Qualified 2026-11-26 across SIGTERM restart, SIGKILL crash, interrupted manifest/staging recovery, cross-restart idempotent retries, persisted tree selection, managed artifacts and safe GC.
 
-Evidence: none recorded.
+Implementation: [DurableStorageOptions.cs](../portable/PrePoMax.Application/DurableStorageOptions.cs), [DurableArtifactStore.cs](../portable/PrePoMax.Application/DurableArtifactStore.cs), [DurableOwnerStore.cs](../portable/PrePoMax.Application/DurableOwnerStore.cs), [DurableProjectStore.cs](../portable/PrePoMax.Application/DurableProjectStore.cs), [ProjectCommandSession.cs](../portable/PrePoMax.Application/ProjectCommandSession.cs), [ProjectResultSession.cs](../portable/PrePoMax.Application/ProjectResultSession.cs), [ProjectScene.cs](../portable/PrePoMax.Application/ProjectScene.cs), [RendererHost.cs](../portable/PrePoMax.Application/RendererHost.cs), [WorkspaceStore.cs](../portable/PrePoMax.Web/WorkspaceStore.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workspace.css](../prototypes/VtkJsStreaming/src/client/src/workspace.css), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [start-web-workspace.sh](../scripts/start-web-workspace.sh), [DurableWorkspaceStoreChecks.cs](../portable/tests/MeshIO.Characterization/DurableWorkspaceStoreChecks.cs), [test-m02-durable-workspaces.py](../scripts/test-m02-durable-workspaces.py), [m02-durable.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m02-durable.spec.mts), [M02_DURABLE_WORKSPACES.md](M02_DURABLE_WORKSPACES.md).
+
+Evidence: [REPORT.md](evidence/M02-durable-workspaces-2026-11-26/REPORT.md), [summary.json](evidence/M02-durable-workspaces-2026-11-26/summary.json).
 
 ### M02-T02 — Ownership and every artifact/resource access boundary
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `web_only`.
+Status: **passed**. Policy: `exact-domain`. Reference mode: `web_only`.
 
 References: [test-web-workspace.py](../scripts/test-web-workspace.py).
 
@@ -136,13 +138,15 @@ Fixtures: Two authenticated owners, two projects per owner, anonymous and expire
 2. Stale revisions, CSRF, wrong-origin requests and expired credentials are rejected without mutation.
 3. Renderer host credentials and private filesystem paths are absent from browser payloads, URLs and error bodies.
 
-This is an online release requirement, not a claim that desktop Prepomac has multi-user ownership.
+This is an online release requirement, not a claim that desktop Prepomac has multi-user ownership. Qualified 2026-11-26 across two authenticated PBKDF2-backed owners, two projects each, anonymous/revoked/TTL-expired sessions, cross-owner 401/404 denial, CSRF/Origin/Host/If-Match guards and zero path/secret leakage.
 
-Evidence: none recorded.
+Implementation: [DurableStorageOptions.cs](../portable/PrePoMax.Application/DurableStorageOptions.cs), [DurableArtifactStore.cs](../portable/PrePoMax.Application/DurableArtifactStore.cs), [DurableOwnerStore.cs](../portable/PrePoMax.Application/DurableOwnerStore.cs), [DurableProjectStore.cs](../portable/PrePoMax.Application/DurableProjectStore.cs), [ProjectCommandSession.cs](../portable/PrePoMax.Application/ProjectCommandSession.cs), [ProjectResultSession.cs](../portable/PrePoMax.Application/ProjectResultSession.cs), [ProjectScene.cs](../portable/PrePoMax.Application/ProjectScene.cs), [RendererHost.cs](../portable/PrePoMax.Application/RendererHost.cs), [WorkspaceStore.cs](../portable/PrePoMax.Web/WorkspaceStore.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workspace.css](../prototypes/VtkJsStreaming/src/client/src/workspace.css), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [start-web-workspace.sh](../scripts/start-web-workspace.sh), [DurableWorkspaceStoreChecks.cs](../portable/tests/MeshIO.Characterization/DurableWorkspaceStoreChecks.cs), [test-m02-durable-workspaces.py](../scripts/test-m02-durable-workspaces.py), [m02-durable.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m02-durable.spec.mts), [M02_DURABLE_WORKSPACES.md](M02_DURABLE_WORKSPACES.md).
+
+Evidence: [REPORT.md](evidence/M02-durable-workspaces-2026-11-26/REPORT.md), [summary.json](evidence/M02-durable-workspaces-2026-11-26/summary.json).
 
 ### M02-T03 — Admission, cancellation and cleanup
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `web_only`.
+Status: **passed**. Policy: `exact-domain`. Reference mode: `web_only`.
 
 References: [test-web-workspace.py](../scripts/test-web-workspace.py), [ProjectServiceChecks.cs](../portable/tests/MeshIO.Characterization/ProjectServiceChecks.cs).
 
@@ -152,9 +156,11 @@ Fixtures: Oversize/expanded uploads, abandoned sessions, full workspace pool, ca
 2. Cancellation/timeout reports its actual outcome, terminates owned work and preserves the last committed project.
 3. Reconnect and retry are idempotent or use explicit new operation IDs; leaked processes/files and cross-project result caches are detected.
 
-Use small deterministic resource-limit fixtures; large-model qualification is a separate case.
+Use small deterministic resource-limit fixtures; large-model qualification is a separate case. Qualified 2026-11-26 across configured upload/expanded/owner-disk/project/session-pool/renderer/retention quotas, mid-stream cancelled upload cleanup, per-project isolated result caches and zero leaked renderer processes.
 
-Evidence: none recorded.
+Implementation: [DurableStorageOptions.cs](../portable/PrePoMax.Application/DurableStorageOptions.cs), [DurableArtifactStore.cs](../portable/PrePoMax.Application/DurableArtifactStore.cs), [DurableOwnerStore.cs](../portable/PrePoMax.Application/DurableOwnerStore.cs), [DurableProjectStore.cs](../portable/PrePoMax.Application/DurableProjectStore.cs), [ProjectCommandSession.cs](../portable/PrePoMax.Application/ProjectCommandSession.cs), [ProjectResultSession.cs](../portable/PrePoMax.Application/ProjectResultSession.cs), [ProjectScene.cs](../portable/PrePoMax.Application/ProjectScene.cs), [RendererHost.cs](../portable/PrePoMax.Application/RendererHost.cs), [WorkspaceStore.cs](../portable/PrePoMax.Web/WorkspaceStore.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workspace.css](../prototypes/VtkJsStreaming/src/client/src/workspace.css), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [start-web-workspace.sh](../scripts/start-web-workspace.sh), [DurableWorkspaceStoreChecks.cs](../portable/tests/MeshIO.Characterization/DurableWorkspaceStoreChecks.cs), [test-m02-durable-workspaces.py](../scripts/test-m02-durable-workspaces.py), [m02-durable.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m02-durable.spec.mts), [M02_DURABLE_WORKSPACES.md](M02_DURABLE_WORKSPACES.md).
+
+Evidence: [REPORT.md](evidence/M02-durable-workspaces-2026-11-26/REPORT.md), [summary.json](evidence/M02-durable-workspaces-2026-11-26/summary.json).
 
 ## M03 — Model tree, viewport selection and interaction
 

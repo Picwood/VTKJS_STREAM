@@ -180,6 +180,13 @@ or fail before publication. No silent dropping of unknown definitions.
 
 ### M02 — Durable ownership and managed artifacts
 
+**Execution (2026-11-26):** M02 (`M02-T01`, `M02-T02`, `M02-T03`) is implemented and
+[qualified](evidence/M02-durable-workspaces-2026-11-26/REPORT.md). See
+[M02 durable workspaces](M02_DURABLE_WORKSPACES.md) for the storage layout, owner/session
+authentication, multi-project API, managed artifacts, crash recovery, safe garbage
+collection and configurable quotas. Public HTTPS termination remains a deployment gate
+for R1 external access.
+
 1. Replace temporary cookie-only storage with authenticated project ownership,
    durable revisions, artifact metadata and explicit retention/deletion rules.
 2. Store geometry, distributions, material libraries, FRD/DAT and tool inputs by

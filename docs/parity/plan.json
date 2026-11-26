@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-19",
+  "updated": "2026-11-26",
   "path_base": "repository-root",
   "scope": "Prepomac functional parity in the browser; external solving for release 1.",
   "claim": "Planning registry. Mapping a reference source is not evidence that its assertions have passed against the web implementation.",
@@ -108,8 +108,11 @@
         "M01"
       ],
       "stream": "foundation",
-      "status": "planned",
-      "completion_evidence": []
+      "status": "in_progress",
+      "completion_evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M02-durable-workspaces-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M02-durable-workspaces-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M03",
@@ -527,7 +530,7 @@
       "id": "M02-T01",
       "milestone": "M02",
       "title": "Durable revisions, restart and artifact recovery",
-      "status": "planned",
+      "status": "passed",
       "reference_mode": "web_only",
       "reference_paths": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
@@ -548,15 +551,38 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "Durable multi-user service behavior has no direct desktop-equivalent test; desktop project preservation remains the semantic reference.",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Durable multi-user service behavior has no direct desktop-equivalent test; desktop project preservation remains the semantic reference. Qualified 2026-11-26 across SIGTERM restart, SIGKILL crash, interrupted manifest/staging recovery, cross-restart idempotent retries, persisted tree selection, managed artifacts and safe GC.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableStorageOptions.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableArtifactStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableOwnerStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableProjectStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectCommandSession.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectResultSession.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectScene.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/RendererHost.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/WorkspaceStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/workspace.html",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.css",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/start-web-workspace.sh",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/DurableWorkspaceStoreChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m02-durable-workspaces.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m02-durable.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M02_DURABLE_WORKSPACES.md"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M02-durable-workspaces-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M02-durable-workspaces-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M02-T02",
       "milestone": "M02",
       "title": "Ownership and every artifact/resource access boundary",
-      "status": "planned",
+      "status": "passed",
       "reference_mode": "web_only",
       "reference_paths": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py"
@@ -576,15 +602,38 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "This is an online release requirement, not a claim that desktop Prepomac has multi-user ownership.",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "This is an online release requirement, not a claim that desktop Prepomac has multi-user ownership. Qualified 2026-11-26 across two authenticated PBKDF2-backed owners, two projects each, anonymous/revoked/TTL-expired sessions, cross-owner 401/404 denial, CSRF/Origin/Host/If-Match guards and zero path/secret leakage.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableStorageOptions.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableArtifactStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableOwnerStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableProjectStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectCommandSession.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectResultSession.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectScene.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/RendererHost.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/WorkspaceStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/workspace.html",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.css",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/start-web-workspace.sh",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/DurableWorkspaceStoreChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m02-durable-workspaces.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m02-durable.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M02_DURABLE_WORKSPACES.md"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M02-durable-workspaces-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M02-durable-workspaces-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M02-T03",
       "milestone": "M02",
       "title": "Admission, cancellation and cleanup",
-      "status": "planned",
+      "status": "passed",
       "reference_mode": "web_only",
       "reference_paths": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
@@ -605,9 +654,32 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "Use small deterministic resource-limit fixtures; large-model qualification is a separate case.",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Use small deterministic resource-limit fixtures; large-model qualification is a separate case. Qualified 2026-11-26 across configured upload/expanded/owner-disk/project/session-pool/renderer/retention quotas, mid-stream cancelled upload cleanup, per-project isolated result caches and zero leaked renderer processes.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableStorageOptions.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableArtifactStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableOwnerStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableProjectStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectCommandSession.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectResultSession.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectScene.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/RendererHost.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/WorkspaceStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/workspace.html",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.css",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/start-web-workspace.sh",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/DurableWorkspaceStoreChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m02-durable-workspaces.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m02-durable.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M02_DURABLE_WORKSPACES.md"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M02-durable-workspaces-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M02-durable-workspaces-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M03-T01",
@@ -1730,7 +1802,7 @@
         "Compare the expected outputs, save/reopen and failure behavior; retain both runs and diffs."
       ],
       "expected": [
-        "Match individual range assignment/conflict rejection, unassigned gray and 0–100% legend while physical values remain unchanged.",
+        "Match individual range assignment/conflict rejection, unassigned gray and 0\u2013100% legend while physical values remain unchanged.",
         "Persist modes/ranges across components/increments/reopen; verify actual pixels on a recorded physical GPU before visual qualification.",
         "Local extrema match connected-threshold regions, lowest-ID plateau tie-break, tolerance, count limit and visible-part filtering."
       ],
