@@ -11,7 +11,9 @@ public enum ForceLoadCreationKind { ConcentratedForce, SurfaceTraction }
 /// <summary>Creates nodal forces or total-force surface tractions and edits existing force components.</summary>
 public static class ProjectLoads
 {
-    public static ForceLoad[] List(string path) => StaticProjectArchive.Open(path).Model.StepCollection.StepsList
+    public static ForceLoad[] List(string path) => List(StaticProjectArchive.Open(path).Model);
+
+    public static ForceLoad[] List(FeModel model) => model.StepCollection.StepsList
         .SelectMany(step => step.Loads.Values.Where(load => load is CLoad or STLoad)
             .Select(load => Describe(step.Name, load))).ToArray();
 

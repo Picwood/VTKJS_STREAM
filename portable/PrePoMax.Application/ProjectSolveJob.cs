@@ -65,7 +65,8 @@ public sealed class ProjectSolveJob
             // Atomic archive publication is the commit point; cancellation after this point
             // does not turn a successfully published result into a cancelled job.
             StaticProjectArchive.Save(output, _project.Model, frd, dat, geometrySource: _project.GeometrySource,
-                materialIdentities: _project.MaterialIdentities);
+                materialIdentities: _project.MaterialIdentities, sectionIdentities: _project.SectionIdentities,
+                nodeSetIdentities: _project.NodeSetIdentities, elementSetIdentities: _project.ElementSetIdentities, surfaceIdentities: _project.SurfaceIdentities);
             return Complete(ProjectSolveStatus.Succeeded, output, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

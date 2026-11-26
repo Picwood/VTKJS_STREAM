@@ -77,7 +77,9 @@ internal static class ProjectStepChecks
                   duplicates[1].SolverType == original.SolverType && duplicates[1].OutputFrequency == original.OutputFrequency,
                 "duplicate appends a full independent step including output requests and solver settings");
             string edited = Path.Combine(root, "edited.pma");
-            ProjectSteps.SaveCopy(duplicate, edited, "load-1", settings with { Name = "renamed", IncrementationType = IncrementationTypeEnum.Direct });
+            string prepared = Path.Combine(root, "prepared.pma");
+            ProjectSteps.SaveCopy(duplicate, prepared, "load-copy", new("load-copy", Nlgeom: true));
+            ProjectSteps.SaveCopy(prepared, edited, "load-1", settings with { Name = "renamed", IncrementationType = IncrementationTypeEnum.Direct });
             var editedSteps = StaticProjectArchive.Open(edited).Model.StepCollection.StepsList;
             var editedFirst = (StaticStep)editedSteps[0];
             check(editedFirst.Name == "renamed" && editedFirst.Direct && editedFirst.IncrementationType == IncrementationTypeEnum.Direct &&
@@ -111,7 +113,7 @@ internal static class ProjectStepChecks
             {
                 settings with { Name = " " }, settings with { Name = "LOAD-1" }, settings with { Name = "bad\nname" },
                 settings with { TimePeriod = double.NaN }, settings with { InitialTimeIncrement = 3 },
-                settings with { MinTimeIncrement = 1 }, settings with { MaxTimeIncrement = .25 },
+                settings with { MinTimeIncrement = 3 }, settings with { MaxTimeIncrement = 0 },
                 settings with { MaxIncrements = 0 }, settings with { MaxIncrements = 1000001 },
                 settings with { IncrementationType = (IncrementationTypeEnum)99 }
             })

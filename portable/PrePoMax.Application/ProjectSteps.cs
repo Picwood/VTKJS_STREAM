@@ -1,4 +1,5 @@
 using CaeModel;
+using CaeGlobals;
 using System.Text.Json.Serialization;
 using PrePoMax.Persistence;
 
@@ -8,26 +9,30 @@ public sealed record StaticStepSettings(string Name, bool Nlgeom = false,
     [property: JsonConverter(typeof(JsonStringEnumConverter<IncrementationTypeEnum>))]
     IncrementationTypeEnum IncrementationType = IncrementationTypeEnum.Default,
     double TimePeriod = 1, double InitialTimeIncrement = 1, double MinTimeIncrement = 1e-5,
-    double MaxTimeIncrement = 1e30, int MaxIncrements = 100);
+    double MaxTimeIncrement = 1e30, int MaxIncrements = 100, string? SolverType = null, int? OutputFrequency = null);
 public sealed record StepEditorData(StaticStepSummary[] Steps, string? EditingError);
 public sealed record StaticStepSummary(string Name, bool Active, bool Nlgeom, string IncrementationType,
     double TimePeriod, double InitialTimeIncrement, double MinTimeIncrement, double MaxTimeIncrement,
-    int MaxIncrements, int Boundaries, int Loads, int FieldOutputs, int HistoryOutputs);
+    int MaxIncrements, int Boundaries, int Loads, int FieldOutputs, int HistoryOutputs,
+    string SolverType, int OutputFrequency, bool RunAnalysis);
 
 /// <summary>Original static-step operations on the supported editable model, saved as a new project.</summary>
 public static class ProjectSteps
 {
     public static StaticStepSummary[] List(string path) => Read(path).Steps;
 
-    public static StepEditorData Read(string path)
+    public static StaticStepSummary[] List(FeModel model) => Read(model).Steps;
+
+    public static StepEditorData Read(string path) => Read(StaticProjectArchive.Open(path).Model);
+
+    public static StepEditorData Read(FeModel model)
     {
-        var project = StaticProjectArchive.Open(path);
-        var steps = project.Model.StepCollection.StepsList.OfType<StaticStep>()
+        var steps = model.StepCollection.StepsList.OfType<StaticStep>()
             .Select(step => new StaticStepSummary(step.Name, step.Active, step.Nlgeom,
                 step.IncrementationType.ToString(), step.TimePeriod, step.InitialTimeIncrement, step.MinTimeIncrement,
                 step.MaxTimeIncrement, step.MaxIncrements, step.BoundaryConditions.Count, step.Loads.Count,
-                step.FieldOutputs.Count, step.HistoryOutputs.Count)).ToArray();
-        return new(steps, EditingError(project.Model));
+                step.FieldOutputs.Count, step.HistoryOutputs.Count, step.SolverType.ToString(), step.OutputFrequency, step.RunAnalysis)).ToArray();
+        return new(steps, EditingError(model));
     }
 
     private static string? EditingError(FeModel model) => model.CalculixUserKeywords?.Count > 0
@@ -50,6 +55,7 @@ public static class ProjectSteps
             foreach (var load in independent.Loads.Values) step.AddLoad(load);
         }
         project.Model.StepCollection.AddStep(step);
+        ValidateSequence(project);
         ProjectEdits.SaveNew(destination, project);
     }
 
@@ -60,6 +66,7 @@ public static class ProjectSteps
         var step = Find(project, stepName);
         Unique(project, settings.Name, step);
         Configure(step, settings);
+        ValidateSequence(project);
         ProjectEdits.SaveNew(destination, project);
     }
 
@@ -71,6 +78,7 @@ public static class ProjectSteps
         var duplicate = StaticModelMetadata.CopyStaticStep(Find(project, stepName));
         duplicate.Name = newName;
         project.Model.StepCollection.AddStep(duplicate);
+        ValidateSequence(project);
         ProjectEdits.SaveNew(destination, project);
     }
 
@@ -78,6 +86,7 @@ public static class ProjectSteps
     {
         var project = Editable(source);
         Find(project, stepName).Active = active;
+        ValidateSequence(project);
         ProjectEdits.SaveNew(destination, project);
     }
 
@@ -87,7 +96,32 @@ public static class ProjectSteps
         var step = Find(project, stepName);
         project.Model.StepCollection.RemoveStep(step.Name);
         // Named mesh regions may be shared with other steps; do not remove them with this step.
+        ValidateSequence(project);
         ProjectEdits.SaveNew(destination, project);
+    }
+
+    /// <summary>Replace only target supports/loads, preserving its controls and output requests.</summary>
+    public static void CopyConditionsCopy(string source, string destination, string sourceStep, string targetStep)
+    {
+        var project = Editable(source);
+        var from = Find(project, sourceStep); var target = Find(project, targetStep);
+        if (ReferenceEquals(from, target)) throw new ArgumentException("Choose different source and target steps.");
+        var copy = StaticModelMetadata.CopyStaticStep(from);
+        target.BoundaryConditions.Clear(); target.Loads.Clear();
+        foreach (var boundary in copy.BoundaryConditions.Values) target.AddBoundaryCondition(boundary);
+        foreach (var load in copy.Loads.Values) target.AddLoad(load);
+        ValidateSequence(project);
+        ProjectEdits.SaveNew(destination, project);
+    }
+
+    private static void ValidateSequence(ReopenedStaticProject project)
+    {
+        bool nonlinear = false;
+        foreach (var step in project.Model.StepCollection.StepsList.OfType<StaticStep>().Where(step => step.Active))
+        {
+            if (nonlinear && !step.Nlgeom) throw new NotSupportedException("Turning NLGEOM off after an active nonlinear step cannot be exported faithfully; keep later active steps nonlinear.");
+            nonlinear |= step.Nlgeom;
+        }
     }
 
     private static ReopenedStaticProject Editable(string path)
@@ -112,7 +146,7 @@ public static class ProjectSteps
 
     private static void ValidateName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name) || name != name.Trim() || name.Length > 128 || name.Any(char.IsControl))
+        if (string.IsNullOrWhiteSpace(name) || name != name.Trim() || name.Length > 128 || name.Any(char.IsControl) || !NamedClass.CheckName(name, null))
             throw new ArgumentException("Enter a step name of 1–128 characters without surrounding whitespace or control characters.");
     }
 
@@ -122,9 +156,11 @@ public static class ProjectSteps
         if (!Enum.IsDefined(settings.IncrementationType) || settings.MaxIncrements is < 1 or > 1000000 ||
             !new[] { settings.TimePeriod, settings.InitialTimeIncrement, settings.MinTimeIncrement, settings.MaxTimeIncrement }
                 .All(value => double.IsFinite(value) && value > 0) ||
-            settings.MinTimeIncrement > settings.InitialTimeIncrement ||
-            settings.InitialTimeIncrement > settings.MaxTimeIncrement || settings.InitialTimeIncrement > settings.TimePeriod)
-            throw new ArgumentException("Use finite positive times, min ≤ initial ≤ max, initial ≤ period, and 1–1,000,000 increments.");
+            settings.IncrementationType != IncrementationTypeEnum.Default && settings.InitialTimeIncrement > settings.TimePeriod ||
+            settings.IncrementationType == IncrementationTypeEnum.Automatic && settings.MinTimeIncrement > settings.TimePeriod ||
+            settings.SolverType != null && (!Enum.TryParse<SolverTypeEnum>(settings.SolverType, out var solver) || !Enum.IsDefined(solver)) ||
+            settings.OutputFrequency is int frequency && frequency != int.MinValue && (frequency < 0 || frequency > 1000000))
+            throw new ArgumentException("Use positive finite times, used initial/minimum increments no greater than the period, and valid solver/frequency settings.");
     }
 
     private static void Configure(StaticStep step, StaticStepSettings settings)
@@ -138,5 +174,7 @@ public static class ProjectSteps
         step.MaxTimeIncrement = settings.MaxTimeIncrement;
         step.MinTimeIncrement = settings.MinTimeIncrement;
         step.InitialTimeIncrement = settings.InitialTimeIncrement;
+        if (settings.SolverType != null) step.SolverType = Enum.Parse<SolverTypeEnum>(settings.SolverType);
+        if (settings.OutputFrequency != null) step.OutputFrequency = settings.OutputFrequency.Value;
     }
 }

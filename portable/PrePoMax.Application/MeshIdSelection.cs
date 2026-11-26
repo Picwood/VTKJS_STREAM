@@ -5,9 +5,9 @@ namespace PrePoMax.Application;
 internal static class MeshIdSelection
 {
     internal const int MaxExpression = 60000;
-    internal static int[] Parse(string expression, string entity)
+    internal static int[] Parse(string expression, string entity, int maximumCharacters = MaxExpression)
     {
-        if (expression.Length > MaxExpression) throw new ArgumentException("Use at most 60000 characters of IDs/ranges.");
+        if (expression.Length > maximumCharacters) throw new ArgumentException($"Use at most {maximumCharacters} characters of IDs/ranges.");
         var ids = new HashSet<int>();
         int expanded = 0;
         int Positive(string token) => int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out int value) && value > 0

@@ -34,8 +34,10 @@ public static partial class ProjectSurfaces
     }
 
     public static SurfaceEditorData Read(string path, string? name = null)
+        => Read(PrePoMax.Persistence.StaticProjectArchive.Open(path).Model, name);
+
+    public static SurfaceEditorData Read(FeModel model, string? name = null)
     {
-        var model = PrePoMax.Persistence.StaticProjectArchive.Open(path).Model;
         var mesh = model.Mesh;
         var references = ProjectRegionReferences.Collect(model, RegionTypeEnum.SurfaceName);
         var selected = name == null ? null : Find(model, name);
@@ -79,6 +81,8 @@ public static partial class ProjectSurfaces
         var uses = ProjectRegionReferences.Collect(model, RegionTypeEnum.SurfaceName).GetValueOrDefault(previous.Name) ?? [];
         model.Mesh.Surfaces.Replace(previous.Name, replacement.Name, replacement);
         foreach (var use in uses) use.Rename(replacement.Name);
+        project = project with { SurfaceIdentities = project.SurfaceIdentities.Select(item =>
+            item.Name == previous.Name ? item with { Name = replacement.Name } : item).ToArray() };
         // Backing regions may be shared or user-owned. Retain them until ownership is persisted.
         ProjectEdits.SaveNew(destination, project);
     }
@@ -94,7 +98,7 @@ public static partial class ProjectSurfaces
         if (previous.Type == FeSurfaceType.Element) duplicate = Build(model.Mesh, newName, Faces(model.Mesh, previous));
         else
         {
-            string nodes = AddNodes(model.Mesh, model.Mesh.NodeSets[previous.NodeSetName].Labels);
+            string nodes = AddNodes(model.Mesh, model.Mesh.NodeSets[previous.NodeSetName].Labels, newName);
             duplicate = new FeSurface(newName, nodes) { Type = FeSurfaceType.Node, NodeSetName = nodes };
         }
         duplicate.Active = previous.Active;
@@ -133,22 +137,23 @@ public static partial class ProjectSurfaces
             int suffix = 1;
             string setName;
             do setName = $"__surface_{suffix++}_{group.Key}";
-            while (mesh.ElementSets.Keys.Any(existing => existing.Equals(setName, StringComparison.OrdinalIgnoreCase)) ||
-                   mesh.Parts.Keys.Any(existing => existing.Equals(setName, StringComparison.OrdinalIgnoreCase)));
+            while (setName.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+                   mesh.GetAllMeshEntityNames().Any(existing => existing.Equals(setName, StringComparison.OrdinalIgnoreCase)));
             mesh.ElementSets.Add(setName, new FeElementSet(setName, group.Select(face => face.ElementId).Distinct().Order().ToArray()));
             surface.AddElementFace(Enum.Parse<FeFaceName>(group.Key), setName);
         }
-        surface.NodeSetName = AddNodes(mesh, nodes);
+        surface.NodeSetName = AddNodes(mesh, nodes, name);
         surface.Area = area;
         return surface;
     }
 
-    private static string AddNodes(FeMesh mesh, IEnumerable<int> nodes)
+    private static string AddNodes(FeMesh mesh, IEnumerable<int> nodes, string reservedName)
     {
         int suffix = 1;
         string name;
         do name = "__surface_nodes_" + suffix++;
-        while (mesh.NodeSets.Keys.Any(existing => existing.Equals(name, StringComparison.OrdinalIgnoreCase)));
+        while (name.Equals(reservedName, StringComparison.OrdinalIgnoreCase) ||
+               mesh.GetAllMeshEntityNames().Any(existing => existing.Equals(name, StringComparison.OrdinalIgnoreCase)));
         var set = new FeNodeSet(name, nodes.Distinct().Order().ToArray());
         mesh.UpdateNodeSetCenterOfGravity(set);
         mesh.NodeSets.Add(name, set);
@@ -166,7 +171,9 @@ public static partial class ProjectSurfaces
         surface.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && !surface.Internal) ?? throw new ArgumentException("Select an existing surface.");
     private static void Unique(FeModel model, string name, FeSurface? except = null)
     {
-        if (model.Mesh.Surfaces.Values.Any(surface => !ReferenceEquals(surface, except) && surface.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        if (!NamedClass.CheckName(name, null)) throw new ArgumentException("Enter a valid surface name.");
+        if ((except == null || !except.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) &&
+            model.Mesh.GetAllMeshEntityNames().Any(existing => existing.Equals(name, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException("Surface names must be unique, ignoring case.");
     }
 }

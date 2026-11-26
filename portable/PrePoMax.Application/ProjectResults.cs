@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Diagnostics;
+using System.Numerics;
 using CaeResults;
 using CaeMesh;
 using PrePoMax.Persistence;
@@ -14,7 +15,7 @@ public sealed record ResultFingerprint(ResultField Field, int ValueCount, string
                                        float Minimum, int MinimumNodeId, float Maximum, int MaximumNodeId,
                                        double Mean, string Sha256, ResultSample[] Samples);
 internal sealed record ResultValues(Dictionary<int, float> Values, string Units,
-                                    Dictionary<int, double[]>? Displacements, FeMesh Mesh);
+                                    Dictionary<int, Vector3>? Displacements, SceneTopology Topology);
 
 /// <summary>Static real-valued nodal fields from an editable archive's FRD or versioned binary result payload.</summary>
 public static class ProjectResults
@@ -22,6 +23,12 @@ public static class ProjectResults
     public static ResultField[] List(string path)
     {
         var results = Load(path, default, out _);
+        return results == null ? [] : Fields(results);
+    }
+
+    public static ResultField[] List(ReopenedStaticProject project)
+    {
+        var results = project.BinaryResults != null ? ReadBinary(project) : project.Frd != null ? Read(project) : null;
         return results == null ? [] : Fields(results);
     }
 
@@ -71,34 +78,40 @@ public static class ProjectResults
     internal static ResultValues Values(string path, ResultField selected, bool displacement = false)
         => Values(Load(path, default, out _) ?? throw new InvalidDataException("Project contains no results."), selected, displacement);
 
-    internal static ResultValues Values(FeResults results, ResultField selected, bool displacement)
+    internal static ResultValues Values(FeResults results, ResultField selected, bool displacement,
+                                        SceneTopology? topology = null, int[]? projectedNodeIds = null)
     {
-        if (!Fields(results).Contains(selected)) throw new InvalidDataException("Unknown static result field or frame.");
+        var catalog = Fields(results);
+        if (!catalog.Contains(selected)) throw new InvalidDataException("Unknown static result field or frame.");
         var data = results.GetFieldData(selected.Name, selected.Component, selected.Step, selected.Increment, true);
-        int[] ids = results.Mesh.Nodes.Keys.ToArray();
-        var values = results.GetValues(data, ids);
+        int[] ids = projectedNodeIds ?? results.Mesh.Nodes.Keys.ToArray();
+        float[]? ReadValues(FieldData field) => projectedNodeIds == null ? results.GetValues(field, ids)
+            : field.Valid ? results.GetField(field)?.GetComponentValues(field.Component) : null;
+        var values = ReadValues(data);
         if (values == null || values.Length != ids.Length || values.Any(value => !float.IsFinite(value)))
             throw new InvalidDataException("The selected field has missing or non-finite nodal values.");
-        Dictionary<int, double[]>? vectors = null;
+        Dictionary<int, Vector3>? vectors = null;
         if (displacement)
         {
-            var catalog = Fields(results);
             var components = new List<float[]>();
             foreach (string component in new[] { "U1", "U2", "U3" })
             {
                 var frame = new ResultField("DISP", component, selected.Step, selected.Increment, selected.Time);
                 if (!catalog.Contains(frame)) throw new InvalidDataException("Selected frame has no complete displacement vector.");
                 var vectorData = results.GetFieldData("DISP", component, selected.Step, selected.Increment, true);
-                var valuesForComponent = results.GetValues(vectorData, ids);
+                var valuesForComponent = ReadValues(vectorData);
                 if (valuesForComponent == null || valuesForComponent.Length != ids.Length || valuesForComponent.Any(v => !float.IsFinite(v)))
                     throw new InvalidDataException("Displacement contains missing or non-finite values.");
                 components.Add(valuesForComponent);
             }
-            vectors = ids.Select((id, index) => (id, vector: components.Select(c => (double)c[index]).ToArray()))
-                .ToDictionary(pair => pair.id, pair => pair.vector);
+            vectors = new(ids.Length);
+            var x = components[0];
+            var y = components[1];
+            var z = components[2];
+            for (int i = 0; i < ids.Length; i++) vectors.Add(ids[i], new Vector3(x[i], y[i], z[i]));
         }
         return new(ids.Select((id, index) => (id, value: values[index])).ToDictionary(x => x.id, x => x.value),
-            results.GetFieldUnitAbbreviation(data), vectors, results.Mesh);
+            results.GetFieldUnitAbbreviation(data), vectors, topology ?? new SceneTopology(results.Mesh));
     }
 
     private static FeResults Read(ReopenedStaticProject project)

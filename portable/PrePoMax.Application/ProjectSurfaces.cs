@@ -1,3 +1,4 @@
+using CaeGlobals;
 using CaeMesh;
 using PrePoMax.Persistence;
 
@@ -13,6 +14,8 @@ public sealed record ProjectSurfaceInventory(int Total, ProjectSurfaceElement[] 
 public static partial class ProjectSurfaces
 {
     internal const int MaximumFaces = 100;
+    // Membership written from a viewport selection. The 100-face bound above stays for listings and previews.
+    internal const int MaximumMembershipFaces = 100000;
 
     public static ProjectSurface[] List(string path)
     {
@@ -148,7 +151,7 @@ public static partial class ProjectSurfaces
 
     public static void AddCopy(string source, string destination, string name, ProjectElementFace[] faces)
     {
-        name = name?.Trim() ?? "";
+        if (name == null || !NamedClass.CheckName(name, null)) throw new ArgumentException("Enter a valid surface name.");
         ProjectRegionReferences.ValidateName(name);
         var project = ProjectRegionReferences.Editable(source);
         Unique(project.Model, name);
@@ -161,8 +164,8 @@ public static partial class ProjectSurfaces
 
     internal static (int ElementId, FeFaceName Face)[] Normalize(FeMesh mesh, ProjectElementFace[] faces)
     {
-        if (faces == null || faces.Length is < 1 or > MaximumFaces)
-            throw new ArgumentException($"Select between 1 and {MaximumFaces} element faces.", nameof(faces));
+        if (faces == null || faces.Length is < 1 or > MaximumMembershipFaces)
+            throw new ArgumentException($"Select between 1 and {MaximumMembershipFaces} element faces.", nameof(faces));
         var normalized = new HashSet<(int ElementId, FeFaceName Face)>();
         foreach (var item in faces)
         {

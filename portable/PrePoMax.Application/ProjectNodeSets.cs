@@ -30,18 +30,5 @@ public static partial class ProjectNodeSets
     }
 
     public static void AddCopy(string source, string destination, string name, int[] nodeIds)
-    {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Enter a node-set name.", nameof(name));
-        if (nodeIds == null || nodeIds.Length == 0) throw new ArgumentException("Select at least one node.", nameof(nodeIds));
-        var project = ProjectRegionReferences.Editable(source);
-        var mesh = project.Model.Mesh;
-        ProjectRegionReferences.ValidateName(name);
-        Unique(project.Model, name);
-        var ids = nodeIds.Distinct().Order().ToArray();
-        if (ids.Any(id => !mesh.Nodes.ContainsKey(id))) throw new ArgumentException("Unknown mesh node.", nameof(nodeIds));
-        var set = new FeNodeSet(name, ids);
-        mesh.UpdateNodeSetCenterOfGravity(set);
-        mesh.NodeSets.Add(name, set);
-        ProjectEdits.SaveNew(destination, project);
-    }
+        => AddCopy(source, destination, new NodeSetSettings(name, SelectedNodes: nodeIds));
 }

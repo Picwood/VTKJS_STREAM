@@ -1,14 +1,20 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Runtime;
+using System.Text;
 
 namespace PrePoMax.Application;
 
-public sealed record RendererSceneSummary(string SceneId, int Actors, long Points, long Triangles);
+public sealed record RendererSceneSummary(string SceneId, int Actors, long Points, long Triangles, long SceneRevision = 0);
 public sealed record RendererPublicationTimings(double ExportMilliseconds, double UploadMilliseconds,
-                                                double SessionMilliseconds, long SceneBytes, double TotalMilliseconds);
+                                                double SessionMilliseconds, long SceneBytes, double TotalMilliseconds)
+{
+    public bool ReusedGeometry { get; init; }
+    public bool UsedPreparedSurface { get; init; }
+}
 
 /// <summary>Owns a private renderer process and its host/session credentials. Browser transport is supplied by a trusted UI adapter.</summary>
 public sealed class RendererHost : IAsyncDisposable
@@ -16,17 +22,45 @@ public sealed class RendererHost : IAsyncDisposable
     private readonly Process _process;
     private readonly HttpClient _client;
     private readonly Task _stdout, _stderr;
+    private readonly bool _benchmark;
     private int _disposed;
     private string? _bootstrap;
-    private readonly ProjectResultSession _results = new();
+    private readonly ProjectResultSession _results;
+    private readonly string? _scratchRoot;
+    internal bool RequiresIndexedResults { get; }
+    internal SceneModelSummary? ModelSummary { get; private set; }
+    private PublishedResultGeometry? _resultGeometry;
+    private sealed record PublishedResultGeometry(RendererSceneSummary Scene, string SourceHash, double Scale,
+        ResultField Field, SceneActorNodes[] Actors)
+    {
+        internal bool MatchesGeometry(ResultField field, double scale) => Scale == scale &&
+            (scale == 0 || (Field.Step == field.Step && Field.Increment == field.Increment && Field.Time == field.Time));
+    }
     public ResultSessionAccess? ResultAccess => _results.LastAccess;
     public RendererPublicationTimings? LastPublication { get; private set; }
     public Uri Address => _client.BaseAddress!;
-    private RendererHost(Process process, HttpClient client, Task stdout, Task stderr)
-        => (_process, _client, _stdout, _stderr) = (process, client, stdout, stderr);
+    private RendererHost(Process process, HttpClient client, Task stdout, Task stderr, bool benchmark, bool prepareResults,
+                         string? scratchRoot, bool requireIndexedResults, string? resultWorker)
+    {
+        (_process, _client, _stdout, _stderr, _benchmark) = (process, client, stdout, stderr, benchmark);
+        _scratchRoot = scratchRoot;
+        RequiresIndexedResults = requireIndexedResults;
+        _results = new(scratchRoot, requireIndexedResults, prepareResults: prepareResults, resultWorker: resultWorker,
+            workspaceResultCache: requireIndexedResults ? "web-results" : null);
+    }
 
-    public static async Task<RendererHost> StartAsync(string dotnetPath, string serverAssembly,
-                                                     CancellationToken cancellationToken = default)
+    public static Task<RendererHost> StartAsync(string dotnetPath, string serverAssembly,
+                                                CancellationToken cancellationToken = default, bool benchmark = false,
+                                                bool prepareResults = false, string? resultWorker = null)
+        => StartCoreAsync(dotnetPath, serverAssembly, cancellationToken, benchmark, prepareResults, null, false, resultWorker);
+
+    internal static Task<RendererHost> StartWorkspaceAsync(string dotnetPath, string serverAssembly, string scratchRoot,
+                                                           bool indexedResults, CancellationToken stop)
+        => StartCoreAsync(dotnetPath, serverAssembly, stop, false, false, scratchRoot, indexedResults, null);
+
+    private static async Task<RendererHost> StartCoreAsync(string dotnetPath, string serverAssembly, CancellationToken cancellationToken,
+                                                          bool benchmark, bool prepareResults, string? scratchRoot, bool indexedResults,
+                                                          string? resultWorker)
     {
         cancellationToken.ThrowIfCancellationRequested();
         string server = Path.GetFullPath(serverAssembly);
@@ -75,7 +109,8 @@ public sealed class RendererHost : IAsyncDisposable
                 }
             if (acceptReady) ready.TrySetException(new IOException("Renderer exited before readiness."));
         }
-        var host = new RendererHost(process, client, DrainAsync(process.StandardOutput, true), DrainAsync(process.StandardError, false));
+        var host = new RendererHost(process, client, DrainAsync(process.StandardOutput, true), DrainAsync(process.StandardError, false),
+                                    benchmark, prepareResults, scratchRoot, indexedResults, resultWorker);
         try
         {
             client.BaseAddress = await ready.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
@@ -91,54 +126,68 @@ public sealed class RendererHost : IAsyncDisposable
         return _results.List(projectPath, cancellationToken);
     }
 
+    internal void StoreAcceptedResults(CancellationToken stop) => _results.StoreAcceptedResults(stop);
+
     public void ClearResultSession()
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         _results.Clear();
+        _resultGeometry = null;
     }
 
     /// <summary>Call serially, including field listing. Returns only non-secret scene metadata; retains the session internally.</summary>
     public async Task<RendererSceneSummary> PublishAsync(string projectPath, CancellationToken cancellationToken = default,
         ResultField? field = null, double deformationScale = 0, int[]? selectedNodes = null,
-        ProjectElementFace[]? selectedFaces = null)
+        ProjectElementFace[]? selectedFaces = null, bool reuseResultGeometry = false, bool prepareSurface = false)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         LastPublication = null;
         var totalWatch = Stopwatch.StartNew();
-        string directory = Path.Combine(Path.GetTempPath(), "prepomax-scene-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
+        ResultValues? preparedResult = null;
+        if (reuseResultGeometry && field != null && selectedNodes is not { Length: > 0 } && selectedFaces is not { Length: > 0 } &&
+            _resultGeometry is { } publishedGeometry && publishedGeometry.MatchesGeometry(field, deformationScale))
+        {
+            preparedResult = _results.Values(projectPath, field, false, cancellationToken, surfaceOnly: true);
+            if (publishedGeometry.SourceHash == _results.RetainedSourceHash)
+            {
+                var updated = await TryPublishScalarsAsync(publishedGeometry, field, preparedResult, totalWatch, cancellationToken);
+                if (updated != null) return updated;
+            }
+            if (deformationScale != 0) preparedResult = null;
+        }
+        string directory = ProjectScratch.Create(_scratchRoot, "prepomax-scene-");
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (field != null) CompactLargeSceneHeap();
             string scene = Path.Combine(directory, "scene.bin");
             var watch = Stopwatch.StartNew();
-            string? units = ProjectScene.ExportCore(projectPath, scene, field, deformationScale, selectedNodes,
-                selectedFaces, _results, cancellationToken);
+            PreparedSurface? surface = null;
+            if (prepareSurface && field == null && deformationScale == 0 &&
+                selectedNodes is not { Length: > 0 } && selectedFaces is not { Length: > 0 })
+                surface = await PreparedSurface.OpenAsync(projectPath, scene, cancellationToken);
+            var exported = surface == null ? ProjectScene.ExportCore(projectPath, scene, field, deformationScale,
+                selectedNodes, selectedFaces, _results, cancellationToken, preparedResult, directory) : null;
+            await using var stream = surface?.Stream ?? File.OpenRead(scene);
             double exportMilliseconds = watch.Elapsed.TotalMilliseconds;
-            long sceneBytes = new FileInfo(scene).Length;
-            if (sceneBytes >= 32L * 1024 * 1024) CompactLargeSceneHeap();
+            long sceneBytes = stream.Length - stream.Position;
+            if (sceneBytes >= 32L * 1024 * 1024 && surface is not { FromCache: true }) CompactLargeSceneHeap();
             cancellationToken.ThrowIfCancellationRequested();
             watch.Restart();
             _bootstrap = null;
+            _resultGeometry = null;
             {
                 using var metadata = new MemoryStream();
-                using (var writer = new BinaryWriter(metadata, System.Text.Encoding.UTF8, true))
+                using (var writer = new BinaryWriter(metadata, Encoding.UTF8, true))
                 {
-                    writer.Write(System.Text.Encoding.ASCII.GetBytes("PMXFLD1\0"));
-                    foreach (string text in new[] { field == null ? "Mesh geometry" : $"{field.Name} (step {field.Step}, increment {field.Increment})", field?.Component ?? "none", units ?? "" })
-                    {
-                        var bytes = System.Text.Encoding.UTF8.GetBytes(text);
-                        if (bytes.Length > 1024) throw new InvalidDataException("Field label exceeds renderer limit.");
-                        writer.Write(bytes.Length); writer.Write(bytes);
-                    }
+                    writer.Write("PMXFLD1\0"u8);
+                    WriteFieldMetadata(writer, field, exported?.Units);
                 }
                 using var body = new ByteArrayContent(metadata.ToArray());
                 body.Headers.ContentType = new("application/vnd.prepomax.field-metadata-v1");
                 using var applied = await _client.PostAsync("api/v1/host/field/metadata", body, cancellationToken);
                 applied.EnsureSuccessStatusCode();
             }
-            await using var stream = File.OpenRead(scene);
             using var content = new StreamContent(stream);
             content.Headers.ContentType = new("application/vnd.prepomax.render-scene-v1");
             using var published = await _client.PostAsync("api/v1/host/scene", content, cancellationToken);
@@ -165,11 +214,75 @@ public sealed class RendererHost : IAsyncDisposable
                 accessToken = credentials.RootElement.GetProperty("accessToken").GetString(),
                 sceneId = summary.SceneId
             });
-            if (field == null) _results.Clear();
-            LastPublication = new(exportMilliseconds, uploadMilliseconds, watch.Elapsed.TotalMilliseconds, sceneBytes, totalWatch.Elapsed.TotalMilliseconds);
+            if (field == null)
+            {
+                ModelSummary = exported?.Model;
+                if (!RequiresIndexedResults) _results.Clear();
+            }
+            else if (reuseResultGeometry && exported?.ResultActors is { Length: > 0 } actors && _results.RetainedSourceHash is { } hash)
+                _resultGeometry = new(summary, hash, deformationScale, field, actors);
+            double sessionMilliseconds = watch.Elapsed.TotalMilliseconds;
+            if (surface != null) await surface.StoreAsync(cancellationToken);
+            LastPublication = new(exportMilliseconds, uploadMilliseconds, sessionMilliseconds, sceneBytes, totalWatch.Elapsed.TotalMilliseconds)
+                { UsedPreparedSurface = surface is { FromCache: true } };
             return summary;
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    private async Task<RendererSceneSummary?> TryPublishScalarsAsync(PublishedResultGeometry geometry, ResultField field,
+        ResultValues values, Stopwatch totalWatch, CancellationToken stop)
+    {
+        using var buffer = new MemoryStream(checked(4096 + (int)geometry.Scene.Points * sizeof(float)));
+        using (var writer = new BinaryWriter(buffer, Encoding.UTF8, true))
+        {
+            writer.Write("PMXSCL2\0"u8);
+            WriteRendererString(writer, geometry.Scene.SceneId);
+            WriteFieldMetadata(writer, field, values.Units);
+            writer.Write(geometry.Actors.Length);
+            foreach (var actor in geometry.Actors)
+            {
+                WriteRendererString(writer, actor.Name);
+                writer.Write(actor.NodeIds.Length);
+                for (int i = 0; i < actor.NodeIds.Length; i++)
+                {
+                    if ((i & 8191) == 0) stop.ThrowIfCancellationRequested();
+                    writer.Write(values.Values[actor.NodeIds[i]]);
+                }
+            }
+        }
+        double exportMilliseconds = totalWatch.Elapsed.TotalMilliseconds;
+        stop.ThrowIfCancellationRequested();
+        using var body = new ByteArrayContent(buffer.GetBuffer(), 0, (int)buffer.Length);
+        body.Headers.ContentType = new("application/vnd.prepomax.scalar-update-v2");
+        // Resolve the renderer mutation after sending, even if the UI cancels its wait.
+        _resultGeometry = null;
+        using var response = await _client.PostAsync("api/v1/host/scalars", body, CancellationToken.None);
+        if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnsupportedMediaType or
+            HttpStatusCode.NotFound or HttpStatusCode.Unauthorized)
+            return null;
+        response.EnsureSuccessStatusCode();
+        using var result = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var summary = geometry.Scene with { SceneRevision = result.RootElement.GetProperty("sceneRevision").GetInt64() };
+        _resultGeometry = geometry with { Scene = summary };
+        double elapsed = totalWatch.Elapsed.TotalMilliseconds;
+        LastPublication = new(exportMilliseconds, elapsed - exportMilliseconds, 0, buffer.Length, elapsed) { ReusedGeometry = true };
+        return summary;
+    }
+
+    private static void WriteFieldMetadata(BinaryWriter writer, ResultField? field, string? units)
+    {
+        WriteRendererString(writer, field == null ? "Mesh geometry" : $"{field.Name} (step {field.Step}, increment {field.Increment})");
+        WriteRendererString(writer, field?.Component ?? "none");
+        WriteRendererString(writer, units ?? "");
+    }
+
+    private static void WriteRendererString(BinaryWriter writer, string text)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(text);
+        if (bytes.Length > 1024) throw new InvalidDataException("Scene label exceeds renderer limit.");
+        writer.Write(bytes.Length);
+        writer.Write(bytes);
     }
 
     private static void CompactLargeSceneHeap()
@@ -192,7 +305,7 @@ public sealed class RendererHost : IAsyncDisposable
             source.Scheme != Address.Scheme || source.Host != Address.Host || source.Port != Address.Port ||
             source.UserInfo.Length != 0 || source.Fragment.Length != 0 ||
             (source.AbsolutePath != "/" && source.AbsolutePath != "/index.html") ||
-            source.Query != "?embedded=1&surfaceSelection=1" || message.Length > 1024) return false;
+            source.Query != BrowserAddress.Query || message.Length > 1024) return false;
         try
         {
             using var document = JsonDocument.Parse(message);
@@ -206,7 +319,7 @@ public sealed class RendererHost : IAsyncDisposable
         return true;
     }
 
-    public Uri BrowserAddress => new(Address, "?embedded=1&surfaceSelection=1");
+    public Uri BrowserAddress => new(Address, _benchmark ? "?embedded=1&surfaceSelection=1&benchmark=1" : "?embedded=1&surfaceSelection=1");
 
     /// <summary>Read-only server-to-server access for a web workspace gateway. Serialize with publication.
     /// The caller owns the response and must dispose it after streaming. Credentials stay inside this host.</summary>
@@ -224,6 +337,7 @@ public sealed class RendererHost : IAsyncDisposable
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _results.Dispose();
         _bootstrap = null;
+        _resultGeometry = null;
         try
         {
             if (!_process.HasExited && _client.BaseAddress != null)

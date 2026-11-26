@@ -25,9 +25,10 @@ public sealed record ProjectGmshSetupSummary(double MaximumElementSize, double? 
 /// <summary>UI-independent operations on the supported editable archive schema.</summary>
 public static class ProjectService
 {
-    public static ProjectSummary Inspect(string path)
+    public static ProjectSummary Inspect(string path) => Inspect(StaticProjectArchive.Open(path));
+
+    public static ProjectSummary Inspect(ReopenedStaticProject project)
     {
-        var project = StaticProjectArchive.Open(path);
         var coverage = ProjectSections.Coverage(project.Model);
         int activeSteps = project.Model.StepCollection.StepsList.Count(step => step.Active && step.RunAnalysis);
         return new(project.Model.Name, project.Model.Mesh.Nodes.Count, project.Model.Mesh.Elements.Count,

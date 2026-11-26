@@ -48,7 +48,9 @@ public static class ProjectMaterials
         ProjectEdits.SaveNew(destination, project with { MaterialIdentities = identities });
     }
 
-    public static ElasticMaterial[] List(string path) => StaticProjectArchive.Open(path).Model.Materials.Values
+    public static ElasticMaterial[] List(string path) => List(StaticProjectArchive.Open(path).Model);
+
+    public static ElasticMaterial[] List(FeModel model) => model.Materials.Values
         .Where(material => !material.TemperatureDependent && material.Properties.OfType<Elastic>().Count() == 1)
         .Where(material => material.Properties.OfType<Elastic>().Single().YoungsPoissonsTemp.Length == 1)
         .Where(material => material.Properties.OfType<Density>().Count() <= 1)

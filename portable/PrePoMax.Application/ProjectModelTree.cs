@@ -27,6 +27,8 @@ public static class ProjectModelTree
 
     public static ModelTreeNode[] Read(string path) => Build(StaticProjectArchive.Open(path).Model);
 
+    public static ModelTreeNode[] Read(FeModel model) => Build(model);
+
     private static ModelTreeNode[] Build(FeModel model)
     {
         ModelTreeNode Group(string key, string name, IEnumerable<ModelTreeNode> children, string? creator = null, string? step = null)
@@ -69,7 +71,7 @@ public static class ProjectModelTree
                     Item(key + "/field-outputs", "field-output", output, editor: "field-output", step: step.Name)), "field-output", step.Name),
                 Group(key + "/bcs", "BCs", step.BoundaryConditions.Values.Select(boundary =>
                     Item(key + "/bcs", "boundary", boundary, $"{boundary.RegionType}: {boundary.RegionName}",
-                        boundary is DisplacementRotation rotation && rotation.GetFixedDirections().Length == 0 ? "boundary" : null,
+                        boundary is DisplacementRotation or FixedBC ? "boundary" : null,
                         RegionKind(boundary.RegionType), boundary.RegionName, step.Name)), "boundary", step.Name),
                 Group(key + "/loads", "Loads", step.Loads.Values.Select(load =>
                     Item(key + "/loads", "load", load, $"{load.RegionType}: {load.RegionName}", load switch
@@ -118,7 +120,7 @@ public static class ProjectModelTree
                 Group("model/distributions", "Distributions", model.Distributions.Values.Select(distribution =>
                     Item("model/distributions", "distribution", distribution))),
                 Group("model/amplitudes", "Amplitudes", model.Amplitudes.Values.Select(amplitude =>
-                    Item("model/amplitudes", "amplitude", amplitude))),
+                    Item("model/amplitudes", "amplitude", amplitude, editor: "amplitude")), "amplitude"),
                 Group("model/initial-conditions", "Initial Conditions", model.InitialConditions.Values.Select(condition =>
                     Item("model/initial-conditions", "initial-condition", condition))),
                 Group("model/steps", "Steps", steps, "step")
@@ -128,9 +130,10 @@ public static class ProjectModelTree
     }
 
     /// <summary>Resolve identities against the current model, never trust client-provided membership.</summary>
-    public static ModelTreeSelection Select(string path, string key)
+    public static ModelTreeSelection Select(string path, string key) => Select(StaticProjectArchive.Open(path).Model, key);
+
+    public static ModelTreeSelection Select(FeModel meshModel, string key)
     {
-        var meshModel = StaticProjectArchive.Open(path).Model;
         static IEnumerable<ModelTreeNode> Walk(IEnumerable<ModelTreeNode> nodes) =>
             nodes.SelectMany(node => new[] { node }.Concat(Walk(node.Children)));
         var node = Walk(Build(meshModel)).SingleOrDefault(node => node.Key == key)

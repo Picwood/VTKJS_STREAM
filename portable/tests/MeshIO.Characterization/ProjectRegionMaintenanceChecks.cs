@@ -140,7 +140,7 @@ internal static class ProjectRegionMaintenanceChecks
             Reject(() => ProjectNodeSets.SaveCopy(surfaceChanged, refused, editedSurface.NodeSetName, new(editedSurface.NodeSetName, "1")),
                 "surface-owned nodes cannot be independently changed");
             Reject(() => ProjectSurfaces.SaveCopy(surfaceSource, refused, "LOADED", new("FIXED")), "surface rename collisions are refused");
-            foreach (var invalid in new ProjectElementFace[][] { [], [new(99, "S1")], [new(1, "S9")], Enumerable.Repeat(new ProjectElementFace(1, "S1"), 101).ToArray() })
+            foreach (var invalid in new ProjectElementFace[][] { [], [new(99, "S1")], [new(1, "S9")], Enumerable.Repeat(new ProjectElementFace(1, "S1"), 100001).ToArray() })
                 Reject(() => ProjectSurfaces.SaveCopy(surfaceSource, refused, "LOADED", new("changed", invalid)), "invalid surface membership publishes nothing");
             string renameOnly = Path.Combine(root, "rename-only.pma");
             ProjectSurfaces.SaveCopy(surfaceChanged, renameOnly, "renamed-loaded", new("again"));

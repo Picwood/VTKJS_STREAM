@@ -110,8 +110,14 @@ internal static class ProjectResultChecks
                 "archive v4 preserves checksummed binary results");
             var binaryFields = ProjectResults.List(project).Where(f => f.Name == "DISP" && f.Component == "U1").ToArray();
             check(binaryFields.SequenceEqual(fields), "binary result payload restores the FRD field catalog");
+            string dual = Path.Combine(root, "dual-result-catalogue.pma");
+            StaticProjectArchive.Save(dual, model, frd: [1, 2, 3], binaryResults: binaryPayload);
+            check(ProjectResults.List(StaticProjectArchive.Open(dual)).SequenceEqual(ProjectResults.List(dual)),
+                "snapshot catalogue preserves binary precedence without decoding an unused FRD payload");
             ResultSessionChecks.Run(check, project, binaryFields);
             IndexedResultChecks.Run(check, project);
+            PreparedResultChecks.Run(check, project);
+            ResultWorkerChecks.Run(check, project);
             var binaryFingerprint = ProjectResults.Fingerprint(project, binaryFields[0]);
             check(binaryFingerprint.Sha256 == frdFingerprint.Sha256 && binaryFingerprint.ValueCount == frdFingerprint.ValueCount &&
                   binaryFingerprint.Minimum == frdFingerprint.Minimum && binaryFingerprint.Maximum == frdFingerprint.Maximum &&

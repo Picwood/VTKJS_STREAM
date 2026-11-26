@@ -13,7 +13,27 @@ public static class ProjectMeshNodeFrustum
     }
 
     public static int[] Select(string path, MeshNodeFrustum request) => Select(StaticProjectArchive.Open(path).Model.Mesh,request);
-    public static int[] Select(FeMesh mesh, MeshNodeFrustum request)
+    public static int[] Select(FeMesh mesh, MeshNodeFrustum request) => Select(mesh, request, false);
+
+    /// <summary>Elements for the same rectangle: touching it (Node), wholly inside (Element) or of an intersected part (Part).</summary>
+    public static int[] SelectElements(FeMesh mesh, MeshNodeFrustum request) => Select(mesh, request, true);
+
+    /// <summary>Exterior faces for the same rectangle, as the original GetVisualizationFaceIdsFromFrustum.</summary>
+    public static int[] SelectFaces(FeMesh mesh, MeshNodeFrustum request)
+    {
+        if (request?.Mode is "node" or "element")
+            return ProjectMeshNodeSelection.VisualizationFaces(mesh, Select(mesh, request, false), Select(mesh, request, true), false, true);
+        if (request?.Mode == "part")
+        {
+            var parts = mesh.Parts.Values.Where(p => p.Visible && p.Active).ToArray();
+            var elements = Select(mesh, request, true).ToHashSet();
+            var hit = parts.Where(p => p.Labels.Any(elements.Contains)).ToArray();
+            return ProjectMeshNodeSelection.VisualizationFaces(mesh, hit.SelectMany(p => p.NodeLabels).Distinct().ToArray(), hit.SelectMany(p => p.Labels).ToArray(), false, true);
+        }
+        throw new ArgumentException("Use Node, Element or Part for rectangle selection; pick a point for edges, faces and angles.");
+    }
+
+    private static int[] Select(FeMesh mesh, MeshNodeFrustum request, bool elements)
     {
         static bool Finite(double[]? point) => point is {Length:3} && point.All(double.IsFinite);
         if (request?.Corners is not {Length:8} || request.Corners.Any(p => !Finite(p)))
@@ -52,7 +72,13 @@ public static class ProjectMeshNodeFrustum
         bool Inside(int id) => planes.Take(6).All(p => p.Value(mesh.Nodes[id].Coor)>0) &&
             (planes.Count==6 || planes[6].Value(mesh.Nodes[id].Coor)>=0);
         var parts=mesh.Parts.Values.Where(p => p.Visible && p.Active).ToArray();
-        IEnumerable<int> selected=request.Mode switch
+        IEnumerable<int> selected=elements ? request.Mode switch
+        {
+            "node" => parts.SelectMany(p => p.Labels).Where(id => mesh.Elements[id].NodeIds.Any(Inside)),
+            "element" => parts.SelectMany(p => p.Labels).Where(id => mesh.Elements[id].NodeIds.All(Inside)),
+            "part" => parts.Where(p => p.Labels.Any(id => Intersects(mesh,mesh.Elements[id],planes,tolerance))).SelectMany(p => p.Labels),
+            _ => throw new ArgumentException("Use Node, Element or Part for rectangle selection; pick a point for edges, faces and angles.")
+        } : request.Mode switch
         {
             "node" => parts.SelectMany(p => p.NodeLabels).Where(Inside),
             "element" => parts.SelectMany(p => p.Labels).Select(id => mesh.Elements[id]).Where(e => e.NodeIds.All(Inside)).SelectMany(e => e.NodeIds),
@@ -60,7 +86,7 @@ public static class ProjectMeshNodeFrustum
             _ => throw new ArgumentException("Use Node, Element or Part for rectangle selection; pick a point for edges, faces and angles.")
         };
         var result=selected.Distinct().Take(ProjectMeshNodeSelection.MaximumNodes+1).Order().ToArray();
-        if (result.Length>ProjectMeshNodeSelection.MaximumNodes) throw new NotSupportedException("Rectangle selection exceeds 100000 nodes.");
+        if (result.Length>ProjectMeshNodeSelection.MaximumNodes) throw new NotSupportedException("Rectangle selection exceeds 100000 items.");
         return result;
     }
 

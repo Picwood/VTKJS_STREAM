@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -116,7 +118,11 @@ public static class StaticModelMetadata
         if (entity == null || entity.Values == null) throw new InvalidDataException("Missing model entity.");
         if (entity.Kind != type.Name || entity.Values.Count != Fields[type].Length ||
             entity.Values.Keys.Except(Fields[type]).Any()) throw new InvalidDataException("Invalid model entity schema.");
-        foreach (var field in entity.Values)
+        // StaticStep setters constrain one another. Restore period first and initial
+        // last, so JSON property order cannot clip valid stored increments.
+        foreach (var field in entity.Values.OrderBy(field => value is StaticStep ? field.Key switch {
+            "TimePeriod" => 1, "MaxTimeIncrement" => 2, "MinTimeIncrement" => 3, "InitialTimeIncrement" => 4, _ => 0
+        } : 0))
         {
             PropertyInfo property = type.GetProperty(field.Key)!;
             if (property.GetValue(value) is EquationContainer equation)
@@ -521,7 +527,7 @@ public static class StaticModelMetadata
         var document = CaptureDocument(model, MeshSetupVersion(model) + 1, true);
         byte[] metadata = JsonSerializer.SerializeToUtf8Bytes(document, Options);
         byte[] mesh = WriteExternalMesh(model.Mesh);
-        if (metadata.Length > 32 * 1024 * 1024) throw new InvalidDataException("Model metadata exceeds 32 MiB.");
+        if (metadata.Length > MaximumBytes) throw new InvalidDataException("Model metadata exceeds 32 MiB.");
         if (Deck(model) != Deck(Deserialize(metadata, mesh)))
             throw new NotSupportedException("Model settings exceed metadata; exported input would change.");
         return new ArchiveData(metadata, mesh);
@@ -575,10 +581,9 @@ public static class StaticModelMetadata
         return stream.ToArray();
     }
 
-    private static Document ReadExternalMesh(Document document, byte[] payload)
+    private static Document ReadExternalMesh(Document document, Stream stream)
     {
-        if (payload.Length == 0 || payload.Length > 768 * 1024 * 1024) throw new InvalidDataException("Invalid external mesh payload size.");
-        using var stream = new MemoryStream(payload, writable: false);
+        if (stream.Length is 0 or > 768L * 1024 * 1024) throw new InvalidDataException("Invalid external mesh payload size.");
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         if (!reader.ReadBytes(8).SequenceEqual(Encoding.ASCII.GetBytes("PMAMESH1")))
             throw new InvalidDataException("Invalid external mesh signature.");
@@ -597,7 +602,22 @@ public static class StaticModelMetadata
             return count;
         }
         var nodes = new Node[Count()];
-        for (int i = 0; i < nodes.Length; i++) nodes[i] = new Node(reader.ReadInt32(), reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble());
+        const int nodeBytes = sizeof(int) + 3 * sizeof(double);
+        const int nodesPerBlock = 4096;
+        var nodeBuffer = new byte[Math.Min(nodes.Length, nodesPerBlock) * nodeBytes];
+        for (int start = 0; start < nodes.Length; start += nodesPerBlock)
+        {
+            int count = Math.Min(nodesPerBlock, nodes.Length - start);
+            stream.ReadExactly(nodeBuffer.AsSpan(0, count * nodeBytes));
+            for (int i = 0; i < count; i++)
+            {
+                var record = nodeBuffer.AsSpan(i * nodeBytes, nodeBytes);
+                nodes[start + i] = new Node(BinaryPrimitives.ReadInt32LittleEndian(record),
+                    BinaryPrimitives.ReadDoubleLittleEndian(record[4..]),
+                    BinaryPrimitives.ReadDoubleLittleEndian(record[12..]),
+                    BinaryPrimitives.ReadDoubleLittleEndian(record[20..]));
+            }
+        }
         var elements = new Element[Count()];
         for (int i = 0; i < elements.Length; i++)
         {
@@ -652,7 +672,8 @@ public static class StaticModelMetadata
         if (length < 0 || length > maximum) throw new InvalidDataException("Invalid external mesh array length.");
         account(length);
         var ids = new int[length];
-        for (int i = 0; i < ids.Length; i++) ids[i] = reader.ReadInt32();
+        reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(ids.AsSpan()));
+        if (!BitConverter.IsLittleEndian) BinaryPrimitives.ReverseEndianness(ids, ids);
         return ids;
     }
     private static void WriteName(BinaryWriter writer, string name)
@@ -673,7 +694,13 @@ public static class StaticModelMetadata
 
     public static FeModel Deserialize(byte[] bytes, byte[]? externalMesh = null)
     {
-        if (bytes.Length > 32 * 1024 * 1024) throw new InvalidDataException("Model metadata exceeds 32 MiB.");
+        using var mesh = externalMesh == null ? null : new MemoryStream(externalMesh, writable: false);
+        return DeserializeWithMeshStream(bytes, mesh);
+    }
+
+    internal static FeModel DeserializeWithMeshStream(byte[] bytes, Stream? externalMesh)
+    {
+        if (bytes.Length > MaximumBytes) throw new InvalidDataException("Model metadata exceeds 32 MiB.");
         try
         {
             var d = JsonSerializer.Deserialize<Document>(bytes, Options) ?? throw new InvalidDataException("Missing model metadata.");
@@ -1042,10 +1069,12 @@ public static class StaticModelMetadata
     }
 
     /// <summary>Reads the bounded model identity needed to interpret an independent result payload.</summary>
+    internal const int MaximumBytes = 32 * 1024 * 1024;
+
     public static UnitSystem ReadUnitSystem(byte[] bytes)
     {
         ArgumentNullException.ThrowIfNull(bytes);
-        if (bytes.Length is 0 or > 32 * 1024 * 1024)
+        if (bytes.Length is 0 or > MaximumBytes)
             throw new InvalidDataException("Model metadata exceeds 32 MiB.");
         try
         {

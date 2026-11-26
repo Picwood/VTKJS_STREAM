@@ -24,9 +24,10 @@ public sealed record SectionEditorData(SolidSectionSummary[] Sections, SectionRe
 public static class ProjectSections
 {
     public static SectionEditorData Read(string path)
+        => Read(StaticProjectArchive.Open(path).Model);
+
+    public static SectionEditorData Read(FeModel model)
     {
-        var project = StaticProjectArchive.Open(path);
-        var model = project.Model;
         var analysis = Analyze(model);
         var regions = model.Mesh.Parts.Keys.Select(name => (name, kind: RegionTypeEnum.PartName))
             .Concat(model.Mesh.ElementSets.Values
@@ -59,9 +60,30 @@ public static class ProjectSections
         Unique(project.Model, settings.Name, section);
         var replacement = new SolidSection(settings.Name, settings.Material, settings.Region, settings.RegionType, section.Thickness.Value, false)
             { Active = section.Active };
+        string oldName = section.Name;
         project.Model.Sections.Replace(sectionName, settings.Name, replacement);
-        ProjectEdits.SaveNew(destination, project);
+        ProjectEdits.SaveNew(destination, Renamed(project, oldName, settings.Name));
     }
+
+    /// <summary>Rename only. Nothing else references a section by name.</summary>
+    public static void RenameCopy(string source, string destination, string sectionName, string newName)
+    {
+        var project = Editable(source);
+        var section = Find(project.Model, sectionName);
+        ValidateName(newName);
+        string oldName = section.Name;
+        if (newName == oldName) throw new ArgumentException("Choose a different section name.");
+        Unique(project.Model, newName, section);
+        section.Name = newName;
+        project.Model.Sections.Replace(oldName, newName, section);
+        ProjectEdits.SaveNew(destination, Renamed(project, oldName, newName));
+    }
+
+    // Identities reconcile by name, so a rename must carry the ID explicitly.
+    private static ReopenedStaticProject Renamed(ReopenedStaticProject project, string oldName, string newName) => project with
+    {
+        SectionIdentities = project.SectionIdentities.Select(item => item.Name == oldName ? item with { Name = newName } : item).ToArray()
+    };
 
     public static void DuplicateCopy(string source, string destination, string sectionName, string newName)
     {
@@ -114,10 +136,17 @@ public static class ProjectSections
 
     private static void Validate(FeModel model, SolidSectionSettings settings)
     {
-        if (string.IsNullOrWhiteSpace(settings.Name) || settings.Name != settings.Name.Trim() || settings.Name.Length > 128 || settings.Name.Any(char.IsControl))
-            throw new ArgumentException("Enter a section name of 1–128 characters without surrounding whitespace or control characters.");
+        ValidateName(settings.Name);
         if (!model.Materials.ContainsKey(settings.Material)) throw new ArgumentException("Select an existing material.");
         Resolve(model, settings.RegionType, settings.Region);
+    }
+
+    private static void ValidateName(string name)
+    {
+        // Prepomac's own name rule, so a name the desktop refuses is refused here too.
+        if (string.IsNullOrWhiteSpace(name) || name != name.Trim() || name.Length > 128 ||
+            !NamedClass.CheckName(name, new HashSet<char>()))
+            throw new ArgumentException("Enter a valid section name of 1–128 characters without surrounding spaces.");
     }
 
     private static SolidSectionSettings Canonical(FeModel model, SolidSectionSettings settings) => settings with

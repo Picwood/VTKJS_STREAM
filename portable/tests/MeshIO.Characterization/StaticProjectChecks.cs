@@ -28,7 +28,7 @@ internal static class StaticProjectChecks
                 "editable project preserves field and history requests");
             check(opened.Frd.SequenceEqual(frd), "editable project retains result payload");
             check(opened.GeometrySource is { } retained && retained.FileName == geometry.FileName && retained.Data.SequenceEqual(geometry.Data) &&
-                AnalysisArchive.Describe(path).Version == 7,
+                AnalysisArchive.Describe(path).Version == 11,
                 "editable project retains a checksummed named geometry source");
             var force = (STLoad)model.StepCollection.StepsList[0].Loads["force"];
             force.F1 = new EquationContainer(typeof(StringForceConverter), 8);

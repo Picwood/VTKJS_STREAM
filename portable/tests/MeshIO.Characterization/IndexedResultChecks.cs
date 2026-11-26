@@ -21,8 +21,10 @@ internal static class IndexedResultChecks
             var catalog = ProjectResults.List(project);
             using var indexed = new ProjectResultSession();
             check(indexed.List(project).SequenceEqual(catalog) && indexed.LastAccess is
-                  { Indexed: true, Retained: true, CacheHit: false, DecodedFieldRecords: 0, IndexMetadataBytes: > 0 },
+                  { Indexed: true, Retained: true, CacheHit: false, DecodedFieldRecords: 0,
+                    IndexMetadataBytes: > 0, IndexTopologyBytes: > 0, ReusedTopology: false },
                   "binary catalog indexes records without materializing nodal fields");
+            long metadataBudget = indexed.LastAccess!.IndexMetadataBytes;
             int records = indexed.LastAccess!.IndexedFieldRecords;
             check(records == catalog.Select(f => (f.Name, f.Step, f.Increment)).Distinct().Count() && records > 2,
                   "index counts field records independently of raw and derived components");
@@ -36,17 +38,19 @@ internal static class IndexedResultChecks
                 var actual = indexed.Fingerprint(project, field);
                 check(expected == actual with { Samples = expected.Samples } && expected.Samples.SequenceEqual(actual.Samples),
                       "indexed raw/derived component fingerprint, units, extrema and samples equal eager reader");
-                check(indexed.LastAccess is { CacheHit: true, Indexed: true, DecodedFieldRecords: 1 },
-                      "selected component decodes only its field record and frame");
+                check(indexed.LastAccess is { CacheHit: true, Indexed: true, DecodedFieldRecords: 1, ReusedTopology: true, ProjectedNodeCount: 0 },
+                      "full fingerprint reuses topology and keeps every result node");
             }
-            foreach (var field in catalog.Where(f => f.Component is "MISES" or "U1"))
-            foreach (double scale in new[] { 0d, 100d, -100d })
+            foreach (var field in catalog)
+            foreach (double scale in field.Component is "MISES" or "U1" ? new[] { 0d, 100d, -100d } : [0d])
             {
                 string baseline = Path.Combine(root, "eager.bin"), selection = Path.Combine(root, "indexed.bin");
                 ProjectScene.Export(project, baseline, field, scale);
                 ProjectScene.Export(project, selection, field, scale, resultSession: indexed);
                 check(File.ReadAllBytes(baseline).SequenceEqual(File.ReadAllBytes(selection)),
-                      "indexed scene equals eager scene at zero, positive and negative displacement");
+                      "projected scene equals eager scene at zero, positive and negative displacement");
+                check(indexed.LastAccess is { ProjectedNodeCount: > 0 },
+                      "eligible scene materializes surface nodes only");
                 check(indexed.LastAccess!.DecodedFieldRecords == (scale != 0 && field.Name != "DISP" ? 2 : 1),
                       "deformation decodes only the selected field and matching displacement record");
                 File.Delete(baseline); File.Delete(selection);
@@ -63,6 +67,15 @@ internal static class IndexedResultChecks
             }
             indexed.Clear();
             check(before.SequenceEqual(Temps()) && indexed.RetainedEntries == 0, "clear removes the retained disk index");
+            using (var metadataOnly = new ProjectResultSession(metadataBudget))
+            {
+                check(metadataOnly.List(project).SequenceEqual(catalog) && metadataOnly.LastAccess is
+                      { Indexed: true, Retained: true, IndexTopologyBytes: 0 },
+                      "the index remains available when topology would exceed the retention budget");
+                check(metadataOnly.Fingerprint(project, catalog[0]).Sha256 == ProjectResults.Fingerprint(project, catalog[0]).Sha256 &&
+                      metadataOnly.LastAccess is { CacheHit: true, DecodedFieldRecords: 1, ReusedTopology: false },
+                      "metadata-only sessions rebuild the topology and preserve nodal values");
+            }
             using (var tiny = new ProjectResultSession(1))
             {
                 check(tiny.List(project).SequenceEqual(catalog) && tiny.LastAccess is { Indexed: true, Retained: false },
@@ -139,26 +152,48 @@ internal static class IndexedResultChecks
             try { indexed.List(project); } catch (IOException) { truncated = true; }
             check(truncated && before.SequenceEqual(Temps()), "catalog uses the production reader to reject malformed inflated mesh data");
 
-            // A well-formed non-static record is deliberately delegated to the production reader.
+            // Exercise the full validator with unusual values in otherwise indexed records.
             int first = offsets[0];
             using var block = new MemoryStream(raw, first + 4, BitConverter.ToInt32(raw, first));
             using var inflater = new DeflateStream(block, CompressionMode.Decompress);
             using var fieldReader = new BinaryReader(inflater);
             var data = FieldData.ReadFromBinaryReader(fieldReader, 2_005_001);
             var contents = Field.ReadFromBinaryReader(fieldReader, 2_005_001);
-            data.StepType = StepTypeEnum.Frequency;
             using var changed = new MemoryStream();
-            using (var writer = new BinaryWriter(changed, System.Text.Encoding.UTF8, true))
-            { FieldData.WriteToBinaryWriter(data, writer); Field.WriteToBinaryWriter(contents, writer); }
-            Save(ReplaceRecord(first, changed.ToArray()));
+            void SaveFirstField()
+            {
+                changed.SetLength(0);
+                using (var writer = new BinaryWriter(changed, System.Text.Encoding.UTF8, true))
+                { FieldData.WriteToBinaryWriter(data, writer); Field.WriteToBinaryWriter(contents, writer); }
+                Save(ReplaceRecord(first, changed.ToArray()));
+            }
+            string rawComponent = contents.GetComponentNames()[0];
+            var selectionField = new ResultField(data.Name, rawComponent, data.StepId, data.StepIncrementId, data.Time);
+            float[] componentValues = contents.GetComponentValues(rawComponent);
+            float initial = componentValues[0];
+            componentValues[0] = 1e30f;
+            SaveFirstField();
+            string eager = Path.Combine(root, "large-eager.bin"), fallback = Path.Combine(root, "large-fallback.bin");
+            ProjectScene.Export(project, eager, selectionField);
+            ProjectScene.Export(project, fallback, selectionField, resultSession: indexed);
+            check(indexed.LastAccess is { Indexed: true, ProjectedNodeCount: 0 } &&
+                  File.ReadAllBytes(eager).SequenceEqual(File.ReadAllBytes(fallback)),
+                  "large finite values retain the full-field validation path");
+            componentValues[0] = float.NaN;
+            SaveFirstField();
+            bool nonFinite = false;
+            try { ProjectScene.Export(project, Path.Combine(root, "non-finite.bin"), selectionField, resultSession: indexed); }
+            catch (InvalidDataException) { nonFinite = true; }
+            check(nonFinite, "indexed scene still rejects non-finite values");
+            componentValues[0] = initial;
+
+            data.StepType = StepTypeEnum.Frequency;
+            SaveFirstField();
             check(indexed.List(project).SequenceEqual(ProjectResults.List(project)) && !indexed.LastAccess!.Indexed,
                   "non-static records fall back without changing the supported static catalog");
             data.StepType = StepTypeEnum.Static;
             contents.Complex = true;
-            changed.SetLength(0);
-            using (var writer = new BinaryWriter(changed, System.Text.Encoding.UTF8, true))
-            { FieldData.WriteToBinaryWriter(data, writer); Field.WriteToBinaryWriter(contents, writer); }
-            Save(ReplaceRecord(first, changed.ToArray()));
+            SaveFirstField();
             check(indexed.List(project).SequenceEqual(ProjectResults.List(project)) && !indexed.LastAccess!.Indexed && before.SequenceEqual(Temps()),
                   "complex field state falls back to production semantics without retaining an index");
             File.WriteAllBytes(project, original); indexed.List(project);

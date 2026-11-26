@@ -5,7 +5,7 @@ using PrePoMax.Persistence;
 
 namespace PrePoMax.Application;
 
-public sealed record ElementSetSettings(string Name, string? ElementIds = null, string[]? Parts = null);
+public sealed record ElementSetSettings(string Name, string? ElementIds = null, string[]? Parts = null, int[]? SelectedElements = null);
 public sealed record ElementSetSummary(string Name, int Elements, bool CreatedFromParts, bool MembershipLocked, string[] Dependents);
 public sealed record ElementSetPart(string Name, int Id, int Elements);
 public sealed record ElementSetDetails(string Name, string? ElementIds, string[] Parts, bool CreatedFromParts);
@@ -17,8 +17,10 @@ public static class ProjectElementSets
 {
 
     public static ElementSetEditorData Read(string path, string? name = null)
+        => Read(StaticProjectArchive.Open(path).Model, name);
+
+    public static ElementSetEditorData Read(FeModel model, string? name = null)
     {
-        var model = StaticProjectArchive.Open(path).Model;
         var mesh = model.Mesh;
         var references = References(model);
         var selected = name == null ? null : Find(model, name);
@@ -67,7 +69,8 @@ public static class ProjectElementSets
             throw new NotSupportedException("This set backs an element surface. Edit surface membership through the surface workflow; its set can still be renamed or duplicated.");
         model.Mesh.ElementSets.Replace(previous.Name, replacement.Name, replacement);
         foreach (var use in uses) use.Rename(replacement.Name);
-        ProjectEdits.SaveNew(destination, project);
+        var identities = project.ElementSetIdentities.Select(item => item.Name == previous.Name ? item with { Name = replacement.Name } : item).ToArray();
+        ProjectEdits.SaveNew(destination, project with { ElementSetIdentities = identities });
     }
 
     public static void DuplicateCopy(string source, string destination, string name, string newName)
@@ -103,13 +106,21 @@ public static class ProjectElementSets
     private static FeElementSet Create(FeModel model, ElementSetSettings settings, FeElementSet? previous)
     {
         if (string.IsNullOrWhiteSpace(settings.Name) || settings.Name != settings.Name.Trim() ||
-            settings.Name.Length > 128 || settings.Name.Any(char.IsControl))
+            settings.Name.Length > 128 || settings.Name.Any(char.IsControl) || !NamedClass.CheckName(settings.Name, null))
             throw new ArgumentException("Enter a set name of 1–128 characters without surrounding whitespace or control characters.");
-        if (settings.ElementIds != null && settings.Parts != null)
-            throw new ArgumentException("Choose element IDs or whole parts, not both.");
+        if (new object?[] { settings.ElementIds, settings.Parts, settings.SelectedElements }.Count(item => item != null) > 1)
+            throw new ArgumentException("Choose element IDs, picked elements or whole parts, not several of them.");
         int[] labels;
         bool fromParts;
-        if (settings.ElementIds != null)
+        if (settings.SelectedElements != null)
+        {
+            // Picked membership is numeric, so it is not bound by the ID-expression length limit.
+            if (settings.SelectedElements.Length > ProjectMeshNodeSelection.MaximumNodes) throw new ArgumentException("Select at most 100000 elements.");
+            labels = settings.SelectedElements.Distinct().Order().ToArray();
+            if (labels.Any(id => !model.Mesh.Elements.ContainsKey(id))) throw new ArgumentException("The selection contains an unknown element ID.");
+            fromParts = false;
+        }
+        else if (settings.ElementIds != null)
         {
             labels = Parse(settings.ElementIds);
             if (labels.Any(id => !model.Mesh.Elements.ContainsKey(id))) throw new ArgumentException("The selection contains an unknown element ID.");
@@ -154,10 +165,9 @@ public static class ProjectElementSets
         ?? throw new ArgumentException("Select an existing user element set.");
     private static void Unique(FeModel model, string name, FeElementSet? except = null)
     {
-        if (model.Mesh.ElementSets.Values.Any(set => !ReferenceEquals(set, except) && set.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ||
-            model.Mesh.Parts.Keys.Any(part => part.Equals(name, StringComparison.OrdinalIgnoreCase)) &&
-                (except == null || !name.Equals(except.Name, StringComparison.OrdinalIgnoreCase)))
-            throw new ArgumentException("Choose a name distinct from existing element sets and mesh parts, ignoring case.");
+        if (except != null && except.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) return;
+        if (model.Mesh.GetAllMeshEntityNames().Any(existing => existing.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("Choose a unique name across mesh entities, ignoring case.");
     }
 
     private static Dictionary<string, List<RegionReference>> References(FeModel model) =>

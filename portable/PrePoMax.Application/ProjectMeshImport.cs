@@ -7,21 +7,38 @@ using PrePoMax.Persistence;
 
 namespace PrePoMax.Application;
 
+/// <summary>Source rules used to reconstruct INP static load histories.</summary>
+public enum InpHistoryDialect { Calculix, Abaqus }
+
 /// <summary>Bounded INP, ASCII Medit and ASCII Gmsh MSH 2.2 volume-mesh import into a new static project.</summary>
 public static class ProjectMeshImport
 {
     public static void Import(string source, string destination, double youngsModulus, double poissonsRatio)
         => Import(source, destination, youngsModulus, poissonsRatio, null, null);
 
-    internal static void Import(string source, string destination, double youngsModulus, double poissonsRatio,
-                                ProjectGeometrySource? geometrySource, ProjectGmshOptions? gmshOptions)
+    /// <summary>Imports supported mesh definitions and returns a bounded report of skipped INP features.</summary>
+    public static string[] ImportWithReport(string source, string destination, double youngsModulus, double poissonsRatio,
+                                            InpHistoryDialect historyDialect = InpHistoryDialect.Calculix)
     {
+        var warnings = new List<string>();
+        Import(source, destination, youngsModulus, poissonsRatio, null, null,
+            message => { if (warnings.Count < 1000) warnings.Add(message); }, historyDialect);
+        return warnings.ToArray();
+    }
+
+    internal static void Import(string source, string destination, double youngsModulus, double poissonsRatio,
+                                ProjectGeometrySource? geometrySource, ProjectGmshOptions? gmshOptions, Action<string>? report = null,
+                                InpHistoryDialect historyDialect = InpHistoryDialect.Calculix)
+    {
+        if (!Enum.IsDefined(historyDialect)) throw new ArgumentException("Choose Calculix or Abaqus INP history semantics.");
         if (!double.IsFinite(youngsModulus) || youngsModulus <= 0 || !double.IsFinite(poissonsRatio) || poissonsRatio <= -1 || poissonsRatio >= .5)
             throw new ArgumentException("Require finite E > 0 and -1 < nu < 0.5.");
-        if (new FileInfo(source).Length > 32 * 1024 * 1024) throw new NotSupportedException("Mesh exceeds 32 MiB.");
+        long maximumBytes = Path.GetExtension(source).Equals(".inp", StringComparison.OrdinalIgnoreCase) ? 64L * 1024 * 1024 : 32L * 1024 * 1024;
+        if (new FileInfo(source).Length > maximumBytes) throw new NotSupportedException($"Mesh exceeds {maximumBytes / (1024 * 1024)} MiB.");
         if (Path.GetExtension(source).Equals(".inp", StringComparison.OrdinalIgnoreCase))
         {
-            SaveModel(InpMeshImport.Read(source), destination, youngsModulus, poissonsRatio, geometrySource, gmshOptions);
+            SaveModel(InpMeshImport.Read(source, report), destination, youngsModulus, poissonsRatio, geometrySource, gmshOptions,
+                InpAnalysisImport.Read(source, report), report, source, historyDialect);
             return;
         }
         if (Path.GetExtension(source).Equals(".msh", StringComparison.OrdinalIgnoreCase))
@@ -99,7 +116,9 @@ public static class ProjectMeshImport
         finally { CultureInfo.CurrentCulture = culture; if (File.Exists(temporary)) File.Delete(temporary); }
     }
     private static void SaveModel(FeMesh mesh, string destination, double youngsModulus, double poissonsRatio,
-                                  ProjectGeometrySource? geometrySource, ProjectGmshOptions? gmshOptions)
+                                  ProjectGeometrySource? geometrySource, ProjectGmshOptions? gmshOptions,
+                                  InpAnalysisImport.Definitions? definitions = null, Action<string>? report = null, string? inpSource = null,
+                                  InpHistoryDialect historyDialect = InpHistoryDialect.Calculix)
     {
         var model = new FeModel("Imported mesh", null, false);
         model.Properties.ModelSpace = ModelSpaceEnum.ThreeD;
@@ -108,20 +127,35 @@ public static class ProjectMeshImport
         string allNodes = "ALLNODES";
         while (mesh.NodeSets.Keys.Any(name => name.Equals(allNodes, StringComparison.OrdinalIgnoreCase))) allNodes += "_";
         mesh.NodeSets.Add(allNodes, new FeNodeSet(allNodes, mesh.Nodes.Keys.Order().ToArray()));
-        var material = new Material("ELASTIC");
-        material.AddProperty(new Elastic(new[] { new[] { youngsModulus, poissonsRatio, 0d } }));
-        model.Materials.Add(material.Name, material);
-        int index = 0;
-        foreach (var part in mesh.Parts.Values)
+        if (definitions != null)
+            foreach (var imported in definitions.Materials) model.Materials.Add(imported.Name, imported);
+        if (definitions?.HasSections == true) InpAnalysisImport.Assign(model, definitions, report);
+        else
         {
-            string name = "solid-" + ++index;
-            model.Sections.Add(name, new SolidSection(name, material.Name, part.Name, RegionTypeEnum.PartName, 1, false));
+            string materialName = "ELASTIC";
+            int suffix = 1;
+            while (model.Materials.Keys.Any(name => name.Equals(materialName, StringComparison.OrdinalIgnoreCase))) materialName = "ELASTIC-" + suffix++;
+            var material = new Material(materialName);
+            material.AddProperty(new Elastic(new[] { new[] { youngsModulus, poissonsRatio, 0d } }));
+            model.Materials.Add(material.Name, material);
+            int index = 0;
+            foreach (var part in mesh.Parts.Values)
+            {
+                string name = "solid-" + ++index;
+                model.Sections.Add(name, new SolidSection(name, material.Name, part.Name, RegionTypeEnum.PartName, 1, false));
+            }
+            if (definitions?.HasMaterials == true)
+                report?.Invoke("No solid sections were declared. Generated solid sections use the entered default material " + materialName + ".");
         }
-        var step = new StaticStep("load-1", false);
-        step.AddFieldOutput(new NodalFieldOutput("displacement", NodalFieldVariable.U));
-        step.AddFieldOutput(new ElementFieldOutput("stress", ElementFieldVariable.S));
-        step.AddHistoryOutput(new NodalHistoryOutput("displacements", NodalHistoryVariable.U, allNodes, RegionTypeEnum.NodeSetName));
-        model.StepCollection.AddStep(step);
+        bool declaredSteps = inpSource != null && InpStaticImport.Apply(inpSource, model, report, historyDialect);
+        if (!declaredSteps)
+        {
+            var step = new StaticStep("load-1", false);
+            step.AddFieldOutput(new NodalFieldOutput("displacement", NodalFieldVariable.U));
+            step.AddFieldOutput(new ElementFieldOutput("stress", ElementFieldVariable.S));
+            step.AddHistoryOutput(new NodalHistoryOutput("displacements", NodalHistoryVariable.U, allNodes, RegionTypeEnum.NodeSetName));
+            model.StepCollection.AddStep(step);
+        }
         ProjectEdits.SaveNew(destination, model, geometrySource);
     }
 

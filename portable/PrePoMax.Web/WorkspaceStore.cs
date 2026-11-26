@@ -3,11 +3,23 @@ using System.Security.Cryptography;
 namespace PrePoMax.Web;
 
 /// <summary>Bounded, cookie-owned pilot workspaces. Hosted identity/durable tenancy is a separate release gate.</summary>
-public sealed class WorkspaceStore : BackgroundService
+public sealed class WorkspaceStore(IConfiguration configuration) : BackgroundService
 {
     public const string Cookie = "PrePoMax.Workspace";
     private readonly Dictionary<string, Workspace> _workspaces = new(StringComparer.Ordinal);
     private readonly object _sync = new();
+    private readonly string _root = WorkRoot(configuration);
+
+    private static string WorkRoot(IConfiguration configuration)
+    {
+        string? cache = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
+        if (string.IsNullOrEmpty(cache) || !Path.IsPathFullyQualified(cache))
+            cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
+        string root = Path.GetFullPath(configuration["PREPOMAX_WEB_WORK_ROOT"] ?? Path.Combine(cache, "prepomax", "web-work"));
+        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(root);
+        else Directory.CreateDirectory(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return root;
+    }
 
     public Workspace? Find(string? token)
     {
@@ -21,7 +33,7 @@ public sealed class WorkspaceStore : BackgroundService
         {
             if (_workspaces.Count >= 8) throw new WorkspaceException(503, "All eight pilot workspace slots are in use. Retry after a workspace expires.");
             string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            var workspace = new Workspace();
+            var workspace = new Workspace(_root);
             _workspaces.Add(token, workspace);
             return (token, workspace);
         }

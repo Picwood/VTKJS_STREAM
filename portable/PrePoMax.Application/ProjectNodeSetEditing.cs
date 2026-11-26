@@ -14,8 +14,10 @@ public sealed record NodeSetEditorData(NodeSetSummary[] Sets, NodeSetDetails? Se
 public static partial class ProjectNodeSets
 {
     public static NodeSetEditorData Read(string path, string? name = null)
+        => Read(StaticProjectArchive.Open(path).Model, name);
+
+    public static NodeSetEditorData Read(FeModel model, string? name = null)
     {
-        var model = StaticProjectArchive.Open(path).Model;
         var references = ProjectRegionReferences.Collect(model, RegionTypeEnum.NodeSetName);
         var selected = name == null ? null : Find(model, name);
         string? expression = selected == null ? null : MeshIdSelection.Format(selected.Labels);
@@ -26,7 +28,7 @@ public static partial class ProjectNodeSets
             var uses = references.GetValueOrDefault(set.Name) ?? [];
             return new NodeSetSummary(set.Name, set.Labels.Length, uses.Any(use => use.Surface), uses.Select(use => use.Description).Distinct().ToArray());
         }).ToArray(), selected == null ? null : new(selected.Name, expression),
-            new(nodes.Min(n => n.X), nodes.Max(n => n.X), nodes.Min(n => n.Y), nodes.Max(n => n.Y), nodes.Min(n => n.Z), nodes.Max(n => n.Z)),
+            nodes.Length == 0 ? new(0, 0, 0, 0, 0, 0) : new(nodes.Min(n => n.X), nodes.Max(n => n.X), nodes.Min(n => n.Y), nodes.Max(n => n.Y), nodes.Min(n => n.Z), nodes.Max(n => n.Z)),
             nodes.Length, model.Mesh.Nodes.Keys.Order().Take(1000).ToArray(), ProjectRegionReferences.EditingError(model));
     }
 
@@ -59,7 +61,8 @@ public static partial class ProjectNodeSets
             throw new NotSupportedException("This node set supplies an element surface. Edit the surface membership instead; the node set can still be renamed or duplicated.");
         model.Mesh.NodeSets.Replace(previous.Name, replacement.Name, replacement);
         foreach (var use in uses) use.Rename(replacement.Name);
-        ProjectEdits.SaveNew(destination, project);
+        var identities = project.NodeSetIdentities.Select(item => item.Name == previous.Name ? item with { Name = replacement.Name } : item).ToArray();
+        ProjectEdits.SaveNew(destination, project with { NodeSetIdentities = identities });
     }
 
     public static void DuplicateCopy(string source, string destination, string name, string newName)
@@ -83,6 +86,7 @@ public static partial class ProjectNodeSets
     private static FeNodeSet Create(FeModel model, NodeSetSettings settings, FeNodeSet? previous)
     {
         ProjectRegionReferences.ValidateName(settings.Name);
+        if (!NamedClass.CheckName(settings.Name, null)) throw new ArgumentException("Enter a valid node-set name.");
         if ((settings.NodeIds != null ? 1 : 0) + (settings.Box != null ? 1 : 0) + (settings.SelectedNodes != null ? 1 : 0) > 1)
             throw new ArgumentException("Choose one membership source.");
         int[] ids;
@@ -116,7 +120,8 @@ public static partial class ProjectNodeSets
         set.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && !set.Internal) ?? throw new ArgumentException("Select an existing user node set.");
     private static void Unique(FeModel model, string name, FeNodeSet? except = null)
     {
-        if (model.Mesh.NodeSets.Values.Any(set => !ReferenceEquals(set, except) && set.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-            throw new ArgumentException("Node-set names must be unique, ignoring case.");
+        if (except != null && except.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) return;
+        if (model.Mesh.GetAllMeshEntityNames().Any(existing => existing.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("Region names must be unique across mesh entities, ignoring case.");
     }
 }

@@ -1,10 +1,13 @@
 using System.IO.Compression;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.FileProviders;
 using PrePoMax.Application;
+using PrePoMax.Persistence;
 using PrePoMax.Web;
 
 var builder = WebApplication.CreateBuilder(args);
+const long ordinaryUploadLimit = 64L * 1024 * 1024;
 string RequiredPath(string name) => Path.GetFullPath(builder.Configuration[name] ?? throw new InvalidOperationException($"Set {name}."));
 string rendererAssembly = RequiredPath("PREPOMAX_WEB_RENDER_SERVER");
 string clientRoot = RequiredPath("PREPOMAX_WEB_CLIENT_ROOT");
@@ -14,7 +17,7 @@ if (!File.Exists(rendererAssembly) || !File.Exists(Path.Combine(clientRoot, "wor
 int port = int.Parse(builder.Configuration["PREPOMAX_WEB_PORT"] ?? "5180", System.Globalization.CultureInfo.InvariantCulture);
 if (port is < 1024 or > 65535) throw new InvalidOperationException("PREPOMAX_WEB_PORT must be 1024–65535.");
 // Keep the first pilot private to the workstation. A hosted release needs identity, quotas and durable storage.
-builder.WebHost.ConfigureKestrel(options => { options.ListenLocalhost(port); options.Limits.MaxRequestBodySize = 64L * 1024 * 1024; });
+builder.WebHost.ConfigureKestrel(options => { options.ListenLocalhost(port); options.Limits.MaxRequestBodySize = ordinaryUploadLimit; });
 builder.Services.AddSingleton<WorkspaceStore>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<WorkspaceStore>());
 var app = builder.Build();
@@ -47,13 +50,13 @@ app.Use(async (context, next) =>
             WorkspaceException known => known.Status,
             ProjectCommandConflictException => 409,
             BadHttpRequestException bad => bad.StatusCode,
-            JsonException or ArgumentException or InvalidDataException or NotSupportedException or FormatException => 400,
+            JsonException or ArgumentException or InvalidDataException or EndOfStreamException or NotSupportedException or FormatException => 400,
             _ => 500,
         };
         // Production core diagnostics may contain server paths. Keep the public boundary path-neutral.
         string message = error is WorkspaceException or ProjectCommandConflictException ? error.Message : status == 400
             ? "The operation was rejected. Check the supported format, names, regions and numeric values; the current project is unchanged."
-            : status == 413 ? "The upload exceeds 64 MiB." : "The operation failed. The workspace has not accepted a new project revision.";
+            : status == 413 ? "The upload exceeds the size limit for this operation." : "The operation failed. The workspace has not accepted a new project revision.";
         context.Response.StatusCode = status;
         await context.Response.WriteAsJsonAsync(new { message });
     }
@@ -72,13 +75,11 @@ app.Use(async (context, next) =>
         if (workspace.Expires <= DateTimeOffset.UtcNow) throw new WorkspaceException(401, "The workspace has expired.");
         context.Items[typeof(Workspace)] = workspace;
         // Typed commands check their source revision after checking for an identical retry.
-        if (!HttpMethods.IsGet(context.Request.Method) && context.Request.Path != "/api/workspace/commands/material" &&
-            context.Request.Path != "/api/workspace/commands/material/rename" &&
-            context.Request.Path != "/api/workspace/commands/material/create" &&
-            context.Request.Path != "/api/workspace/commands/material/remove" &&
-            context.Request.Path != "/api/workspace/commands/material/assign" &&
+        if (!HttpMethods.IsGet(context.Request.Method) && !context.Request.Path.StartsWithSegments("/api/workspace/commands") &&
             context.Request.Headers.IfMatch.ToString() != workspace.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture))
             throw new WorkspaceException(409, "The project changed in another tab. Refresh the workspace before editing.");
+        if (workspace.IsReadOnly && !AllowsReadOnly(context.Request))
+            throw new WorkspaceException(409, "This large project is open for read-only viewing.");
         await next(context);
     }
     finally { workspace.Gate.Release(); }
@@ -99,6 +100,7 @@ app.MapPost("/api/workspace", (HttpContext context, WorkspaceStore store) =>
 Workspace Current(HttpContext context) => (Workspace)context.Items[typeof(Workspace)]!;
 app.MapParityEndpoints();
 app.MapGet("/api/workspace", (HttpContext context) => Results.Ok(Current(context).Describe()));
+app.MapGet("/api/workspace/amplitude", (HttpContext context, string name) => Results.Ok(Current(context).AmplitudeDetail(name)));
 app.MapGet("/api/workspace/commands", (HttpContext context) => Results.Ok(Current(context).CommandHistory()));
 IResult ApplyCommand<TReceipt>(HttpContext context, IProjectCommand command, Func<Workspace, TReceipt> operation)
 {
@@ -118,8 +120,61 @@ app.MapPost("/api/workspace/commands/material/remove", (HttpContext context, Mat
     ApplyCommand(context, command, workspace => workspace.Remove(command)));
 app.MapPost("/api/workspace/commands/material/assign", (HttpContext context, MaterialAssignCommand command) =>
     ApplyCommand(context, command, workspace => workspace.Assign(command)));
+app.MapPost("/api/workspace/commands/section/create", (HttpContext context, SectionCreateCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.CreateSection(command)));
+app.MapPost("/api/workspace/commands/section/rename", (HttpContext context, SectionRenameCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.RenameSection(command)));
+app.MapPost("/api/workspace/commands/section/remove", (HttpContext context, SectionRemoveCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.RemoveSection(command)));
+app.MapPost("/api/workspace/commands/section/active", (HttpContext context, SectionActiveCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.SetSectionActive(command)));
+app.MapPost("/api/workspace/commands/nodeset/create", (HttpContext context, NodeSetCreateCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.CreateNodeSet(command)));
+app.MapPost("/api/workspace/commands/nodeset/update", (HttpContext context, NodeSetUpdateCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.UpdateNodeSet(command)));
+app.MapPost("/api/workspace/commands/nodeset/remove", (HttpContext context, NodeSetRemoveCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.RemoveNodeSet(command)));
+app.MapPost("/api/workspace/commands/elementset/create", (HttpContext context, ElementSetCreateCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.CreateElementSet(command)));
+app.MapPost("/api/workspace/commands/elementset/update", (HttpContext context, ElementSetUpdateCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.UpdateElementSet(command)));
+app.MapPost("/api/workspace/commands/elementset/remove", (HttpContext context, ElementSetRemoveCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.RemoveElementSet(command)));
+app.MapPost("/api/workspace/commands/surface/create", (HttpContext context, SurfaceCreateCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.CreateSurface(command)));
+app.MapPost("/api/workspace/commands/surface/update", (HttpContext context, SurfaceUpdateCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.UpdateSurface(command)));
+app.MapPost("/api/workspace/commands/surface/remove", (HttpContext context, SurfaceRemoveCommand command) =>
+    ApplyCommand(context, command, workspace => workspace.RemoveSurface(command)));
 app.MapGet("/api/workspace/selection", (HttpContext context, string key) =>
-    Results.Ok(ProjectModelTree.Select(Current(context).RequireProject(), key)));
+    Results.Ok(Current(context).SelectObject(key)));
+
+// Mesh selection resolves against the full native mesh of the current revision and changes nothing.
+// POST keeps the same-origin header and revision check, so a stale tab cannot select on an old mesh.
+// {target} is what the selection collects: nodes, elements or exterior element faces (surfaces).
+// Face replies carry each face's nodes so the browser can highlight them.
+const string selection = "/api/workspace/mesh-selection/{target:regex(^(nodes|elements|faces)$)}";
+object Selected(Workspace workspace, string target, Func<CaeMesh.FeMesh, int[]> nodes, Func<CaeMesh.FeMesh, int[]> elements,
+    Func<CaeMesh.FeMesh, int[]> faces) => workspace.Select<object>(mesh => target switch
+{
+    "nodes" => new { ids = nodes(mesh) },
+    "elements" => new { ids = elements(mesh) },
+    _ => faces(mesh) is var ids ? new { ids, faceNodes = ProjectMeshNodeSelection.FaceNodes(mesh, ids) } : null!,
+});
+app.MapPost(selection + "/pick", (HttpContext context, string target, MeshNodePick pick) => Results.Ok(Selected(Current(context), target,
+    mesh => ProjectMeshNodeSelection.Pick(mesh, pick), mesh => ProjectMeshNodeSelection.PickElements(mesh, pick),
+    mesh => ProjectMeshNodeSelection.PickFaces(mesh, pick))));
+app.MapPost(selection + "/rectangle", (HttpContext context, string target, MeshNodeFrustum frustum) => Results.Ok(Selected(Current(context), target,
+    mesh => ProjectMeshNodeFrustum.Select(mesh, frustum), mesh => ProjectMeshNodeFrustum.SelectElements(mesh, frustum),
+    mesh => ProjectMeshNodeFrustum.SelectFaces(mesh, frustum))));
+app.MapPost(selection + "/ids", (HttpContext context, string target, SelectionIdsRequest request) => Results.Ok(Selected(Current(context), target,
+    mesh => ProjectMeshNodeSelection.Ids(mesh, request.Expression ?? ""), mesh => ProjectMeshNodeSelection.ElementIds(mesh, request.Expression ?? ""),
+    _ => throw new ArgumentException("Faces are selected in the viewport, not by ID."))));
+app.MapGet(selection + "/universe", (HttpContext context, string target) => Results.Ok(Selected(Current(context), target,
+    ProjectMeshNodeSelection.Universe, ProjectMeshNodeSelection.UniverseElements, ProjectMeshNodeSelection.UniverseFaces)));
+app.MapGet(selection + "/set", (HttpContext context, string target, string name) => Results.Ok(Selected(Current(context), target,
+    mesh => ProjectMeshNodeSelection.Initial(mesh, name), mesh => ProjectMeshNodeSelection.InitialElements(mesh, name),
+    mesh => ProjectMeshNodeSelection.InitialFaces(mesh, name))));
 
 app.MapPost("/api/workspace/import", async (HttpContext context) =>
 {
@@ -127,16 +182,35 @@ app.MapPost("/api/workspace/import", async (HttpContext context) =>
     string extension = context.Request.Headers["X-File-Extension"].ToString().ToLowerInvariant();
     if (extension is not (".pma" or ".inp" or ".mesh" or ".msh"))
         throw new WorkspaceException(400, "Open a portable PMA project or import a mesh-only INP, Medit MESH or ASCII Gmsh MSH 2.2 file.");
-    string upload = workspace.NewPath(extension), candidate = workspace.NewPath();
+    bool pma = extension == ".pma";
+    long maximum = pma ? workspace.ArchiveUploadLimit() : ordinaryUploadLimit;
+    if (maximum == 0) throw new WorkspaceException(413, "The workspace archive history is full. Start a new workspace for another PMA.");
+    if (pma && context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+        limit.MaxRequestBodySize = maximum;
+    string upload = workspace.NewPath(pma ? ".upload" : extension), candidate = workspace.NewPath();
+    string[] importWarnings = [];
     try
     {
-        await ReceiveAsync(context, upload);
-        if (extension == ".pma")
+        long received = await ReceiveAsync(context, upload, maximum);
+        if (pma)
         {
+            long expanded = 0;
             using (var zip = ZipFile.OpenRead(upload))
-                if (zip.Entries.Count > 16 || zip.Entries.Sum(entry => entry.Length) > 128L * 1024 * 1024)
-                    throw new WorkspaceException(400, "Pilot projects support at most 128 MiB of expanded archive payloads.");
+            {
+                if (zip.Entries.Count > 16) throw new WorkspaceException(400, "The archive contains too many entries.");
+                foreach (var entry in zip.Entries)
+                {
+                    if (entry.Length < 0 || entry.Length > AnalysisArchive.MaxPayloadBytes + 16384 - expanded)
+                        throw new WorkspaceException(400, "The PMA exceeds 1.5 GiB of expanded payloads.");
+                    expanded += entry.Length;
+                }
+            }
             File.Move(upload, candidate);
+            if (received > ordinaryUploadLimit || expanded > 128L * 1024 * 1024)
+            {
+                var resultAccess = await workspace.CommitReadOnlyAsync(candidate, dotnet, rendererAssembly, context.RequestAborted);
+                return Results.Ok(new { revision = workspace.Revision, importWarnings, readOnly = true, resultAccess });
+            }
         }
         else
         {
@@ -144,10 +218,24 @@ app.MapPost("/api/workspace/import", async (HttpContext context) =>
             if (!double.TryParse(context.Request.Headers["X-Youngs-Modulus"], culture, out double e) ||
                 !double.TryParse(context.Request.Headers["X-Poissons-Ratio"], culture, out double nu))
                 throw new WorkspaceException(400, "Supply an elastic modulus and Poisson ratio for the imported mesh.");
-            ProjectMeshImport.Import(upload, candidate, e, nu);
+            string dialectName = context.Request.Headers["X-Inp-History-Dialect"].ToString();
+            InpHistoryDialect dialect = dialectName.ToUpperInvariant() switch
+            {
+                "" or "CALCULIX" => InpHistoryDialect.Calculix,
+                "ABAQUS" => InpHistoryDialect.Abaqus,
+                _ => throw new WorkspaceException(400, "Choose Calculix or Abaqus INP history semantics.")
+            };
+            importWarnings = ProjectMeshImport.ImportWithReport(upload, candidate, e, nu, dialect);
         }
+        context.RequestAborted.ThrowIfCancellationRequested();
         workspace.Commit(candidate);
-        return Results.Ok(new { revision = workspace.Revision });
+        return Results.Ok(new { revision = workspace.Revision, importWarnings });
+    }
+    catch (Exception error) when (extension == ".inp" && error is InvalidDataException or NotSupportedException &&
+        new[] { "INP ", "Combined INP ", "Mesh exceeds ", "Incomplete INP ", "Invalid INP ", "Unknown INP ", "Duplicate INP ", "Degenerate INP ", "Unclosed INP " }
+            .Any(prefix => error.Message.StartsWith(prefix, StringComparison.Ordinal)))
+    {
+        throw new WorkspaceException(400, error.Message + " The current project is unchanged.");
     }
     finally
     {
@@ -159,6 +247,48 @@ app.MapPost("/api/workspace/import", async (HttpContext context) =>
 app.MapPost("/api/workspace/edit", (HttpContext context, EditRequest edit) =>
 {
     var workspace = Current(context);
+    if (edit.Action is "surface-add" or "surface-save")
+    {
+        workspace.RequireProject();
+        if (edit.Faces is not { Length: > 0 and <= 100000 }) throw new ArgumentException("Select 1–100000 element faces.");
+        string ids = string.Join(',', edit.Faces);
+        if (edit.Action == "surface-add")
+        {
+            var receipt = workspace.CreateSurface(new(Guid.NewGuid(), workspace.Revision, edit.Name!, ids));
+            return Results.Ok(new { revision = workspace.Revision, receipt });
+        }
+        var updated = workspace.UpdateSurface(new(Guid.NewGuid(), workspace.Revision, workspace.SurfaceId(edit.Name),
+            string.IsNullOrWhiteSpace(edit.NewName) ? null : edit.NewName, ids));
+        return Results.Ok(new { revision = workspace.Revision, receipt = updated });
+    }
+    if (edit.Action is "elementset-add" or "elementset-save")
+    {
+        workspace.RequireProject();
+        if (edit.Elements is not { Length: > 0 and <= 100000 }) throw new ArgumentException("Select 1–100000 elements.");
+        string ids = string.Join(',', edit.Elements);
+        if (edit.Action == "elementset-add")
+        {
+            var receipt = workspace.CreateElementSet(new(Guid.NewGuid(), workspace.Revision, edit.Name!, ids));
+            return Results.Ok(new { revision = workspace.Revision, receipt });
+        }
+        var updated = workspace.UpdateElementSet(new(Guid.NewGuid(), workspace.Revision, workspace.ElementSetId(edit.Name),
+            string.IsNullOrWhiteSpace(edit.NewName) ? null : edit.NewName, ids));
+        return Results.Ok(new { revision = workspace.Revision, receipt = updated });
+    }
+    if (edit.Action is "nodeset-add" or "nodeset-save")
+    {
+        workspace.RequireProject();
+        if (edit.Nodes is not { Length: > 0 and <= 100000 }) throw new ArgumentException("Select 1–100000 nodes.");
+        string nodes = string.Join(',', edit.Nodes);
+        if (edit.Action == "nodeset-add")
+        {
+            var receipt = workspace.CreateNodeSet(new(Guid.NewGuid(), workspace.Revision, edit.Name!, nodes));
+            return Results.Ok(new { revision = workspace.Revision, receipt });
+        }
+        var updated = workspace.UpdateNodeSet(new(Guid.NewGuid(), workspace.Revision, workspace.NodeSetId(edit.Name),
+            string.IsNullOrWhiteSpace(edit.NewName) ? null : edit.NewName, nodes));
+        return Results.Ok(new { revision = workspace.Revision, receipt = updated });
+    }
     if (edit.Action == "material-save")
     {
         var receipt = workspace.Execute(new MaterialElasticCommand(Guid.NewGuid(), workspace.Revision, edit.Name!, edit.E, edit.Nu));
@@ -194,7 +324,7 @@ app.MapPost("/api/workspace/results", async (HttpContext context) =>
     string source = workspace.RequireProject(), upload = workspace.NewPath(".frd"), candidate = workspace.NewPath();
     try
     {
-        await ReceiveAsync(context, upload);
+        await ReceiveAsync(context, upload, ordinaryUploadLimit);
         ProjectExternalResults.AttachCopy(source, candidate, upload);
         workspace.Commit(candidate);
         return Results.Ok(new { revision = workspace.Revision });
@@ -239,19 +369,30 @@ app.MapGet("/", () => Results.Redirect("/workspace.html"));
 app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(clientRoot) });
 app.Run();
 
-static async Task ReceiveAsync(HttpContext context, string destination)
+static async Task<long> ReceiveAsync(HttpContext context, string destination, long maximum)
 {
-    const long maximum = 64L * 1024 * 1024;
-    if (context.Request.ContentLength is > maximum) throw new WorkspaceException(413, "The upload exceeds 64 MiB.");
-    await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+    string tooLarge = $"The upload exceeds this workspace's current limit of {maximum / (1024 * 1024)} MiB.";
+    if (context.Request.ContentLength > maximum) throw new WorkspaceException(413, tooLarge);
+    await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                                            64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
     byte[] buffer = new byte[64 * 1024];
     long total = 0;
     int count;
     while ((count = await context.Request.Body.ReadAsync(buffer, context.RequestAborted)) != 0)
     {
         total += count;
-        if (total > maximum) throw new WorkspaceException(413, "The upload exceeds 64 MiB.");
+        if (total > maximum) throw new WorkspaceException(413, tooLarge);
         await output.WriteAsync(buffer.AsMemory(0, count), context.RequestAborted);
     }
     if (total == 0) throw new WorkspaceException(400, "Select a nonempty file.");
+    return total;
+}
+
+static bool AllowsReadOnly(HttpRequest request)
+{
+    if (HttpMethods.IsGet(request.Method))
+        return request.Path is { Value: "/api/workspace" or "/api/workspace/commands" or "/api/workspace/download/project" } ||
+            request.Path.StartsWithSegments("/api/v1/scenes");
+    return HttpMethods.IsPost(request.Method) &&
+        request.Path is { Value: "/api/workspace/import" or "/api/workspace/undo" or "/api/workspace/redo" or "/api/workspace/scene" };
 }

@@ -4,10 +4,24 @@ using CaeMesh;
 
 namespace PrePoMax.Application;
 
-/// <summary>Strict mesh-only subset of Abaqus/CalculiX input syntax.</summary>
+/// <summary>Tolerant mesh extraction from supported Abaqus/CalculiX input syntax.</summary>
 internal static class InpMeshImport
 {
-    internal static FeMesh Read(string path)
+    // Node order follows the production INP reader: no reordering for these topologies.
+    // Each type gets its own part ID so the solver element type survives as a part property.
+    private sealed record ElementKind(int Nodes, int PartId, Func<int, int[], FeElement> Create, Action<MeshPart>? Configure = null);
+    private static readonly Dictionary<string, ElementKind> ElementKinds = new()
+    {
+        ["C3D4"] = new(4, 1, (id, nodes) => new LinearTetraElement(id, nodes)),
+        ["C3D8"] = new(8, 2, (id, nodes) => new LinearHexaElement(id, nodes)),
+        ["C3D8R"] = new(8, 3, (id, nodes) => new LinearHexaElement(id, nodes), part => part.LinearHexaType = FeElementTypeLinearHexa.C3D8R),
+        ["C3D10"] = new(10, 4, (id, nodes) => new ParabolicTetraElement(id, nodes), part => part.ParabolicTetraType = FeElementTypeParabolicTetra.C3D10),
+        ["C3D15"] = new(15, 5, (id, nodes) => new ParabolicWedgeElement(id, nodes), part => part.ParabolicWedgeType = FeElementTypeParabolicWedge.C3D15),
+        ["C3D20"] = new(20, 6, (id, nodes) => new ParabolicHexaElement(id, nodes), part => part.ParabolicHexaType = FeElementTypeParabolicHexa.C3D20),
+        ["C3D20R"] = new(20, 7, (id, nodes) => new ParabolicHexaElement(id, nodes), part => part.ParabolicHexaType = FeElementTypeParabolicHexa.C3D20R),
+    };
+
+    internal static FeMesh Read(string path, Action<string>? report = null)
     {
         var nodes = new Dictionary<int, FeNode>();
         var elements = new Dictionary<int, FeElement>();
@@ -17,6 +31,11 @@ internal static class InpMeshImport
         var elementReferences = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var surfaceDefinitions = new Dictionary<string, Dictionary<FeFaceName, List<string>>>(StringComparer.OrdinalIgnoreCase);
         var pending = new List<int>();
+        var skippedElements = new HashSet<int>();
+        var scope = new Stack<string>();
+        bool skippingElement = false, skippedContinuation = false, unsupportedSystem = false, withinStep = false;
+        var notices = new HashSet<string>(StringComparer.Ordinal);
+        void Notice(string message) { if (notices.Add(message)) report?.Invoke(message); }
         string keyword = "", elementType = "";
         string? setName = null;
         bool generate = false;
@@ -30,7 +49,7 @@ internal static class InpMeshImport
             values.UnionWith(ids);
             if (values.Count > 100000) throw new NotSupportedException("INP set exceeds 100000 entries.");
         }
-        foreach (string raw in ReadIncludedLines(path))
+        foreach (string raw in ReadLines(path))
         {
             string line = raw.Trim();
             if (line.Length == 0 || line.StartsWith("**")) continue;
@@ -39,23 +58,45 @@ internal static class InpMeshImport
                 if (pending.Count != 0) throw new InvalidDataException("Incomplete INP element connectivity.");
                 var header = line.Split(',').Select(s => s.Trim()).ToArray();
                 keyword = header[0].ToUpperInvariant();
+                skippingElement = false; skippedContinuation = false;
+                // Scoped IDs and instance transformations require assembly-aware remapping.
+                // Never flatten those coordinates into a plausible but incorrect global mesh.
+                if (keyword is "*PART" or "*ASSEMBLY" or "*INSTANCE")
+                {
+                    scope.Push(keyword[1..]); Notice("Skipped scoped " + keyword + " definition (assembly remapping is not supported).");
+                    keyword = "*SKIP"; continue;
+                }
+                if (keyword.StartsWith("*END ") && scope.Count > 0 && keyword[5..] == scope.Peek())
+                { scope.Pop(); keyword = "*SKIP"; continue; }
+                if (scope.Count > 0) { keyword = "*SKIP"; continue; }
+                if (keyword == "*STEP") withinStep = true;
+                if (keyword == "*END STEP") withinStep = false;
+                if (withinStep && keyword is "*NODE" or "*ELEMENT" or "*NSET" or "*ELSET" or "*SURFACE")
+                { Notice("Skipped model-level mesh keyword " + keyword + " inside STEP."); keyword = "*SKIP"; continue; }
+                if (keyword == "*SYSTEM") unsupportedSystem = true;
+                if (keyword == "*NODE" && unsupportedSystem)
+                { Notice("Skipped *NODE after unsupported *SYSTEM coordinates."); keyword = "*SKIP"; continue; }
                 var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string option in header.Skip(1).Where(s => s.Length != 0))
                 {
                     var pair = option.Split('=', 2);
-                    if (!options.TryAdd(pair[0].Trim(), pair.Length == 2 ? pair[1].Trim() : ""))
+                    if (!options.TryAdd(pair[0].Trim(), pair.Length == 2 ? pair[1].Trim().Trim('"', '\'') : ""))
                         throw new InvalidDataException("Repeated INP option.");
                 }
                 string[] allowed = keyword switch
                 {
                     "*HEADING" => Array.Empty<string>(), "*NODE" => new[] { "NSET" },
-                    "*ELEMENT" => new[] { "TYPE", "ELSET" }, "*NSET" => new[] { "NSET", "GENERATE" },
-                    "*ELSET" => new[] { "ELSET", "GENERATE" },
+                    "*ELEMENT" => new[] { "TYPE", "ELSET" }, "*NSET" => new[] { "NSET", "GENERATE", "UNSORTED" },
+                    "*ELSET" => new[] { "ELSET", "GENERATE", "UNSORTED" },
                     "*SURFACE" => new[] { "NAME", "TYPE" },
-                    _ => throw new NotSupportedException("Unsupported mesh-only INP keyword: " + keyword)
+                    _ => Array.Empty<string>()
                 };
+                if (keyword is "*MATERIAL" or "*ELASTIC" or "*DENSITY" or "*SOLID SECTION" or "*STEP" or "*END STEP" or "*STATIC" or "*BOUNDARY" or "*CLOAD" or "*AMPLITUDE")
+                { keyword = "*SKIP"; continue; }
+                if (keyword is not ("*HEADING" or "*NODE" or "*ELEMENT" or "*NSET" or "*ELSET" or "*SURFACE"))
+                { Notice("Skipped unsupported INP keyword " + keyword + "."); keyword = "*SKIP"; continue; }
                 if (options.Keys.Any(k => !allowed.Contains(k, StringComparer.OrdinalIgnoreCase)))
-                    throw new NotSupportedException("Unsupported option on " + keyword);
+                { Notice("Skipped " + keyword + " block with unsupported options: " + string.Join(", ", options.Keys.Where(k => !allowed.Contains(k, StringComparer.OrdinalIgnoreCase))) + "."); keyword = "*SKIP"; continue; }
                 setName = options.GetValueOrDefault(keyword switch { "*NODE" or "*NSET" => "NSET", "*SURFACE" => "NAME", _ => "ELSET" });
                 if ((setName != null && string.IsNullOrWhiteSpace(setName)) || (keyword is "*NSET" or "*ELSET" && setName == null))
                     throw new InvalidDataException("Missing INP set name.");
@@ -64,20 +105,37 @@ internal static class InpMeshImport
                 if (keyword == "*ELEMENT")
                 {
                     elementType = options.GetValueOrDefault("TYPE", "").ToUpperInvariant();
-                    if (elementType is not ("C3D4" or "C3D8" or "C3D8R"))
-                        throw new NotSupportedException("Supported INP elements: C3D4, C3D8 and C3D8R.");
+                    if (!ElementKinds.ContainsKey(elementType))
+                    {
+                        if (elementType.Length == 0) throw new InvalidDataException("Missing INP element TYPE.");
+                        Notice("Skipped unsupported INP element type " + elementType + ".");
+                        if (setName != null) { AddSet(elementSets, setName, []); }
+                        skippingElement = true; keyword = "*SKIP";
+                    }
                 }
                 else if (keyword == "*SURFACE")
                 {
-                    if (setName == null || !options.TryGetValue("TYPE", out string? type) ||
-                        !type.Equals("ELEMENT", StringComparison.OrdinalIgnoreCase))
-                        throw new NotSupportedException("INP surfaces require NAME and TYPE=ELEMENT.");
+                    if (setName == null) throw new InvalidDataException("Missing INP surface name.");
+                    if (!options.GetValueOrDefault("TYPE", "ELEMENT").Equals("ELEMENT", StringComparison.OrdinalIgnoreCase))
+                    { Notice("Skipped unsupported INP surface type for " + setName + "."); keyword = "*SKIP"; continue; }
                     if (!surfaceDefinitions.ContainsKey(setName))
                     {
                         if (surfaceDefinitions.Count >= 1000) throw new NotSupportedException("INP contains more than 1000 surfaces.");
                         surfaceDefinitions.Add(setName, new Dictionary<FeFaceName, List<string>>());
                     }
                 }
+                continue;
+            }
+            if (keyword == "*SKIP")
+            {
+                if (skippingElement && !skippedContinuation)
+                {
+                    // Only the ID at the start of a new connectivity record is meaningful.
+                    // Continuation records follow a trailing comma.
+                    string first = line.Split(',')[0].Trim();
+                    if (int.TryParse(first, out int skippedId) && skippedId > 0) skippedElements.Add(skippedId);
+                }
+                if (skippingElement) skippedContinuation = line.EndsWith(',');
                 continue;
             }
             if (keyword == "*HEADING") continue;
@@ -97,15 +155,16 @@ internal static class InpMeshImport
             else if (keyword == "*ELEMENT")
             {
                 pending.AddRange(fields.Select(Id));
-                int width = elementType == "C3D4" ? 5 : 9;
+                var kind = ElementKinds[elementType];
+                int width = kind.Nodes + 1;
                 if (pending.Count > width) throw new InvalidDataException("Invalid INP connectivity width.");
                 if (pending.Count == width)
                 {
                     int id = pending[0];
                     var connectivity = pending.Skip(1).ToArray();
                     if (connectivity.Distinct().Count() != connectivity.Length) throw new InvalidDataException("Repeated INP element node.");
-                    FeElement element = elementType == "C3D4" ? new LinearTetraElement(id, connectivity) : new LinearHexaElement(id, connectivity);
-                    element.PartId = elementType == "C3D4" ? 1 : elementType == "C3D8" ? 2 : 3;
+                    FeElement element = kind.Create(id, connectivity);
+                    element.PartId = kind.PartId;
                     if (!elements.TryAdd(id, element)) throw new InvalidDataException("Duplicate INP element ID.");
                     AddSet(elementSets, setName, new[] { id });
                     pending.Clear();
@@ -154,24 +213,42 @@ internal static class InpMeshImport
                 sources.Add(source);
             }
             else throw new NotSupportedException("INP data requires a supported keyword.");
-            if (nodes.Count > 100000 || elements.Count > 100000) throw new NotSupportedException("INP mesh exceeds 100000 nodes/elements.");
+            if (nodes.Count > 1_000_000 || elements.Count > 1_000_000) throw new NotSupportedException("INP mesh exceeds 1000000 nodes/elements.");
         }
-        if (pending.Count != 0 || nodes.Count == 0 || elements.Count == 0 || elements.Values.Any(e => e.NodeIds.Any(id => !nodes.ContainsKey(id))))
+        if (elements.Count == 0) throw new NotSupportedException("INP contains no supported global solid elements. Unsupported definitions were skipped; scoped parts/assemblies require remapping.");
+        if (scope.Count != 0) throw new InvalidDataException("Unclosed INP part/assembly scope.");
+        if (pending.Count != 0 || nodes.Count == 0 || elements.Values.Any(e => e.NodeIds.Any(id => !nodes.ContainsKey(id))))
             throw new InvalidDataException("Incomplete INP mesh or unknown node reference.");
         ResolveReferences(nodeSets, nodeReferences);
         ResolveReferences(elementSets, elementReferences);
+        foreach (var set in elementSets)
+        {
+            int removed = set.Value.RemoveWhere(id => skippedElements.Contains(id) && !elements.ContainsKey(id));
+            if (removed > 0) Notice("Removed skipped elements from INP element set " + set.Key + ".");
+        }
         if (nodeSets.Values.Any(set => set.Any(id => !nodes.ContainsKey(id))) || elementSets.Values.Any(set => set.Any(id => !elements.ContainsKey(id))))
             throw new InvalidDataException("Unknown INP set member.");
-        if (elements.Values.Cast<FeElement3D>().Any(e => !double.IsFinite(e.GetVolume(nodes)) || e.GetVolume(nodes) <= 0))
-            throw new InvalidDataException("Degenerate INP volume element.");
+        int inverted = 0;
+        var invertedIds = new List<int>();
+        foreach (var element in elements.Values.Cast<FeElement3D>())
+        {
+            double volume = element.GetVolume(nodes);
+            if (!double.IsFinite(volume) || volume == 0) throw new InvalidDataException("Degenerate INP volume element.");
+            if (volume < 0) { inverted++; if (invertedIds.Count < 10) invertedIds.Add(element.Id); }
+        }
+        if (inverted > 0) Notice($"Retained {inverted} inverted volume elements (first IDs: {string.Join(", ", invertedIds)}). Review mesh quality before solving.");
         var mesh = new FeMesh(nodes, elements, MeshRepresentation.Mesh);
         foreach (MeshPart part in mesh.Parts.Values)
-            if (part.PartId == 3) part.LinearHexaType = FeElementTypeLinearHexa.C3D8R;
+            ElementKinds.Values.SingleOrDefault(kind => kind.PartId == part.PartId)?.Configure?.Invoke(part);
         foreach (var set in nodeSets) mesh.NodeSets.Add(set.Key, new FeNodeSet(set.Key, set.Value.Order().ToArray()));
-        foreach (var set in elementSets) mesh.ElementSets.Add(set.Key, new FeElementSet(set.Key, set.Value.Order().ToArray()));
+        foreach (var set in elementSets.Where(set => set.Value.Count > 0)) mesh.ElementSets.Add(set.Key, new FeElementSet(set.Key, set.Value.Order().ToArray()));
         int generatedSet = 0;
         foreach (var definition in surfaceDefinitions)
         {
+            if (definition.Value.Values.SelectMany(items => items).Any(source =>
+                int.TryParse(source, out int id) ? skippedElements.Contains(id) && !elements.ContainsKey(id) :
+                elementSets.TryGetValue(source, out var ids) && ids.Count == 0))
+            { Notice("Skipped INP surface " + definition.Key + " because its elements were skipped."); continue; }
             if (definition.Value.Count == 0) throw new InvalidDataException("INP surface has no element faces.");
             var surface = new FeSurface(definition.Key);
             foreach (var face in definition.Value)
@@ -233,6 +310,58 @@ internal static class InpMeshImport
         foreach (string name in sets.Keys) Resolve(name, 0);
     }
 
+    internal static IEnumerable<string> ReadLines(string path) => SingleUntransformedInstance(LogicalLines(ReadIncludedLines(path)));
+
+    // A single untransformed instance has the same global coordinates and IDs as its part.
+    // Validate the complete wrapper before yielding any mesh. Other assemblies retain the
+    // scoped-skip behavior; multiple instances must never share an unremapped ID space.
+    private static IEnumerable<string> SingleUntransformedInstance(IEnumerable<string> lines)
+    {
+        int parts = 0, instances = 0;
+        string? partName = null, instancePart = null;
+        bool inPart = false, inInstance = false, transformed = false, globalMesh = false;
+        string Keyword(string line) => line.Split(',')[0].Trim().ToUpperInvariant();
+        string? Option(string line, string key) => line.Split(',').Skip(1).Select(item => item.Split('=', 2))
+            .Where(pair => pair.Length == 2 && pair[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
+            .Select(pair => pair[1].Trim().Trim('"', '\'')).SingleOrDefault();
+        foreach (string line in lines)
+        {
+            string keyword = Keyword(line);
+            if (keyword == "*PART") { parts++; partName = Option(line, "NAME"); inPart = true; }
+            else if (keyword == "*END PART") inPart = false;
+            else if (keyword == "*INSTANCE") { instances++; instancePart = Option(line, "PART"); inInstance = true; }
+            else if (keyword == "*END INSTANCE") inInstance = false;
+            else if (!line.StartsWith('*') && inInstance) transformed = true;
+            else if (keyword is "*NODE" or "*ELEMENT" && !inPart) globalMesh = true;
+        }
+        bool flatten = parts == 1 && instances == 1 && !inPart && !inInstance && !transformed && !globalMesh &&
+            !string.IsNullOrWhiteSpace(partName) && partName.Equals(instancePart, StringComparison.OrdinalIgnoreCase);
+        foreach (string line in lines)
+        {
+            if (flatten && Keyword(line) is "*PART" or "*END PART" or "*ASSEMBLY" or "*END ASSEMBLY" or "*INSTANCE" or "*END INSTANCE") continue;
+            yield return line;
+        }
+    }
+
+    private static IEnumerable<string> LogicalLines(IEnumerable<string> source)
+    {
+        string? header = null;
+        foreach (string raw in source)
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("**")) continue;
+            if (header != null)
+            {
+                if (line.StartsWith('*')) throw new InvalidDataException("Incomplete INP keyword continuation.");
+                header += line;
+                if (!line.EndsWith(',')) { yield return header; header = null; }
+            }
+            else if (line.StartsWith('*') && line.EndsWith(',')) header = line;
+            else yield return line;
+        }
+        if (header != null) throw new InvalidDataException("Incomplete INP keyword continuation.");
+    }
+
     private static IEnumerable<string> ReadIncludedLines(string path)
     {
         var active = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -245,7 +374,7 @@ internal static class InpMeshImport
                 throw new InvalidDataException("Cyclic or excessively nested INP includes.");
             if (!File.Exists(source)) throw new InvalidDataException("An INP include file is missing.");
             bytes += new FileInfo(source).Length;
-            if (bytes > 32 * 1024 * 1024) throw new NotSupportedException("Combined INP input exceeds 32 MiB.");
+            if (bytes > 64 * 1024 * 1024) throw new NotSupportedException("Combined INP input exceeds 64 MiB.");
             foreach (string line in File.ReadLines(source))
             {
                 string keyword = line.TrimStart().Split(',')[0].Trim();
@@ -263,7 +392,7 @@ internal static class InpMeshImport
             }
             active.Remove(source);
         }
-        return Read(path, 0);
+        foreach (string line in Read(path, 0)) yield return line;
     }
 
 }

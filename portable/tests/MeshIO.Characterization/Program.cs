@@ -101,6 +101,17 @@ if (args.Length == 3 && args[0] == "--prepare-imported-tetra")
     return;
 }
 
+if (args is ["--stage-result-pilot", var pilotArchive, var pilotDirectory, var pilotStep, var pilotIncrement])
+{
+    PrePoMax.Application.BinaryResultIndex.StagePilot(pilotArchive, pilotDirectory, int.Parse(pilotStep), int.Parse(pilotIncrement));
+    return;
+}
+if (args is ["--result-pilot", var staged])
+{
+    PrePoMax.Application.BinaryResultIndex.RunPilot(staged);
+    return;
+}
+
 if (args.Length is 2 or 3 && args[0] == "--profile-result-session")
 {
     long budget = args.Length == 3 ? checked(long.Parse(args[2], CultureInfo.InvariantCulture) * 1024 * 1024)
@@ -282,6 +293,8 @@ try
         await ProjectServiceChecks.Run(Check);
         ProjectModelTreeChecks.Run(Check);
         ProjectElementSetChecks.Run(Check);
+        ProjectElementSetCommandChecks.Run(Check);
+            ProjectSurfaceCommandChecks.Run(Check);
         ProjectRegionMaintenanceChecks.Run(Check);
         ProjectMeshNodeSelectionChecks.Run(Check);
         ProjectLoadChecks.Run(Check);
@@ -291,12 +304,14 @@ try
         ProjectSurfaceChecks.Run(Check);
         ProjectBoundaryChecks.Run(Check);
         ProjectNodeSetChecks.Run(Check);
+        ProjectNodeSetCommandChecks.Run(Check);
         ProjectRemovalChecks.Run(Check);
         ProjectMeshImportChecks.Run(Check);
         await GmshImportChecks.Run(Check);
         CadTopologyChecks.Run(Check);
         await CadFaceSizingChecks.Run(Check);
         ProjectStepChecks.Run(Check);
+        StepBrowserLifecycleChecks.Run(Check);
         ProjectSectionChecks.Run(Check);
         ProjectFieldOutputChecks.Run(Check);
         ProjectHistoryOutputChecks.Run(Check);
@@ -305,7 +320,14 @@ try
         ProjectCommandChecks.Run(Check);
         ProjectMaterialIdentityChecks.Run(Check);
         ProjectMaterialLifecycleChecks.Run(Check);
+        ProjectSectionCommandChecks.Run(Check);
         InpImportChecks.Run(Check);
+        InpAnalysisImportChecks.Run(Check);
+        InpStaticImportChecks.Run(Check);
+        InpHistoryImportChecks.Run(Check);
+        InpAmplitudeImportChecks.Run(Check);
+        ProjectSupportEditingChecks.Run(Check);
+        ProjectAmplitudeEditingChecks.Run(Check);
         ModelPropertiesChecks.Run(Check);
         StepCollectionChecks.Run(Check);
         string volumeFixture = Path.Combine(directory, "tetra è.mesh");

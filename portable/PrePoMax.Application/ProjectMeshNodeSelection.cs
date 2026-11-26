@@ -58,6 +58,106 @@ public static class ProjectMeshNodeSelection
         return Bounded(result);
     }
 
+    // Element targets follow the original controller: resolve the pick to nodes, then keep the elements
+    // that hold one of those nodes (Node), an edge of them (Edge modes) or a whole face of them (Face modes).
+    public static int[] PickElements(FeMesh mesh, MeshNodePick pick)
+    {
+        if (pick?.Mode is "element" or "part")
+        {
+            Pick(mesh, pick);   // Same validation of the seed, part visibility and exterior face.
+            return Bounded(pick.Mode == "element" ? [pick.ElementId] : mesh.GetPartContainingElementId(pick.ElementId).Labels);
+        }
+        int[] nodes = Pick(mesh, pick!);
+        bool edge = pick!.Mode is "edge" or "edge-angle", face = pick.Mode is "face" or "face-angle";
+        return VisibleElements(mesh, mesh.GetElementIdsFromNodeIds(nodes, edge, face, false));
+    }
+
+    // Face targets follow the original controller's GetVisualizationFaceIdsAtPoint. A face ID is
+    // elementId * 10 + VTK cell index, as in Prepomac's own surface selection.
+    public static int[] PickFaces(FeMesh mesh, MeshNodePick pick)
+    {
+        EnsureVisualization(mesh);
+        int[] nodes = Pick(mesh, pick);
+        var (edge, face, whole) = pick.Mode switch
+        {
+            "node" => (false, false, false),
+            "element" => (false, false, true),
+            "edge" or "edge-angle" => (true, false, false),
+            "face" or "face-angle" or "part" => (false, true, false),
+            _ => throw new ArgumentException("Unknown selection mode.")
+        };
+        int[] elements = VisibleElements(mesh, mesh.GetElementIdsFromNodeIds(nodes, edge, face, whole));
+        // An element selection takes the faces of that element; the other modes keep the faces carrying the
+        // picked edge (two or three nodes) or face (three or four nodes) or, for Node, touching the node.
+        return VisualizationFaces(mesh, nodes, elements, edge, face || whole);
+    }
+
+    /// <summary>Exterior faces of the given elements whose nodes cover an edge or face of the given nodes.</summary>
+    internal static int[] VisualizationFaces(FeMesh mesh, int[] nodes, int[] elements, bool edge, bool face)
+    {
+        EnsureVisualization(mesh);
+        if (nodes.Length == 0 || elements.Length == 0) return [];
+        return Bounded(mesh.GetVisualizationFaceIds(nodes, elements, edge, face, FrontBackBothFaceSideEnum.Both)
+            .Where(id => mesh.Elements.TryGetValue(id / 10, out var element) && element is FeElement3D));
+    }
+
+    public static int[] UniverseFaces(FeMesh mesh)
+    {
+        var parts = mesh.Parts.Values.Where(p => p.Visible && p.Active).ToArray();
+        return VisualizationFaces(mesh, parts.SelectMany(p => p.NodeLabels).Distinct().ToArray(), parts.SelectMany(p => p.Labels).ToArray(), false, true);
+    }
+
+    public static int[] InitialFaces(FeMesh mesh, string? name)
+    {
+        if (name == null) return [];
+        var surface = mesh.Surfaces.Values.SingleOrDefault(item => !item.Internal && item.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException("Select an existing surface.");
+        if (surface.Type != FeSurfaceType.Element || surface.ElementFaces == null)
+            throw new ArgumentException("This surface is defined by nodes. Edit its node set instead; only element-face surfaces are selected by face.");
+        return Bounded(surface.ElementFaces.SelectMany(entry => ProjectElementSets.Resolve(mesh, mesh.ElementSets[entry.Value])
+            .Select(id => id * 10 + FeElement.VtkCellIdFromFaceName(entry.Key))));
+    }
+
+    /// <summary>Nodes of each face, in the order of <paramref name="faces"/>, for highlighting.</summary>
+    public static int[][] FaceNodes(FeMesh mesh, int[] faces) => faces.Select(id =>
+        mesh.Elements.TryGetValue(id / 10, out var element) && element is FeElement3D
+            ? element.GetNodeIdsFromFaceName(FeElement.FaceNameFromVtkCellId(id % 10))
+            : throw new ArgumentException("Unknown mesh face.")).ToArray();
+
+    public static ProjectElementFace[] ElementFaces(FeMesh mesh, int[] faces)
+    {
+        FaceNodes(mesh, faces);   // Validates every face ID against its element.
+        return faces.Distinct().Select(id => new ProjectElementFace(id / 10, FeElement.FaceNameFromVtkCellId(id % 10).ToString())).ToArray();
+    }
+
+    private static void EnsureVisualization(FeMesh mesh)
+    {
+        // GetVisualizationFaceIds walks every part; build the caches PMA does not store, once per loaded mesh.
+        foreach (var part in mesh.Parts.Values)
+            if (part.Visualization.Cells == null || part.Visualization.CellIds == null || part.Visualization.CellIdsByFace == null ||
+                part.Visualization.CellNeighboursOverCellEdge == null)
+                mesh.ExtractPartVisualization(part, false, Globals.EdgeAngle);
+    }
+
+    public static int[] InitialElements(FeMesh mesh, string? name) => name == null ? [] : Bounded(ProjectElementSets.Resolve(mesh,
+        mesh.ElementSets.Values.SingleOrDefault(set => !set.Internal && set.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+        ?? throw new ArgumentException("Select an existing user element set.")));
+
+    public static int[] UniverseElements(FeMesh mesh) => Bounded(mesh.Parts.Values.Where(p => p.Visible && p.Active).SelectMany(p => p.Labels));
+
+    public static int[] ElementIds(FeMesh mesh, string expression)
+    {
+        var ids = MeshIdSelection.Parse(expression, "element");
+        if (ids.Any(id => !mesh.Elements.ContainsKey(id))) throw new ArgumentException("Unknown mesh element.");
+        return VisibleElements(mesh, ids);
+    }
+
+    internal static int[] VisibleElements(FeMesh mesh, IEnumerable<int> elements)
+    {
+        var visible = mesh.Parts.Values.Where(p => p.Visible && p.Active).SelectMany(p => p.Labels).ToHashSet();
+        return Bounded(elements.Where(visible.Contains));
+    }
+
     public static int[] Area(string path, MeshNodeArea area) => Area(StaticProjectArchive.Open(path).Model.Mesh, area);
     public static int[] Area(FeMesh mesh, MeshNodeArea area)
     {
@@ -107,7 +207,7 @@ public static class ProjectMeshNodeSelection
     private static int[] Bounded(IEnumerable<int> nodes)
     {
         var result = nodes.Distinct().Take(MaximumNodes + 1).Order().ToArray();
-        if (result.Length > MaximumNodes) throw new NotSupportedException("Interactive selection supports at most 100000 nodes.");
+        if (result.Length > MaximumNodes) throw new NotSupportedException("Interactive selection supports at most 100000 items.");
         return result;
     }
 }

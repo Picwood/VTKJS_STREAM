@@ -179,6 +179,114 @@ $EndElements
             }
             check(StaticModelMetadata.Deserialize(Encoding.UTF8.GetBytes(legacy.ToJsonString())).Mesh.Elements.Values.Single() is CaeMesh.LinearHexaElement,
                 "version 3 hexahedral projects remain readable");
+            // Second-order INP volumes with continuation records, as written by common mesh generators.
+            string parabolic = Path.Combine(root, "parabolic.inp");
+            File.WriteAllText(parabolic, """
+*Heading
+** hexahedron and wedge, second order
+*Node
+1, 0, 0, 0
+2, 1, 0, 0
+3, 1, 1, 0
+4, 0, 1, 0
+5, 0, 0, 1
+6, 1, 0, 1
+7, 1, 1, 1
+8, 0, 1, 1
+9, .5, 0, 0
+10, 1, .5, 0
+11, .5, 1, 0
+12, 0, .5, 0
+13, .5, 0, 1
+14, 1, .5, 1
+15, .5, 1, 1
+16, 0, .5, 1
+17, 0, 0, .5
+18, 1, 0, .5
+19, 1, 1, .5
+20, 0, 1, .5
+101, 5, 0, 0
+102, 6, 0, 0
+103, 5, 1, 0
+104, 5, 0, 1
+105, 6, 0, 1
+106, 5, 1, 1
+107, 5.5, 0, 0
+108, 5.5, .5, 0
+109, 5, .5, 0
+110, 5.5, 0, 1
+111, 5.5, .5, 1
+112, 5, .5, 1
+113, 5, 0, .5
+114, 6, 0, .5
+115, 5, 1, .5
+*Element, Type=C3D20R
+1, 1, 2, 3, 4, 5, 6, 7,
+        8, 9, 10, 11, 12, 13, 14, 15,
+        16, 17, 18, 19, 20
+*Element, Type=C3D15
+2, 101, 102, 103, 104, 105, 106, 107,
+        108, 109, 110, 111, 112, 113, 114, 115
+""");
+            string parabolicProject = Path.Combine(root, "parabolic.pma");
+            ProjectMeshImport.Import(parabolic, parabolicProject, 210000, .3);
+            var parabolicModel = StaticProjectArchive.Open(parabolicProject).Model;
+            string parabolicDeck = Path.Combine(root, "parabolic-out.inp");
+            ProjectService.Export(parabolicProject, parabolicDeck);
+            string parabolicText = File.ReadAllText(parabolicDeck);
+            check(parabolicModel.Mesh.Nodes.Count == 35 && parabolicModel.Mesh.Elements.Count == 2 && parabolicModel.Mesh.Parts.Count == 2 &&
+                parabolicModel.Sections.Count == 2 && ProjectSections.Read(parabolicProject).Coverage.CanSolve &&
+                parabolicText.Contains("Type=C3D20R") && parabolicText.Contains("Type=C3D15"),
+                "INP import accepts C3D20R and C3D15 continuation records and exports the same solver element types");
+            string tolerant = Path.Combine(root, "full-deck.inp"), tolerantProject = Path.Combine(root, "full-deck.pma");
+            string flat = "*NODE, NSET=\"Vertices\"\n1,0D0,0,0\n2,1,0,0\n3,0,1,0\n4,0,0,1\n*ELEMENT,\nTYPE=C3D4, ELSET=Body\n1,1,2,3,4\n";
+            string ignored = "*MATERIAL, NAME=Steel\n*ELASTIC\n210000,.3\n*PLASTIC\n100,.0\n*STEP\n*STATIC\n.1,1\n*BOUNDARY\nVertices,1,3\n*UNIMPLEMENTED\nbad,,non-numeric data\n*END STEP\n";
+            File.WriteAllText(tolerant, flat + ignored + "*ELEMENT, TYPE=S4, ELSET=Shells\n99,1,2,3,4\n*ELSET, ELSET=Mixed, UNSORTED\nBody,Shells\n*SURFACE, NAME=Ignored, TYPE=ELEMENT\nShells,S1\n*SURFACE, NAME=Retained\nBody,S1\n");
+            var warnings = ProjectMeshImport.ImportWithReport(tolerant, tolerantProject, 1000, .25);
+            var tolerantMesh = StaticProjectArchive.Open(tolerantProject).Model.Mesh;
+            check(tolerantMesh.Elements.Count == 1 && tolerantMesh.NodeSets["Vertices"].Labels.Length == 4 &&
+                tolerantMesh.ElementSets["Mixed"].Labels.SequenceEqual(new[] { 1 }), "full INP decks retain supported mesh and prune explicitly skipped element members");
+            check(tolerantMesh.Surfaces.ContainsKey("Retained") && !tolerantMesh.Surfaces.ContainsKey("Ignored") &&
+                warnings.Any(w => w.Contains("S4")) && warnings.Any(w => w.Contains("*PLASTIC")) && warnings.Any(w => w.Contains("Ignored")),
+                "INP skip report covers unsupported analysis, types and dependent surfaces");
+            File.WriteAllText(tolerant, "*PART,NAME=A\n" + flat + "*END PART\n" + flat);
+            string scoped = Path.Combine(root, "scoped.pma");
+            var scopedWarnings = ProjectMeshImport.ImportWithReport(tolerant, scoped, 1000, .25);
+            check(StaticProjectArchive.Open(scoped).Model.Mesh.Elements.Count == 1 && scopedWarnings.Any(w => w.Contains("*PART")),
+                "scoped Abaqus IDs are skipped without flattening or colliding with global IDs");
+            string assembly = "*PART,NAME=A\n" + flat + "*END PART\n*ASSEMBLY,NAME=Assembly\n*INSTANCE,NAME=A-1,PART=A\n*END INSTANCE\n*END ASSEMBLY\n";
+            File.WriteAllText(tolerant, assembly);
+            string singleInstance = Path.Combine(root, "single-instance.pma");
+            var instanceReport = ProjectMeshImport.ImportWithReport(tolerant, singleInstance, 1000, .25);
+            check(StaticProjectArchive.Open(singleInstance).Model.Mesh.Nodes[2].X == 1 && instanceReport.Length == 0,
+                "single untransformed Abaqus instance preserves part coordinates and IDs");
+            foreach (string unsupportedAssembly in new[] {
+                assembly.Replace("*END INSTANCE", "1,2,3\n*END INSTANCE"),
+                assembly.Replace("*END ASSEMBLY", "*INSTANCE,NAME=A-2,PART=A\n*END INSTANCE\n*END ASSEMBLY") })
+            {
+                File.WriteAllText(tolerant, unsupportedAssembly);
+                bool refused = false;
+                try { ProjectMeshImport.ImportWithReport(tolerant, Path.Combine(root, "bad-assembly.pma"), 1000, .25); }
+                catch (NotSupportedException) { refused = true; }
+                check(refused && !File.Exists(Path.Combine(root, "bad-assembly.pma")), "transformed and repeated instances never flatten into incorrect geometry");
+            }
+            File.WriteAllText(tolerant, flat.Replace("1,1,2,3,4", "1,1,2,4,3"));
+            string inverted = Path.Combine(root, "inverted.pma");
+            var qualityReport = ProjectMeshImport.ImportWithReport(tolerant, inverted, 1000, .25);
+            check(qualityReport.Any(message => message.Contains("inverted")) &&
+                StaticProjectArchive.Open(inverted).Model.Mesh.Elements[1].NodeIds.SequenceEqual(new[] { 1, 2, 4, 3 }),
+                "inverted elements are retained with quality report and unchanged connectivity");
+            File.WriteAllText(tolerant, flat.Replace("1,1,2,3,4", "1,1,2,3,999") + ignored);
+            bool malformed = false;
+            try { ProjectMeshImport.ImportWithReport(tolerant, Path.Combine(root, "malformed-deck.pma"), 1000, .25); }
+            catch (InvalidDataException) { malformed = true; }
+            check(malformed && !File.Exists(Path.Combine(root, "malformed-deck.pma")), "skipping unsupported features does not hide malformed supported connectivity");
+            string wedge = Path.Combine(root, "linear-wedge.inp");
+            File.WriteAllText(wedge, "*Node\n1,0,0,0\n2,1,0,0\n3,0,1,0\n4,0,0,1\n5,1,0,1\n6,0,1,1\n*Element, Type=C3D6\n1,1,2,3,4,5,6\n");
+            bool wedgeRejected = false;
+            try { ProjectMeshImport.Import(wedge, Path.Combine(root, "linear-wedge.pma"), 210000, .3); }
+            catch (NotSupportedException) { wedgeRejected = true; }
+            check(wedgeRejected && !File.Exists(Path.Combine(root, "linear-wedge.pma")), "INP import still refuses element types the project format cannot store");
         }
         finally { Directory.Delete(root, true); }
     }

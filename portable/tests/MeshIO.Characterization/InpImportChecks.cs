@@ -45,9 +45,9 @@ internal static class InpImportChecks
             }
             foreach (string invalid in new[] { Tetra.Replace("C3D4", "C3D10"), Tetra.Replace("100,10,20,30,40", "100,10,20,30,99"),
                 Tetra.Replace("100,10,20,30,40", "100,10,10,30,40"), Tetra.Replace("1.D0", "NaN"), Tetra + "*Include,input=other.inp\n",
-                Tetra + "*Material,name=steel\n", Tetra.Replace("100,100,1", "100,1,1"), Tetra.Replace("100,100,1", "100,100,0"),
+                Tetra.Replace("100,100,1", "100,1,1"), Tetra.Replace("100,100,1", "100,100,0"),
                 Tetra.Replace("100,10,20,30,40", "100,10,20"), Tetra + "*Nset,nset=bad\n99\n", Tetra + "*Node\n10,0,0,0\n",
-                Tetra + "*Surface,name=bad,type=node\nBODY,S1\n", Tetra + "*Surface,name=bad,type=element\nmissing,S1\n",
+                Tetra + "*Surface,name=bad,type=element\nmissing,S1\n",
                 Tetra + "*Surface,name=bad,type=element\nBODY,S5\n", Tetra + "*Surface,name=bad,type=element\nBODY,7\n" })
             {
                 File.WriteAllText(source, invalid);
@@ -56,6 +56,14 @@ internal static class InpImportChecks
                 try { ProjectMeshImport.Import(source, bad, 1000, 0); }
                 catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException) { rejected = true; }
                 check(rejected && !File.Exists(bad), "invalid or unsupported INP produces no archive");
+            }
+            foreach (string unsupported in new[] { "*Material,name=steel\n*Elastic\n1000,.3\n", "*Surface,name=bad,type=node\nBODY,S1\n" })
+            {
+                File.WriteAllText(source, Tetra + unsupported);
+                string tolerant = Path.Combine(root, Guid.NewGuid() + ".pma");
+                var report = ProjectMeshImport.ImportWithReport(source, tolerant, 1000, 0);
+                check(report.Length > 0 && StaticProjectArchive.Open(tolerant).Model.Mesh.Elements.Count == 1,
+                    "unsupported INP features are explicitly reported and skipped without discarding valid mesh");
             }
             string sub = Path.Combine(root, "sub folder");
             Directory.CreateDirectory(sub);

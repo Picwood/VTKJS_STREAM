@@ -18,11 +18,12 @@ public static class ProjectParitySnapshot
         };
         if (fieldName != null)
         {
-            var selected = ProjectResults.List(path).Single(field => field.Name == fieldName && field.Component == component && field.Step == step && field.Increment == increment);
-            var values = ProjectResults.Values(path, selected);
+            var results = ProjectResults.Load(path, default, out _) ?? throw new InvalidDataException("Project contains no results.");
+            var selected = ProjectResults.Fields(results).Single(field => field.Name == fieldName && field.Component == component && field.Step == step && field.Increment == increment);
+            var values = ProjectResults.Values(results, selected, displacement: false);
             return new
             {
-                schema = "prepomac.parity-snapshot/1", kind = "field", mesh = Mesh(values.Mesh),
+                schema = "prepomac.parity-snapshot/1", kind = "field", mesh = Mesh(results.Mesh),
                 field = new
                 {
                     name = selected.Name, component = selected.Component, step = selected.Step, increment = selected.Increment,

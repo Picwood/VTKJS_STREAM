@@ -94,12 +94,12 @@ $EndEntities
             var geometry = new ProjectGeometrySource("solid.geo", source, topology);
             string project = Path.Combine(root, "topology.pma");
             StaticProjectArchive.Save(project, model, geometrySource: geometry);
-            check(AnalysisArchive.Describe(project).Version == 7 &&
+            check(AnalysisArchive.Describe(project).Version == 11 &&
                   AnalysisArchive.Describe(project).Payloads.Contains("geometry.topology.json") &&
                   ProjectService.Inspect(project).CadTopology is { Points: 4, Curves: 6, Surfaces: 4, Volumes: 1, PhysicalGroups: 2 },
                 "PMA v7 persists checksummed source-bound topology and material identities and exposes inspection counts");
             string versionSix = Path.Combine(root, "version-six.pma");
-            AnalysisArchive.Save(versionSix, AnalysisArchive.Open(project) with { MaterialIdentities = null });
+            AnalysisArchive.Save(versionSix, AnalysisArchive.Open(project) with { MaterialIdentities = null, SectionIdentities = null, NodeSetIdentities = null, SurfaceIdentities = null, ElementSetIdentities = null });
             check(AnalysisArchive.Describe(versionSix).Version == 6 && StaticProjectArchive.Open(versionSix).GeometrySource!.Topology != null,
                 "legacy topology PMA v6 remains readable with deterministic material identities");
             check(ProjectService.CadTopology(project).SourceSha256 == topology.SourceSha256,
@@ -116,7 +116,7 @@ $EndEntities
                     "streaming archive validation supports topology without opening the editable mesh");
             }
             string legacy = Path.Combine(root, "legacy.pma");
-            AnalysisArchive.Save(legacy, AnalysisArchive.Open(project) with { GeometryTopology = null, MaterialIdentities = null });
+            AnalysisArchive.Save(legacy, AnalysisArchive.Open(project) with { GeometryTopology = null, MaterialIdentities = null, SectionIdentities = null, NodeSetIdentities = null, SurfaceIdentities = null, ElementSetIdentities = null });
             check(AnalysisArchive.Describe(legacy).Version == 5 && ProjectService.Inspect(legacy).CadTopology == null,
                 "older retained-source PMA v5 remains readable without invented topology");
             bool missingRejected = false;

@@ -80,7 +80,7 @@ internal static class ProjectSurfaceChecks
 
             foreach (var invalid in new ProjectElementFace[][] {
                 [], [new(99, "S1")], [new(1, "Empty")], [new(1, "S7")], [new(1, "")],
-                Enumerable.Range(0, 101).Select(_ => new ProjectElementFace(1, "S1")).ToArray() })
+                Enumerable.Range(0, 100001).Select(_ => new ProjectElementFace(1, "S1")).ToArray() })
             {
                 string output = Path.Combine(root, "invalid-" + Guid.NewGuid() + ".pma");
                 bool rejected = false;

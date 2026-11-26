@@ -3,17 +3,24 @@ using PrePoMax.Persistence;
 
 namespace PrePoMax.Application;
 
+internal sealed record SceneActorNodes(string Name, int[] NodeIds);
+internal sealed record SceneModelSummary(string Name, int Nodes, int Elements);
+internal sealed record ProjectSceneExport(string? Units, SceneActorNodes[]? ResultActors, SceneModelSummary? Model);
+
 /// <summary>Undeformed exterior mesh in the renderer's version 1 host-upload format.</summary>
 public static class ProjectScene
 {
+    internal const long MaximumUploadBytes = 256L * 1024 * 1024;
+
     public static void Export(string projectPath, string outputPath, ResultField? field = null, double deformationScale = 0, int[]? selectedNodes = null,
                               ProjectResultSession? resultSession = null, CancellationToken cancellationToken = default,
                               ProjectElementFace[]? selectedFaces = null)
         => ExportCore(projectPath, outputPath, field, deformationScale, selectedNodes, selectedFaces, resultSession, cancellationToken);
 
-    internal static string? ExportCore(string projectPath, string outputPath, ResultField? field, double deformationScale = 0,
+    internal static ProjectSceneExport ExportCore(string projectPath, string outputPath, ResultField? field, double deformationScale = 0,
                                       int[]? selectedNodes = null, ProjectElementFace[]? selectedFaces = null,
-                                      ProjectResultSession? resultSession = null, CancellationToken cancellationToken = default)
+                                      ProjectResultSession? resultSession = null, CancellationToken cancellationToken = default,
+                                      ResultValues? preparedResult = null, string? sceneScratchDirectory = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!double.IsFinite(deformationScale) || Math.Abs(deformationScale) > 1_000_000)
@@ -24,11 +31,11 @@ public static class ProjectScene
         var faceSelection = selectedFaces ?? Array.Empty<ProjectElementFace>();
         if ((markers.Length != 0 || faceSelection.Length != 0) && field != null)
             throw new NotSupportedException("Selection preview uses undeformed mesh geometry.");
-        var selected = field == null ? null : resultSession == null
+        var selected = preparedResult ?? (field == null ? null : resultSession == null
             ? ProjectResults.Values(projectPath, field, deformationScale != 0)
-            : resultSession.Values(projectPath, field, deformationScale != 0, cancellationToken);
-        var model = field == null ? StaticProjectArchive.OpenModelForScene(projectPath) : null;
-        var sceneMesh = selected?.Mesh ?? model!.Mesh;
+            : resultSession.Values(projectPath, field, deformationScale != 0, cancellationToken, surfaceOnly: true));
+        var model = field == null ? StaticProjectArchive.OpenModelForScene(projectPath, sceneScratchDirectory, cancellationToken) : null;
+        var sceneMesh = selected?.Topology ?? new SceneTopology(model!.Mesh);
         var scalars = selected?.Values;
         if (markers.Length > 10000 || markers.Any(id => !model!.Mesh.Nodes.ContainsKey(id)))
             throw new ArgumentException("Preview requires at most 10000 existing nodes.", nameof(selectedNodes));
@@ -41,13 +48,13 @@ public static class ProjectScene
             Nodes = model!.Mesh.Elements[item.ElementId].GetNodeIdsFromFaceName(item.Face)
         }).ToArray();
         var previewFaceNodes = previewFaces.SelectMany(item => item.Nodes).Distinct().Order().ToArray();
-        var parts = sceneMesh.Parts.Values.ToArray();
+        var parts = sceneMesh.Parts;
         int previewActorCount = (normalizedFaces.Length > 0 ? 1 : 0) + (markers.Length > 0 ? 1 : 0);
         if (parts.Length + previewActorCount > 512) throw new NotSupportedException("Scene exceeds 512 actors.");
         var sceneParts = parts.Select(part => new
         {
             Part = part,
-            Nodes = part.Visualization.Cells.SelectMany(cell => cell).Distinct().Order().ToArray()
+            Nodes = part.Cells.SelectMany(cell => cell).Distinct().Order().ToArray()
         }).ToArray();
         long points = 0, triangles = 0, bytes = 12;
         foreach (var scenePart in sceneParts)
@@ -55,7 +62,7 @@ public static class ProjectScene
             var part = scenePart.Part;
             int nameBytes = Encoding.UTF8.GetByteCount(part.Name);
             if (nameBytes > 1024) throw new NotSupportedException("Scene part name is too long.");
-            var cells = part.Visualization.Cells;
+            var cells = part.Cells;
             if (cells.Length == 0 || cells.Any(c => c.Length is not (3 or 4 or 6 or 8)))
                 throw new NotSupportedException("Scene export requires supported linear or quadratic exterior faces.");
             if (scenePart.Nodes.Length == 0 || scenePart.Nodes.Any(id => !sceneMesh.Nodes.ContainsKey(id)))
@@ -72,7 +79,7 @@ public static class ProjectScene
         points += previewFaceNodes.Length;
         triangles += previewFaceTriangles;
         bytes += normalizedFaces.Length == 0 ? 0 : 64L + 32L * previewFaceNodes.Length + 16L * previewFaceTriangles;
-        if (points > 5_000_000 || triangles > 10_000_000 || bytes > 256L * 1024 * 1024)
+        if (points > 5_000_000 || triangles > 10_000_000 || bytes > MaximumUploadBytes)
             throw new NotSupportedException("Scene exceeds renderer upload bounds.");
         string destination = Path.GetFullPath(outputPath);
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -91,27 +98,33 @@ public static class ProjectScene
                     writer.Write(unchecked((int)0xff80b0d0));
                     writer.Write(new byte[] { 1, 0, 0, 0 }); // pickable, no backface culling/smoothing, section capable
                     writer.Write(.2); writer.Write(.8); writer.Write(1f); writer.Write(3f);
-                    writer.Write(scenePart.Nodes.Length); writer.Write(part.Visualization.Cells.Sum(TriangleCount));
+                    writer.Write(scenePart.Nodes.Length); writer.Write(part.Cells.Sum(TriangleCount));
                     var indices = new Dictionary<int, int>();
                     foreach (int id in scenePart.Nodes)
                     {
                         if ((indices.Count & 8191) == 0) cancellationToken.ThrowIfCancellationRequested();
                         indices.Add(id, indices.Count);
                         var node = sceneMesh.Nodes[id];
-                        double[] position = { node.X, node.Y, node.Z };
-                        if (selected?.Displacements != null)
-                            for (int axis = 0; axis < 3; axis++) position[axis] += deformationScale * selected.Displacements[id][axis];
-                        if (position.Any(v => !double.IsFinite(v))) throw new InvalidDataException("Deformed coordinates are not finite.");
-                        writer.Write(id); foreach (double coordinate in position) writer.Write(coordinate);
+                        double x = node.X, y = node.Y, z = node.Z;
+                        if (selected?.Displacements is { } displacements)
+                        {
+                            var delta = displacements[id];
+                            x += deformationScale * delta.X;
+                            y += deformationScale * delta.Y;
+                            z += deformationScale * delta.Z;
+                        }
+                        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z))
+                            throw new InvalidDataException("Deformed coordinates are not finite.");
+                        writer.Write(id); writer.Write(x); writer.Write(y); writer.Write(z);
                         writer.Write(scalars == null ? float.NaN : scalars[id]);
                     }
-                    for (int i = 0; i < part.Visualization.Cells.Length; i++)
+                    for (int i = 0; i < part.Cells.Length; i++)
                     {
                         if ((i & 8191) == 0) cancellationToken.ThrowIfCancellationRequested();
-                        var face = part.Visualization.Cells[i];
+                        var face = part.Cells[i];
                         foreach (var triangle in Triangles(face))
                         {
-                            writer.Write(part.Visualization.CellIds[i]);
+                            writer.Write(part.CellIds[i]);
                             writer.Write(indices[triangle[0]]); writer.Write(indices[triangle[1]]);
                             writer.Write(indices[triangle[2]]);
                         }
@@ -176,7 +189,9 @@ public static class ProjectScene
             File.Move(temporary, destination); // never overwrite an existing export
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
-        return selected?.Units;
+        return new(selected?.Units, selected == null ? null : sceneParts
+            .Select(part => new SceneActorNodes(part.Part.Name, part.Nodes)).ToArray(),
+            model == null ? null : new(model.Name, model.Mesh.Nodes.Count, model.Mesh.Elements.Count));
     }
 
     static int TriangleCount(int[] face) => face.Length switch

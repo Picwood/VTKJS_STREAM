@@ -4,20 +4,30 @@ using CaeResults;
 
 namespace PrePoMax.Application;
 
+public sealed record ResultWorkerAccess(bool Used, long RequestBytes, long ResponseBytes, double Milliseconds);
+
 public sealed record ResultSessionAccess(bool CacheHit, bool Retained, long LoadAllocatedBytes,
     double IdentityMilliseconds, double SnapshotMilliseconds, ResultLoadTimings Load)
 {
     public bool Indexed { get; init; }
     public int IndexedFieldRecords { get; init; }
     public long IndexMetadataBytes { get; init; }
+    public long IndexTopologyBytes { get; init; }
+    public bool ReusedTopology { get; init; }
     public int DecodedFieldRecords { get; init; }
     public double SelectedDecodeMilliseconds { get; init; }
+    public long SelectedAllocatedBytes { get; init; }
+    public int ProjectedNodeCount { get; init; }
+    public bool UsedPreparedResults { get; init; }
+    public double PreparedWriteMilliseconds { get; init; }
+    public ResultWorkerAccess? RustWorker { get; init; }
 }
 
 /// <summary>
-/// Serial-use, single-entry result session. Eligible binary results retain a disk payload and metadata
-/// index; other formats retain a decoded collection within a load-allocation budget. Every retained
-/// access verifies source content. The admission budget is not a process RSS or peak allocation limit.
+/// Serial-use, single-entry result session. Eligible binary results retain a disk payload, metadata
+/// index and, when it fits, a surface and node lookup. Other formats retain a decoded collection
+/// within a load-allocation budget. Every retained access verifies source content. The admission
+/// budget is not a process RSS or peak allocation limit.
 /// </summary>
 public sealed class ProjectResultSession : IDisposable
 {
@@ -30,18 +40,35 @@ public sealed class ProjectResultSession : IDisposable
     }
     private readonly long _retentionBudget;
     private readonly bool _useBinaryIndex;
+    private readonly bool _prepareResults;
+    private readonly string? _workspaceResultCache;
+    private readonly bool _requireIndex;
+    private readonly string? _scratchRoot;
+    private readonly string? _resultWorker;
     private Entry? _entry;
     private bool _disposed;
     public ResultSessionAccess? LastAccess { get; private set; }
     public int RetainedEntries => _entry == null ? 0 : 1;
     public long LoadCount { get; private set; }
     public long HitCount { get; private set; }
+    internal string? RetainedSourceHash => _entry?.Hash;
 
-    public ProjectResultSession(long retentionBudgetBytes = DefaultRetentionBudgetBytes, bool useBinaryIndex = true)
+    public ProjectResultSession(long retentionBudgetBytes = DefaultRetentionBudgetBytes, bool useBinaryIndex = true,
+                                bool prepareResults = false)
+        : this(null, false, retentionBudgetBytes, useBinaryIndex, prepareResults) { }
+
+    internal ProjectResultSession(string? scratchRoot, bool requireIndex, long retentionBudgetBytes = DefaultRetentionBudgetBytes,
+                                  bool useBinaryIndex = true, bool prepareResults = false, string? resultWorker = null,
+                                  string? workspaceResultCache = null)
     {
         if (retentionBudgetBytes < 0) throw new ArgumentOutOfRangeException(nameof(retentionBudgetBytes));
         _retentionBudget = retentionBudgetBytes;
         _useBinaryIndex = useBinaryIndex;
+        _prepareResults = prepareResults;
+        _workspaceResultCache = workspaceResultCache;
+        _requireIndex = requireIndex;
+        _scratchRoot = scratchRoot;
+        _resultWorker = Path.IsPathFullyQualified(resultWorker ?? "") ? resultWorker : null;
     }
 
     public ResultField[] List(string path, CancellationToken cancellationToken = default)
@@ -50,18 +77,44 @@ public sealed class ProjectResultSession : IDisposable
     public ResultFingerprint Fingerprint(string path, ResultField selected, CancellationToken cancellationToken = default)
         => ProjectResults.Fingerprint(Values(path, selected, false, cancellationToken), selected);
 
-    internal ResultValues Values(string path, ResultField selected, bool displacement, CancellationToken cancellationToken)
+    internal ResultValues Values(string path, ResultField selected, bool displacement, CancellationToken cancellationToken,
+                                 bool surfaceOnly = false)
         => Use(path, cancellationToken, entry =>
         {
             var watch = Stopwatch.StartNew();
+            long before = GC.GetTotalAllocatedBytes(precise: true);
             int decoded = 0;
+            int projectedNodes = 0;
             var values = entry.Index is { } index
-                ? index.Values(selected, displacement, cancellationToken, out decoded)
+                ? index.Values(selected, displacement, surfaceOnly, cancellationToken, out decoded, out projectedNodes, _resultWorker)
                 : ProjectResults.Values(entry.Results ?? throw new InvalidDataException("Project contains no results."), selected, displacement);
             cancellationToken.ThrowIfCancellationRequested();
-            LastAccess = LastAccess! with { DecodedFieldRecords = decoded, SelectedDecodeMilliseconds = watch.Elapsed.TotalMilliseconds };
+            LastAccess = LastAccess! with
+            {
+                DecodedFieldRecords = decoded,
+                ReusedTopology = entry.Index is { TopologyBytes: > 0 },
+                SelectedDecodeMilliseconds = watch.Elapsed.TotalMilliseconds,
+                SelectedAllocatedBytes = GC.GetTotalAllocatedBytes(precise: true) - before,
+                ProjectedNodeCount = projectedNodes,
+                RustWorker = entry.Index?.LastWorkerAccess
+            };
             return values;
         });
+
+    // A web import calls this after accepting the revision. An undo or a
+    // failed candidate can release its active index without publishing a cache.
+    internal void StoreAcceptedResults(CancellationToken stop)
+    {
+        if (stop.IsCancellationRequested || _workspaceResultCache == null ||
+            _entry is not { Index: { IsPrepared: false } index } entry || LastAccess is not { } access)
+            return;
+        string? cache = ViewerCache.OpenDirectory(_workspaceResultCache);
+        if (cache == null) return;
+        var watch = Stopwatch.StartNew();
+        try { index.TryStorePrepared(cache, entry.Hash, stop); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        LastAccess = access with { PreparedWriteMilliseconds = watch.Elapsed.TotalMilliseconds };
+    }
 
     private T Use<T>(string path, CancellationToken stop, Func<Entry, T> action)
     {
@@ -100,7 +153,22 @@ public sealed class ProjectResultSession : IDisposable
 
         // Drop the previous decoded collection before loading another; failed loads never cache.
         Evict();
-        string directory = Directory.CreateTempSubdirectory("prepomax-result-session-").FullName;
+        string? cacheName = _workspaceResultCache ?? (_prepareResults ? "viewer-results" : null);
+        string? cache = _useBinaryIndex && cacheName != null ? ViewerCache.OpenDirectory(cacheName) : null;
+        if (cache != null)
+        {
+            watch.Restart();
+            long before = GC.GetTotalAllocatedBytes(precise: true);
+            if (BinaryResultIndex.TryOpenPrepared(cache, identity, _retentionBudget, cancellationToken) is { } prepared)
+            {
+                var restored = new Entry(identity, null, prepared.Fields, GC.GetTotalAllocatedBytes(precise: true) - before, prepared);
+                _entry = restored;
+                LoadCount++;
+                LastAccess = Access(restored, false, true, identityMilliseconds, 0, new(0, watch.Elapsed.TotalMilliseconds));
+                return restored;
+            }
+        }
+        string directory = ProjectScratch.Create(_scratchRoot, "prepomax-result-session-");
         try
         {
             string snapshot = Path.Combine(directory, "snapshot.pma");
@@ -111,12 +179,26 @@ public sealed class ProjectResultSession : IDisposable
                     throw new IOException("Project changed while creating the result snapshot.");
             double snapshotMilliseconds = watch.Elapsed.TotalMilliseconds;
             var entry = LoadEntry(snapshot, identity, cancellationToken, out var timings);
-            bool retain = entry.Index is { } index ? index.MetadataBytes <= _retentionBudget
-                : source.Length <= _retentionBudget && entry.AllocatedBytes <= _retentionBudget;
-            if (retain) _entry = entry;
-            LoadCount++;
-            LastAccess = Access(entry, false, retain, identityMilliseconds, snapshotMilliseconds, timings);
-            return entry;
+            try
+            {
+                bool retain = entry.Index is { } index ? index.MetadataBytes + index.TopologyBytes <= _retentionBudget
+                    : source.Length <= _retentionBudget && entry.AllocatedBytes <= _retentionBudget;
+                double writeMilliseconds = 0;
+                if (retain && _prepareResults && cache != null && entry.Index is { } indexed)
+                {
+                    // The validated volume payload is now owned by the index.
+                    File.Delete(snapshot);
+                    watch.Restart();
+                    indexed.TryStorePrepared(cache, identity, cancellationToken);
+                    writeMilliseconds = watch.Elapsed.TotalMilliseconds;
+                }
+                if (retain) _entry = entry;
+                LoadCount++;
+                LastAccess = Access(entry, false, retain, identityMilliseconds, snapshotMilliseconds, timings)
+                    with { PreparedWriteMilliseconds = writeMilliseconds };
+                return entry;
+            }
+            catch { entry.Dispose(); throw; }
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
@@ -126,18 +208,26 @@ public sealed class ProjectResultSession : IDisposable
         {
             Indexed = entry.Index != null,
             IndexedFieldRecords = entry.Index?.RecordCount ?? 0,
-            IndexMetadataBytes = entry.Index?.MetadataBytes ?? 0
+            IndexMetadataBytes = entry.Index?.MetadataBytes ?? 0,
+            IndexTopologyBytes = entry.Index?.TopologyBytes ?? 0,
+            UsedPreparedResults = entry.Index?.IsPrepared == true
         };
 
     private Entry LoadEntry(string path, string identity, CancellationToken stop, out ResultLoadTimings timings)
     {
         long before = GC.GetTotalAllocatedBytes(precise: true);
         ResultLoadTimings attempt = new(0, 0);
-        if (_useBinaryIndex && BinaryResultIndex.TryOpen(path, stop, out attempt) is { } index)
+        if (_useBinaryIndex && BinaryResultIndex.TryOpen(path, _retentionBudget, stop, out attempt, _scratchRoot) is { } index)
         {
+            if (_requireIndex && index.TopologyBytes == 0)
+            {
+                index.Dispose();
+                throw new NotSupportedException("The result topology exceeds the indexed viewer budget.");
+            }
             timings = attempt;
             return new(identity, null, index.Fields, Math.Max(0, GC.GetTotalAllocatedBytes(precise: true) - before), index);
         }
+        if (_requireIndex) throw new NotSupportedException("The result payload is unavailable to the indexed reader.");
         var eager = Decode(path, identity, stop, out var loaded);
         timings = new(attempt.ArchiveMilliseconds + loaded.ArchiveMilliseconds, attempt.DecodeMilliseconds + loaded.DecodeMilliseconds);
         return eager with { AllocatedBytes = Math.Max(0, GC.GetTotalAllocatedBytes(precise: true) - before) };
@@ -154,7 +244,7 @@ public sealed class ProjectResultSession : IDisposable
         return new(identity, results, fields, allocated);
     }
 
-    private static string CopyAndHash(Stream source, Stream? destination, CancellationToken cancellationToken)
+    internal static string CopyAndHash(Stream source, Stream? destination, CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = new byte[128 * 1024];

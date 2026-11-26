@@ -16,7 +16,8 @@ public static class ProjectExternalResults
         {
             // Existing DAT/binary fields describe the previous run and must not survive replacement.
             StaticProjectArchive.Save(temporary, project.Model, File.ReadAllBytes(frdPath),
-                geometrySource: project.GeometrySource, materialIdentities: project.MaterialIdentities);
+                geometrySource: project.GeometrySource, materialIdentities: project.MaterialIdentities,
+                sectionIdentities: project.SectionIdentities, nodeSetIdentities: project.NodeSetIdentities, elementSetIdentities: project.ElementSetIdentities, surfaceIdentities: project.SurfaceIdentities);
             if (ProjectResults.List(temporary).Length == 0)
                 throw new InvalidDataException("The FRD contains no supported static nodal fields.");
             File.Move(temporary, destination, overwrite: false);

@@ -11,25 +11,29 @@ if (args.Length == 1 && args[0] == "--check-runtime")
 }
 
 // Private companion protocol. stdout carries credentials, never diagnostics.
-if (args.Length != 3 || !Console.IsInputRedirected || !Console.IsOutputRedirected)
+bool benchmark = args is [_, _, _, "--view-only", "--benchmark"];
+bool viewOnly = benchmark || args is [_, _, _, "--view-only"];
+if ((args.Length != 3 && !viewOnly) || !Console.IsInputRedirected || !Console.IsOutputRedirected)
 {
     Console.Error.WriteLine("Launch this companion through scripts/start-linux-viewer.mjs.");
     return 2;
 }
 try
 {
-    await using var host = await RendererHost.StartAsync(args[1], args[2]);
+    await using var host = await RendererHost.StartAsync(args[1], args[2], benchmark: benchmark, prepareResults: viewOnly,
+        resultWorker: viewOnly ? Environment.GetEnvironmentVariable("PREPOMAX_EXPERIMENTAL_RESULT_WORKER") : null);
     await using var jobs = new ViewerJobs();
     await using var meshing = new ViewerMeshingJobs();
     bool NativeBusy() => jobs.Active || meshing.Active;
     var meshSelection = new ProjectMeshSelectionSession();
     string? currentProject = args[0] == "-" ? null : Path.GetFullPath(args[0]);
-    ProjectSummary? projectSummary = currentProject == null ? null : ProjectService.Inspect(currentProject);
+    ProjectSummary? projectSummary = currentProject == null || viewOnly ? null : ProjectService.Inspect(currentProject);
     ProjectGeometrySummary? geometry = projectSummary?.GeometrySource;
     ProjectGmshSetupSummary? meshingSetup = projectSummary?.MeshingSetup;
     ProjectCadTopologySummary? cadTopology = projectSummary?.CadTopology;
-    RendererSceneSummary? scene = currentProject == null ? null : await host.PublishAsync(currentProject);
-    Console.WriteLine(JsonSerializer.Serialize(new { address = host.BrowserAddress.AbsoluteUri, scene, geometry, meshingSetup, cadTopology, canSolve = projectSummary?.CanSolve == true }));
+    RendererSceneSummary? scene = currentProject == null ? null : await host.PublishAsync(currentProject, prepareSurface: viewOnly);
+    Console.WriteLine(JsonSerializer.Serialize(new { address = host.BrowserAddress.AbsoluteUri, scene, geometry, meshingSetup, cadTopology,
+        canSolve = projectSummary?.CanSolve == true, publication = host.LastPublication }));
     var line = new StringBuilder();
     char[] buffer = new char[1];
     while (await Console.In.ReadAsync(buffer) != 0)
@@ -43,6 +47,11 @@ try
         using var request = JsonDocument.Parse(line.ToString());
         line.Clear();
         var commandName = request.RootElement.TryGetProperty("command", out var command) ? command.GetString() : null;
+        if (viewOnly && commandName is not (null or "fields" or "field"))
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new { ok = false, error = "This viewer is read-only." }));
+            continue;
+        }
         if (currentProject == null && commandName is not ("open" or "import-mesh" or "job-status" or "cancel" or
             "mesh-geometry" or "mesh-job-status" or "cancel-mesh"))
         {
@@ -144,7 +153,8 @@ try
                 {
                     var field = request.RootElement.GetProperty("field").Deserialize<ResultField>();
                     double scale = request.RootElement.TryGetProperty("deformationScale", out var scaleValue) ? scaleValue.GetDouble() : 0;
-                    scene = await host.PublishAsync(currentProject!, field: field, deformationScale: scale);
+                    scene = await host.PublishAsync(currentProject!, field: field, deformationScale: scale,
+                        reuseResultGeometry: viewOnly, prepareSurface: viewOnly);
                     Console.WriteLine(JsonSerializer.Serialize(new { ok = true, scene, resultAccess = host.ResultAccess, publication = host.LastPublication }));
                 }
             }

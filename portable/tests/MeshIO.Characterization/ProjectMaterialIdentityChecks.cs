@@ -24,14 +24,14 @@ internal static class ProjectMaterialIdentityChecks
             check(id != Guid.Empty && identities.Select(item => item.Id).Distinct().Count() == 2 &&
                 identities.SequenceEqual(StaticProjectArchive.Open(source).MaterialIdentities), "material IDs persist across PMA reopen");
             string legacy = Path.Combine(root, "legacy.pma");
-            AnalysisArchive.Save(legacy, AnalysisArchive.Open(source) with { MaterialIdentities = null });
+            AnalysisArchive.Save(legacy, AnalysisArchive.Open(source) with { MaterialIdentities = null, SectionIdentities = null, NodeSetIdentities = null, SurfaceIdentities = null, ElementSetIdentities = null });
             var migrated = StaticProjectArchive.Open(legacy).MaterialIdentities;
             check(migrated.SequenceEqual(StaticProjectArchive.Open(legacy).MaterialIdentities) && AnalysisArchive.Describe(legacy).Version == 3,
                 "legacy archives remain readable with deterministic material identities");
             string upgraded = Path.Combine(root, "upgraded.pma");
             ProjectMaterials.PatchElasticCopy(legacy, upgraded, "ELASTIC", 2000, null);
-            check(AnalysisArchive.Describe(upgraded).Version == 7 && migrated.SequenceEqual(StaticProjectArchive.Open(upgraded).MaterialIdentities),
-                "first legacy edit stores the same identities in archive v7");
+            check(AnalysisArchive.Describe(upgraded).Version == 11 && migrated.SequenceEqual(StaticProjectArchive.Open(upgraded).MaterialIdentities),
+                "first legacy edit stores the same identities in archive v8");
 
             var session = new ProjectCommandSession(root);
             session.Commit(source);
