@@ -2,7 +2,7 @@
 
 Generated from [parity/plan.json](parity/plan.json), updated 2026-11-26. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
 
-**53 acceptance cases** (6 in_progress, 4 passed, 43 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
+**53 acceptance cases** (13 in_progress, 4 passed, 36 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
 
 Implementation order, release gates, comparison rules, numerical thresholds and evidence requirements are in the [roadmap](PREPOMAC_IMPLEMENTATION_ROADMAP.md). Cases with `web_only` reference mode cover online behavior absent from desktop Prepomac. `mixed` cases retain desktop semantics and add an explicitly adapted hosted/native boundary.
 
@@ -282,7 +282,7 @@ Milestone prerequisites: M04. Status: **in_progress**.
 
 ### M05-T01 — Static materials, solid sections and assignment precedence
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Model_Materials_Sections.py](../../../../APIs/Python/Test_Scripts/Test_Model_Materials_Sections.py), [Test_Model_Definition_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Model_Definition_Coverage.py), [Test_Model_Readback_Equations.py](../../../../APIs/Python/Test_Scripts/Test_Model_Readback_Equations.py).
 
@@ -292,7 +292,11 @@ Fixtures: Elastic/density/plastic models, material references, overlapping solid
 2. Exercise create/replace/rename/duplicate/remove/activation and reference/coverage behavior; preserve unspecified values.
 3. Compare equivalent active section coverage and CalculiX material/section keyword blocks; errors do not mutate the model.
 
-Evidence: none recorded.
+2026-11-26: Browser elastic/density/plasticity authoring, solid sections and CalculiX export verified in .NET characterization, HTTP/CalculiX and Playwright suites. Symbolic equation readback and desktop-oracle runs remain open.
+
+Implementation: [ProjectReferencePoints.cs](../portable/PrePoMax.Application/ProjectReferencePoints.cs), [ProjectConstraints.cs](../portable/PrePoMax.Application/ProjectConstraints.cs), [ProjectContacts.cs](../portable/PrePoMax.Application/ProjectContacts.cs), [ProjectMaterials.cs](../portable/PrePoMax.Application/ProjectMaterials.cs), [ProjectLoads.cs](../portable/PrePoMax.Application/ProjectLoads.cs), [ProjectPressures.cs](../portable/PrePoMax.Application/ProjectPressures.cs), [ProjectGravity.cs](../portable/PrePoMax.Application/ProjectGravity.cs), [ProjectCentrifugal.cs](../portable/PrePoMax.Application/ProjectCentrifugal.cs), [ProjectFieldOutputs.cs](../portable/PrePoMax.Application/ProjectFieldOutputs.cs), [ProjectHistoryOutputs.cs](../portable/PrePoMax.Application/ProjectHistoryOutputs.cs), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [treeActions.ts](../prototypes/VtkJsStreaming/src/client/src/treeActions.ts), [staticAuthoringEditor.ts](../prototypes/VtkJsStreaming/src/client/src/staticAuthoringEditor.ts), [symbols.ts](../prototypes/VtkJsStreaming/src/client/src/symbols.ts), [M05StaticAuthoringChecks.cs](../portable/tests/MeshIO.Characterization/M05StaticAuthoringChecks.cs), [test-m05-m06-r1.py](../scripts/test-m05-m06-r1.py), [m05-m06.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m05-m06.spec.mts), [M05_M06_STATIC_POST_R1.md](M05_M06_STATIC_POST_R1.md).
+
+Evidence: [REPORT.md](evidence/M05-M06-static-post-2026-11-26/REPORT.md), [summary.json](evidence/M05-M06-static-post-2026-11-26/summary.json).
 
 ### M05-T02 — Static steps, mechanical supports/loads and propagation
 
@@ -308,13 +312,13 @@ Fixtures: Static subset of the reference scripts; fixed/translational supports, 
 
 Bounded 3D static named-node-set support editing qualified Nov 18: fixed/displacement support creation, six Free/prescribed components, translation Fixed holds, region/name changes and removal preserve amplitude/active state. Nine unchanged-desktop public-command domain/mechanical-export checkpoints match; final prescribed-displacement cube externally solves with equal all-node U1 fingerprints and analytic maximum .0012. HTTP atomic rejection, PMA reupload, result invalidation/restoration and browser lifecycle pass. Numeric rotations are retained in the domain; ordinary solid-node CalculiX exports have translational DOFs. Local-coordinate/equation/other-region editors, full activation, typed support identity/replay, broader load/step behavior and the full gate remain open. Pressure import is deferred by user preference. Relative tabular amplitude authoring/preview and static displacement-support/nodal-force assignment qualified Nov 18. Ten desktop command-oracle snapshots, exact exported curves and materialized mechanical states match; twelve all-node U1 frames match in external CalculiX. Raw desktop rename needs explicit public-command reference repair; raw reset/patch export differences are retained separately. Used removal is guarded; PMA/Undo/Redo, lazy revision-tagged detail reads, result invalidation and browser workflows pass. Broader curve/assignment/analysis families, full activation, typed IDs/replay and full gates remain open. Nov 19 static step editor slice: controls/solver/frequency, copied or empty creation, independent duplication, activation/removal and explicit replacement of target supports/loads qualified through eleven prepared desktop domain/materialized-export checkpoints and three external-solver final U1 frames (.001/.002/.002). Initial desktop output defaults are explicitly aligned; raw import and reset/patch differences retained. Step metadata restore ordering now preserves reference-permitted increments. Invalid nonlinear flag sequences are refused with actionable messages; full controls/reordering, typed IDs/replay and full gate remain open.
 
-Implementation: [M05_SUPPORT_EDITING.md](M05_SUPPORT_EDITING.md), [ProjectSupportEditing.cs](../portable/PrePoMax.Application/ProjectSupportEditing.cs), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [ProjectSupportEditingChecks.cs](../portable/tests/MeshIO.Characterization/ProjectSupportEditingChecks.cs), [Program.cs](../portable/tests/Parity.Probe/Program.cs), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workflow.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts), [playwright.config.mts](../prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts), [run-support-editing-parity.py](../scripts/run-support-editing-parity.py), [reference_support_editing.py](../tests/parity/reference_support_editing.py), [support-edit.inp](../tests/parity/fixtures/support-edit.inp), [M05_AMPLITUDE_EDITING.md](M05_AMPLITUDE_EDITING.md), [ProjectAmplitudes.cs](../portable/PrePoMax.Application/ProjectAmplitudes.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [ProjectAmplitudeEditingChecks.cs](../portable/tests/MeshIO.Characterization/ProjectAmplitudeEditingChecks.cs), [amplitudeEditor.ts](../prototypes/VtkJsStreaming/src/client/src/amplitudeEditor.ts), [run-amplitude-editing-parity.py](../scripts/run-amplitude-editing-parity.py), [reference_amplitude_editing.py](../tests/parity/reference_amplitude_editing.py), [amplitude-edit.inp](../tests/parity/fixtures/amplitude-edit.inp), [M05_STEP_EDITING.md](M05_STEP_EDITING.md), [ProjectSteps.cs](../portable/PrePoMax.Application/ProjectSteps.cs), [StaticModelMetadata.cs](../portable/PrePoMax.Persistence/StaticModelMetadata.cs), [StepBrowserLifecycleChecks.cs](../portable/tests/MeshIO.Characterization/StepBrowserLifecycleChecks.cs), [ProjectStepChecks.cs](../portable/tests/MeshIO.Characterization/ProjectStepChecks.cs), [stepEditor.ts](../prototypes/VtkJsStreaming/src/client/src/stepEditor.ts), [run-step-editing-parity.py](../scripts/run-step-editing-parity.py), [reference_step_editing.py](../tests/parity/reference_step_editing.py).
+Implementation: [M05_SUPPORT_EDITING.md](M05_SUPPORT_EDITING.md), [ProjectSupportEditing.cs](../portable/PrePoMax.Application/ProjectSupportEditing.cs), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [ProjectSupportEditingChecks.cs](../portable/tests/MeshIO.Characterization/ProjectSupportEditingChecks.cs), [Program.cs](../portable/tests/Parity.Probe/Program.cs), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workflow.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts), [playwright.config.mts](../prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts), [run-support-editing-parity.py](../scripts/run-support-editing-parity.py), [reference_support_editing.py](../tests/parity/reference_support_editing.py), [support-edit.inp](../tests/parity/fixtures/support-edit.inp), [M05_AMPLITUDE_EDITING.md](M05_AMPLITUDE_EDITING.md), [ProjectAmplitudes.cs](../portable/PrePoMax.Application/ProjectAmplitudes.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [ProjectAmplitudeEditingChecks.cs](../portable/tests/MeshIO.Characterization/ProjectAmplitudeEditingChecks.cs), [amplitudeEditor.ts](../prototypes/VtkJsStreaming/src/client/src/amplitudeEditor.ts), [run-amplitude-editing-parity.py](../scripts/run-amplitude-editing-parity.py), [reference_amplitude_editing.py](../tests/parity/reference_amplitude_editing.py), [amplitude-edit.inp](../tests/parity/fixtures/amplitude-edit.inp), [M05_STEP_EDITING.md](M05_STEP_EDITING.md), [ProjectSteps.cs](../portable/PrePoMax.Application/ProjectSteps.cs), [StaticModelMetadata.cs](../portable/PrePoMax.Persistence/StaticModelMetadata.cs), [StepBrowserLifecycleChecks.cs](../portable/tests/MeshIO.Characterization/StepBrowserLifecycleChecks.cs), [ProjectStepChecks.cs](../portable/tests/MeshIO.Characterization/ProjectStepChecks.cs), [stepEditor.ts](../prototypes/VtkJsStreaming/src/client/src/stepEditor.ts), [run-step-editing-parity.py](../scripts/run-step-editing-parity.py), [reference_step_editing.py](../tests/parity/reference_step_editing.py), [ProjectReferencePoints.cs](../portable/PrePoMax.Application/ProjectReferencePoints.cs), [ProjectConstraints.cs](../portable/PrePoMax.Application/ProjectConstraints.cs), [ProjectContacts.cs](../portable/PrePoMax.Application/ProjectContacts.cs), [ProjectMaterials.cs](../portable/PrePoMax.Application/ProjectMaterials.cs), [ProjectLoads.cs](../portable/PrePoMax.Application/ProjectLoads.cs), [ProjectPressures.cs](../portable/PrePoMax.Application/ProjectPressures.cs), [ProjectGravity.cs](../portable/PrePoMax.Application/ProjectGravity.cs), [ProjectCentrifugal.cs](../portable/PrePoMax.Application/ProjectCentrifugal.cs), [ProjectFieldOutputs.cs](../portable/PrePoMax.Application/ProjectFieldOutputs.cs), [ProjectHistoryOutputs.cs](../portable/PrePoMax.Application/ProjectHistoryOutputs.cs), [treeActions.ts](../prototypes/VtkJsStreaming/src/client/src/treeActions.ts), [staticAuthoringEditor.ts](../prototypes/VtkJsStreaming/src/client/src/staticAuthoringEditor.ts), [symbols.ts](../prototypes/VtkJsStreaming/src/client/src/symbols.ts), [M05StaticAuthoringChecks.cs](../portable/tests/MeshIO.Characterization/M05StaticAuthoringChecks.cs), [test-m05-m06-r1.py](../scripts/test-m05-m06-r1.py), [m05-m06.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m05-m06.spec.mts), [M05_M06_STATIC_POST_R1.md](M05_M06_STATIC_POST_R1.md).
 
-Evidence: [REPORT.md](evidence/M05-support-editing-2026-11-18/REPORT.md), [summary.json](evidence/M05-support-editing-2026-11-18/summary.json), [REPORT.md](evidence/M05-amplitude-editing-2026-11-18/REPORT.md), [summary.json](evidence/M05-amplitude-editing-2026-11-18/summary.json), [REPORT.md](evidence/M05-step-editing-2026-11-19/REPORT.md), [summary.json](evidence/M05-step-editing-2026-11-19/summary.json).
+Evidence: [REPORT.md](evidence/M05-support-editing-2026-11-18/REPORT.md), [summary.json](evidence/M05-support-editing-2026-11-18/summary.json), [REPORT.md](evidence/M05-amplitude-editing-2026-11-18/REPORT.md), [summary.json](evidence/M05-amplitude-editing-2026-11-18/summary.json), [REPORT.md](evidence/M05-step-editing-2026-11-19/REPORT.md), [summary.json](evidence/M05-step-editing-2026-11-19/summary.json), [REPORT.md](evidence/M05-M06-static-post-2026-11-26/REPORT.md), [summary.json](evidence/M05-M06-static-post-2026-11-26/summary.json).
 
 ### M05-T03 — Reference-dependent constraints and contact authoring
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Model_Constraints.py](../../../../APIs/Python/Test_Scripts/Test_Model_Constraints.py), [Test_Model_Interactions.py](../../../../APIs/Python/Test_Scripts/Test_Model_Interactions.py).
 
@@ -324,11 +328,15 @@ Fixtures: Ties, rigid bodies, reference points, ordinary springs, master/slave s
 2. Master/slave identity, tolerance, adjustment, orientation, interaction options and dependent history references survive reopen/export.
 3. Invalid/overlapping/missing references are refused with no partial commands; pressure-dependent springs remain M11.
 
-Evidence: none recorded.
+2026-11-26: Reference points, Tie, RigidBody, SurfaceSpring, SurfaceInteraction and ContactPair authoring, rename repair and removal guards verified in .NET characterization, HTTP/CalculiX and Playwright suites. Desktop-oracle runs remain open.
+
+Implementation: [ProjectReferencePoints.cs](../portable/PrePoMax.Application/ProjectReferencePoints.cs), [ProjectConstraints.cs](../portable/PrePoMax.Application/ProjectConstraints.cs), [ProjectContacts.cs](../portable/PrePoMax.Application/ProjectContacts.cs), [ProjectMaterials.cs](../portable/PrePoMax.Application/ProjectMaterials.cs), [ProjectLoads.cs](../portable/PrePoMax.Application/ProjectLoads.cs), [ProjectPressures.cs](../portable/PrePoMax.Application/ProjectPressures.cs), [ProjectGravity.cs](../portable/PrePoMax.Application/ProjectGravity.cs), [ProjectCentrifugal.cs](../portable/PrePoMax.Application/ProjectCentrifugal.cs), [ProjectFieldOutputs.cs](../portable/PrePoMax.Application/ProjectFieldOutputs.cs), [ProjectHistoryOutputs.cs](../portable/PrePoMax.Application/ProjectHistoryOutputs.cs), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [treeActions.ts](../prototypes/VtkJsStreaming/src/client/src/treeActions.ts), [staticAuthoringEditor.ts](../prototypes/VtkJsStreaming/src/client/src/staticAuthoringEditor.ts), [symbols.ts](../prototypes/VtkJsStreaming/src/client/src/symbols.ts), [M05StaticAuthoringChecks.cs](../portable/tests/MeshIO.Characterization/M05StaticAuthoringChecks.cs), [test-m05-m06-r1.py](../scripts/test-m05-m06-r1.py), [m05-m06.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m05-m06.spec.mts), [M05_M06_STATIC_POST_R1.md](M05_M06_STATIC_POST_R1.md).
+
+Evidence: [REPORT.md](evidence/M05-M06-static-post-2026-11-26/REPORT.md), [summary.json](evidence/M05-M06-static-post-2026-11-26/summary.json).
 
 ### M05-T04 — Outputs, parameters, keywords and equations
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Model_Outputs.py](../../../../APIs/Python/Test_Scripts/Test_Model_Outputs.py), [Test_Model_Document.py](../../../../APIs/Python/Test_Scripts/Test_Model_Document.py), [Test_Model_Readback_Equations.py](../../../../APIs/Python/Test_Scripts/Test_Model_Readback_Equations.py), [Test_Model_Keyword_Tree_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Model_Keyword_Tree_Coverage.py).
 
@@ -338,15 +346,19 @@ Fixtures: Nodal/element/contact fields; history output regions; parameters and p
 2. Preserve original expressions instead of substituting evaluated values on edit/reopen.
 3. Retain keyword insertion order and references; unsupported remapping is explicitly refused, never silently dropped.
 
-Evidence: none recorded.
+2026-11-26: Static nodal/element/contact field outputs and nodal/element/contact/section history outputs (create/edit/duplicate/active/propagate/remove) wired and verified end-to-end. Parameter/equation expressions, positional user-keyword insertion and desktop-oracle runs remain open.
+
+Implementation: [ProjectReferencePoints.cs](../portable/PrePoMax.Application/ProjectReferencePoints.cs), [ProjectConstraints.cs](../portable/PrePoMax.Application/ProjectConstraints.cs), [ProjectContacts.cs](../portable/PrePoMax.Application/ProjectContacts.cs), [ProjectMaterials.cs](../portable/PrePoMax.Application/ProjectMaterials.cs), [ProjectLoads.cs](../portable/PrePoMax.Application/ProjectLoads.cs), [ProjectPressures.cs](../portable/PrePoMax.Application/ProjectPressures.cs), [ProjectGravity.cs](../portable/PrePoMax.Application/ProjectGravity.cs), [ProjectCentrifugal.cs](../portable/PrePoMax.Application/ProjectCentrifugal.cs), [ProjectFieldOutputs.cs](../portable/PrePoMax.Application/ProjectFieldOutputs.cs), [ProjectHistoryOutputs.cs](../portable/PrePoMax.Application/ProjectHistoryOutputs.cs), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [treeActions.ts](../prototypes/VtkJsStreaming/src/client/src/treeActions.ts), [staticAuthoringEditor.ts](../prototypes/VtkJsStreaming/src/client/src/staticAuthoringEditor.ts), [symbols.ts](../prototypes/VtkJsStreaming/src/client/src/symbols.ts), [M05StaticAuthoringChecks.cs](../portable/tests/MeshIO.Characterization/M05StaticAuthoringChecks.cs), [test-m05-m06-r1.py](../scripts/test-m05-m06-r1.py), [m05-m06.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m05-m06.spec.mts), [M05_M06_STATIC_POST_R1.md](M05_M06_STATIC_POST_R1.md).
+
+Evidence: [REPORT.md](evidence/M05-M06-static-post-2026-11-26/REPORT.md), [summary.json](evidence/M05-M06-static-post-2026-11-26/summary.json).
 
 ## M06 — External-solver handoff and core post-processing
 
-Milestone prerequisites: M05. Status: **planned**.
+Milestone prerequisites: M05. Status: **in_progress**.
 
 ### M06-T01 — Export handoff and external analytic solve
 
-Status: **planned**. Policy: `native-numerical`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `native-numerical`. Reference mode: `desktop`.
 
 References: [Test_Analysis.py](../../../../APIs/Python/Test_Scripts/Test_Analysis.py), [Test_Job_Correctness.py](../../../../APIs/Python/Test_Scripts/Test_Job_Correctness.py), [test-native-calculix.py](../scripts/test-native-calculix.py).
 
@@ -357,11 +369,15 @@ Fixtures: Same authored desktop/web cube plus analytic cube E=1000, nu=0 and tot
 3. For the analytic cube U1=0.001 on the loaded face; preserve source tolerance rel=1e-5, abs=1e-10 and near-zero transverse components.
 4. Compare the Test_Analysis model against its own reference outputs; do not substitute the different analytic-cube setup.
 
-Evidence: none recorded.
+2026-11-26: Immutable handoff manifest & portable ZIP bundle verified with real external /usr/bin/ccx analytic cube solve (U1=0.001, transverse < 1e-10) via HTTP and .NET suites. Desktop Test_Analysis.py oracle comparison remains open.
+
+Implementation: [ProjectHandoff.cs](../portable/PrePoMax.Application/ProjectHandoff.cs), [ProjectExternalResults.cs](../portable/PrePoMax.Application/ProjectExternalResults.cs), [ProjectResults.cs](../portable/PrePoMax.Application/ProjectResults.cs), [ProjectHistoryResults.cs](../portable/PrePoMax.Application/ProjectHistoryResults.cs), [DurableProjectStore.cs](../portable/PrePoMax.Application/DurableProjectStore.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workspace.css](../prototypes/VtkJsStreaming/src/client/src/workspace.css), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [resultsHistory.ts](../prototypes/VtkJsStreaming/src/client/src/resultsHistory.ts), [M06PostProcessingChecks.cs](../portable/tests/MeshIO.Characterization/M06PostProcessingChecks.cs), [test-m05-m06-r1.py](../scripts/test-m05-m06-r1.py), [m05-m06.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m05-m06.spec.mts), [M05_M06_STATIC_POST_R1.md](M05_M06_STATIC_POST_R1.md).
+
+Evidence: [REPORT.md](evidence/M05-M06-static-post-2026-11-26/REPORT.md), [summary.json](evidence/M05-M06-static-post-2026-11-26/summary.json).
 
 ### M06-T02 — FRD/DAT import, revision association and standalone result opening
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Result_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Result_Coverage.py), [Test_Analysis.py](../../../../APIs/Python/Test_Scripts/Test_Analysis.py), [Test_Model_Export_Sources.py](../../../../APIs/Python/Test_Scripts/Test_Model_Export_Sources.py), [test-web-workspace.py](../scripts/test-web-workspace.py).
 
@@ -372,11 +388,15 @@ Fixtures: Matching/mismatching FRD; DAT from a known run; changed-load same-mesh
 3. A raw FRD with identical mesh does not prove material/load provenance: show that limitation unless the external handoff receipt is verified.
 4. Result replacement and unrelated edits follow explicit invalidation rules; failed import preserves current model/result state.
 
-Evidence: none recorded.
+2026-11-26: FRD + companion DAT upload, durable LastHandoff SHA-256 provenance display, atomic corrupt-DAT rejection and standalone FRD opening verified in .NET, HTTP and Playwright suites. Desktop oracle comparison remains open.
+
+Implementation: [ProjectHandoff.cs](../portable/PrePoMax.Application/ProjectHandoff.cs), [ProjectExternalResults.cs](../portable/PrePoMax.Application/ProjectExternalResults.cs), [ProjectResults.cs](../portable/PrePoMax.Application/ProjectResults.cs), [ProjectHistoryResults.cs](../portable/PrePoMax.Application/ProjectHistoryResults.cs), [DurableProjectStore.cs](../portable/PrePoMax.Application/DurableProjectStore.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workspace.css](../prototypes/VtkJsStreaming/src/client/src/workspace.css), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [resultsHistory.ts](../prototypes/VtkJsStreaming/src/client/src/resultsHistory.ts), [M06PostProcessingChecks.cs](../portable/tests/MeshIO.Characterization/M06PostProcessingChecks.cs), [test-m05-m06-r1.py](../scripts/test-m05-m06-r1.py), [m05-m06.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m05-m06.spec.mts), [M05_M06_STATIC_POST_R1.md](M05_M06_STATIC_POST_R1.md).
+
+Evidence: [REPORT.md](evidence/M05-M06-static-post-2026-11-26/REPORT.md), [summary.json](evidence/M05-M06-static-post-2026-11-26/summary.json).
 
 ### M06-T03 — Field values, deformation and rendering baseline
 
-Status: **planned**. Policy: `field-numerical-visual`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `field-numerical-visual`. Reference mode: `desktop`.
 
 References: [Test_Api_View_Results.py](../../../../APIs/Python/Test_Scripts/Test_Api_View_Results.py), [Test_Result_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Result_Coverage.py), [ProjectResultChecks.cs](../portable/tests/MeshIO.Characterization/ProjectResultChecks.cs).
 
@@ -386,11 +406,15 @@ Fixtures: Fixed immutable cube/two-step FRD, undeformed and positive/negative/ze
 2. Same artifact decoding uses exact equality; analytic/derived expectations retain their source-specific tolerances.
 3. Verify deformed coordinates x+scale*U, scalar values independent of scale, zero-scale restoration and visible scalar legend/range.
 
-Evidence: none recorded.
+2026-11-26: Field extrema summary and scale-independent node probe (exact x + scale*U at 0x/10x/-5x/100x) verified in .NET, HTTP/ccx and Playwright suites. Desktop oracle comparison remains open.
+
+Implementation: [ProjectHandoff.cs](../portable/PrePoMax.Application/ProjectHandoff.cs), [ProjectExternalResults.cs](../portable/PrePoMax.Application/ProjectExternalResults.cs), [ProjectResults.cs](../portable/PrePoMax.Application/ProjectResults.cs), [ProjectHistoryResults.cs](../portable/PrePoMax.Application/ProjectHistoryResults.cs), [DurableProjectStore.cs](../portable/PrePoMax.Application/DurableProjectStore.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workspace.css](../prototypes/VtkJsStreaming/src/client/src/workspace.css), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [resultsHistory.ts](../prototypes/VtkJsStreaming/src/client/src/resultsHistory.ts), [M06PostProcessingChecks.cs](../portable/tests/MeshIO.Characterization/M06PostProcessingChecks.cs), [test-m05-m06-r1.py](../scripts/test-m05-m06-r1.py), [m05-m06.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m05-m06.spec.mts), [M05_M06_STATIC_POST_R1.md](M05_M06_STATIC_POST_R1.md).
+
+Evidence: [REPORT.md](evidence/M05-M06-static-post-2026-11-26/REPORT.md), [summary.json](evidence/M05-M06-static-post-2026-11-26/summary.json).
 
 ### M06-T04 — Raw histories, plots and first hosted release workflow
 
-Status: **planned**. Policy: `field-numerical-visual`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `field-numerical-visual`. Reference mode: `desktop`.
 
 References: [Test_Result_History_Outputs.py](../../../../APIs/Python/Test_Scripts/Test_Result_History_Outputs.py), [ProjectHistoryResultChecks.cs](../portable/tests/MeshIO.Characterization/ProjectHistoryResultChecks.cs), [test-web-workspace.py](../scripts/test-web-workspace.py).
 
@@ -402,7 +426,11 @@ Additional completion prerequisites: M02.
 2. Complete login/open/import/select/author/export/external solve/upload/inspect/save/restart/reopen without desktop-only steps.
 3. Derived history expressions/transforms are tracked under M09; pass M02 ownership/recovery before calling this an online release.
 
-Evidence: none recorded.
+2026-11-26: DAT raw history catalog, multi-series SVG X-Y chart, aligned table, CSV/semicolon/TSV export and full authenticated R1 login->author->handoff->ccx->upload->inspect->restart workflow verified. Desktop oracle comparison remains open.
+
+Implementation: [ProjectHandoff.cs](../portable/PrePoMax.Application/ProjectHandoff.cs), [ProjectExternalResults.cs](../portable/PrePoMax.Application/ProjectExternalResults.cs), [ProjectResults.cs](../portable/PrePoMax.Application/ProjectResults.cs), [ProjectHistoryResults.cs](../portable/PrePoMax.Application/ProjectHistoryResults.cs), [DurableProjectStore.cs](../portable/PrePoMax.Application/DurableProjectStore.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workspace.css](../prototypes/VtkJsStreaming/src/client/src/workspace.css), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [resultsHistory.ts](../prototypes/VtkJsStreaming/src/client/src/resultsHistory.ts), [M06PostProcessingChecks.cs](../portable/tests/MeshIO.Characterization/M06PostProcessingChecks.cs), [test-m05-m06-r1.py](../scripts/test-m05-m06-r1.py), [m05-m06.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m05-m06.spec.mts), [M05_M06_STATIC_POST_R1.md](M05_M06_STATIC_POST_R1.md).
+
+Evidence: [REPORT.md](evidence/M05-M06-static-post-2026-11-26/REPORT.md), [summary.json](evidence/M05-M06-static-post-2026-11-26/summary.json).
 
 ## M07 — Geometry and meshing parity
 

@@ -257,6 +257,8 @@ compare membership/connectivity before and after save/reopen and failed append.
 
 ### M05 — Complete static-solid authoring
 
+**Execution (2026-11-26):** Complete static-solid authoring editors and backend services are wired into the 2-pane browser workspace ([M05/M06 guide](M05_M06_STATIC_POST_R1.md), [evidence](evidence/M05-M06-static-post-2026-11-26/REPORT.md)): material density & plasticity, concentrated/traction/reference-point forces, uniform pressures, gravity & centrifugal body loads, active/inactive support/load toggles, reference points, constraints (`Tie`, `RigidBody`, `SurfaceSpring`), contacts (`SurfaceInteraction`, `ContactPair`), and static field/history outputs with full CalculiX keyword export and atomic validation. Symbolic equation/parameter readback, positional user-keyword insertion, and full desktop-oracle differential runs remain open.
+
 [Browser support editing](M05_SUPPORT_EDITING.md) now covers bounded real 3D
 static node-set supports: six Free/prescribed component modes, translation Fixed
 holds, region/name changes and removal, with preserved amplitude/active state.
@@ -290,6 +292,8 @@ browser tests author a section, support/load, constraint and contact on created
 regions, then save/reopen and repeat the export comparison.
 
 ### M06 — External solve and core post-processing
+
+**Execution (2026-11-26):** External-solver handoff and core post-processing are implemented and qualified through real `/usr/bin/ccx` analytic solves, HTTP/restart tests and Chromium Playwright workflows ([M05/M06 guide](M05_M06_STATIC_POST_R1.md), [evidence](evidence/M05-M06-static-post-2026-11-26/REPORT.md)): immutable handoff manifest & portable ZIP bundle (`analysis-r{rev}.inp`, `handoff-manifest.json`, `README.txt`) with durable `LastHandoff` SHA-256 provenance, FRD + companion DAT attachment with atomic invalid-upload refusal, standalone FRD opening, field extrema & scale-independent node probing (`x + scale * U`), and DAT raw history catalog, multi-series SVG X–Y chart, aligned table and CSV/semicolon/TSV export. Formal desktop-oracle differential comparisons against `Test_Analysis.py` / `Test_Result_History_Outputs.py` remain open.
 
 1. Export an immutable revision/input/artifact manifest and a portable handoff.
    Retain input hashes, units and solver settings so returned artifacts can be

@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-26",
+  "milestones": ["M05", "M06"],
+  "cases": ["M05-T01", "M05-T02", "M05-T03", "M05-T04", "M06-T01", "M06-T02", "M06-T03", "M06-T04"],
+  "solver": "/usr/bin/ccx",
+  "checks": {
+    "dotnet_meshio_characterization": { "passed": 4308, "locales": ["en-US", "it-IT"] },
+    "dotnet_caeresults_characterization": { "passed": 358 },
+    "dotnet_caejob_characterization": { "passed": 29 },
+    "client_vitest": { "files": 31, "tests": 116 },
+    "client_build": "passed",
+    "m05_m06_ccx_r1_http": "passed",
+    "web_workspace_http": "passed",
+    "m02_durable_http": "passed",
+    "playwright_browser": { "passed": 13, "skipped": 1, "failed": 0 }
+  },
+  "analytic_cube_check": {
+    "E": 1000.0,
+    "nu": 0.0,
+    "total_surface_traction_fx": 1.0,
+    "expected_loaded_face_u1": 0.001,
+    "rel_tol": 1e-5,
+    "abs_tol": 1e-10,
+    "status": "passed"
+  },
+  "open_gaps": [
+    "Symbolic parameter/equation readback and positional CalculiX keyword insertion in M05-T04",
+    "Desktop Prepomac reference-oracle differential comparisons for newly implemented M05/M06 slices"
+  ]
+}
