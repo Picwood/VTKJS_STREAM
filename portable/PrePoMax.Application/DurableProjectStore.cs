@@ -85,6 +85,13 @@ public sealed class DurableProjectStore
         return cache;
     }
 
+    public string ProjectJobsDirectory(Guid projectId)
+    {
+        string jobs = Path.Combine(ProjectDirectory(projectId), "jobs");
+        DurableArtifactStore.EnsurePrivateDirectory(jobs);
+        return jobs;
+    }
+
     public DurableProjectManifest CreateProject(Guid ownerId, string? name = null)
     {
         string cleanName = NormalizeProjectName(name);

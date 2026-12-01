@@ -53,7 +53,9 @@ public static class ProjectHandoff
     public static HandoffBundle Build(ReopenedStaticProject project, int revision, Guid? projectId = null, string? projectName = null)
     {
         var model = project.Model;
-        string inputText = CalculixFileWriter.GetInputText(model, ConvertPyramidsToEnum.Wedges);
+        string inputText = model.Mesh.GetInactivePartNames().Length == 0
+            ? CalculixFileWriter.GetInputText(model, ConvertPyramidsToEnum.Wedges)
+            : CalculixFileWriter.GetActiveInputText(model, ConvertPyramidsToEnum.Wedges);
         byte[] inputBytes = Encoding.UTF8.GetBytes(inputText);
         string inputSha = Convert.ToHexString(SHA256.HashData(inputBytes)).ToLowerInvariant();
         string inputFileName = $"analysis-r{revision}.inp";

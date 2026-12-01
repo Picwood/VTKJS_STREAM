@@ -127,11 +127,20 @@ internal static class ProjectGmshSettings
     }
 }
 
+public sealed record ProjectGmshStructuredOptions(bool TransfiniteRecombine = false, int? TransfiniteDivisions = null)
+{
+    internal void Validate()
+    {
+        if (TransfiniteDivisions is { } divs && (divs < 2 || divs > 50))
+            throw new ArgumentException("Transfinite divisions must be an integer between 2 and 50.");
+    }
+}
+
 /// <summary>One-shot distribution-Gmsh CAD meshing job that publishes a new editable project.</summary>
 public sealed class ProjectGmshJob
 {
     private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
-        { ".step", ".stp", ".iges", ".igs", ".brep", ".geo" };
+        { ".step", ".stp", ".iges", ".igs", ".brep", ".geo", ".stl" };
     private readonly string _source;
     private readonly string _destination;
     private readonly double _youngsModulus;
@@ -154,13 +163,14 @@ public sealed class ProjectGmshJob
     public string DestinationPath => _destination;
 
     internal ProjectGmshJob(string sourceDescription, ProjectGeometrySource geometrySource, string destination,
-                            double youngsModulus, double poissonsRatio, ProjectGmshOptions options, string gmsh)
+                            double youngsModulus, double poissonsRatio, ProjectGmshOptions options, string gmsh,
+                            ProjectGmshStructuredOptions? structured = null, string? extraGeometryScript = null)
     {
         _source = Path.GetFullPath(sourceDescription);
         _destination = Path.GetFullPath(destination);
         string extension = Path.GetExtension(geometrySource.FileName);
         if (!SupportedExtensions.Contains(extension))
-            throw new NotSupportedException("Select STEP, IGES, BREP or Gmsh GEO geometry.");
+            throw new NotSupportedException("Select STEP, IGES, BREP, STL or Gmsh GEO geometry.");
         if (geometrySource.FileName != Path.GetFileName(geometrySource.FileName) ||
             geometrySource.Data.LongLength is 0 or > 128L * 1024 * 1024)
             throw new NotSupportedException("CAD geometry must have a safe filename and be nonempty and at most 128 MiB.");
@@ -173,6 +183,7 @@ public sealed class ProjectGmshJob
             !double.IsFinite(poissonsRatio) || poissonsRatio <= -1 || poissonsRatio >= .5)
             throw new ArgumentException("Require finite E > 0 and -1 < nu < 0.5.");
         options.Validate();
+        structured?.Validate();
         if (options.FaceSize is { } face)
         {
             if (!CadFaceSizingBinding.SupportsSource(geometrySource.FileName) || geometrySource.Topology is not { } retained)
@@ -188,17 +199,33 @@ public sealed class ProjectGmshJob
         _geometrySource = new(geometrySource.FileName, sourceBytes);
         _temporaryDirectory = Path.Combine(Path.GetTempPath(), "prepomax-gmsh-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_temporaryDirectory);
-        string geometryPath = Path.Combine(_temporaryDirectory, "source" + extension.ToLowerInvariant());
+        string lowerExt = extension.ToLowerInvariant();
+        string geometryPath = Path.Combine(_temporaryDirectory, "source" + lowerExt);
         File.WriteAllBytes(geometryPath, sourceBytes);
         _meshPath = Path.Combine(_temporaryDirectory, "volume.msh");
         _stagedProjectPath = Path.Combine(Path.GetDirectoryName(_destination)!, "." + Path.GetFileNameWithoutExtension(_destination) +
             ".prepomax-" + Guid.NewGuid().ToString("N") + ".pma");
         string meshingInput = Path.Combine(_temporaryDirectory, "mesh-driver.geo");
         _topologyPath = Path.Combine(_temporaryDirectory, "topology.msh");
-        string load = extension.Equals(".geo", StringComparison.OrdinalIgnoreCase) ? "Include" : "Merge";
-        // Only our fixed basename and validated invariant numbers enter this GEO program.
-        string script = (load == "Merge" ? "SetFactory(\"OpenCASCADE\");\n" : "") + load + " \"source" +
-            extension.ToLowerInvariant() + "\";\n";
+        string script;
+        if (lowerExt == ".stl")
+        {
+            // Classify discrete surface triangles into watertight feature faces and build an enclosed solid volume.
+            script = "Merge \"source.stl\";\n" +
+                "ClassifySurfaces{40*Pi/180, 1, 1, 180*Pi/180};\n" +
+                "CreateGeometry;\n" +
+                "prepomaxStlSurfaces() = Surface{:};\n" +
+                "Surface Loop(1) = prepomaxStlSurfaces();\n" +
+                "Volume(1) = {1};\n";
+        }
+        else
+        {
+            string load = lowerExt == ".geo" ? "Include" : "Merge";
+            // Only our fixed basename and validated invariant numbers enter this GEO program.
+            script = (load == "Merge" ? "SetFactory(\"OpenCASCADE\");\n" : "") + load + " \"source" + lowerExt + "\";\n";
+        }
+        if (!string.IsNullOrWhiteSpace(extraGeometryScript))
+            script += extraGeometryScript + "\n";
         var localFields = new List<string>();
         if (options.SizeBox is { } local)
         {
@@ -233,6 +260,16 @@ public sealed class ProjectGmshJob
                 "Mesh.MeshSizeMin = " + Number(options.MinimumElementSize ?? 0) + ";\n" +
                 "Mesh.MeshSizeMax = " + Number(options.MaximumElementSize) + ";\nMesh.MeshSizeFactor = 1;\n";
         }
+        if (structured?.TransfiniteRecombine == true)
+        {
+            if (lowerExt == ".stl")
+                throw new NotSupportedException("Structured transfinite hexahedral meshing requires B-Rep CAD geometry (STEP, IGES, BREP or GEO).");
+            int divisions = structured.TransfiniteDivisions ?? 4;
+            script += "Mesh.RecombineAll = 1;\nMesh.Recombine3DAll = 1;\n" +
+                "Mesh.Recombine3DLevel = 0;\nMesh.Recombine3DConformity = 0;\n" +
+                $"Transfinite Curve {{:}} = {divisions.ToString(CultureInfo.InvariantCulture)};\n" +
+                "Transfinite Surface {:};\nTransfinite Volume {:};\nRecombine Surface {:};\n";
+        }
         // Save the synchronized CAD boundary graph before generating any mesh.
         script += "Mesh.MshFileVersion = 4.1;\nMesh.Binary = 0;\nMesh.SaveWithoutOrphans = 0;\n" +
             "Mesh.ScalingFactor = 1;\nSave \"topology.msh\";\nMesh.MshFileVersion = 2.2;\n";
@@ -258,13 +295,35 @@ public sealed class ProjectGmshJob
             arguments.Add(algorithm);
         }
         if (options.Optimize) arguments.Add("-optimize");
-        // Straight-sided quadratic elements preserve positive affine tetrahedral Jacobians.
-        arguments.AddRange(["-setnumber", "Mesh.SecondOrderLinear", "1"]);
+        // Straight-sided serendipity quadratic elements preserve positive affine Jacobians and CalculiX C3D10/C3D15/C3D20 topology.
+        arguments.AddRange(["-setnumber", "Mesh.SecondOrderLinear", "1", "-setnumber", "Mesh.SecondOrderIncomplete", "1"]);
         _mesher = new NativeJob(gmsh, arguments, _temporaryDirectory,
             TimeSpan.FromMinutes(5), captureLimit: 256 * 1024);
     }
 
     private static string Number(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+
+    internal static byte[] ReadTopologyBytes(string topologyPath, bool stripDiscreteMeshSections)
+    {
+        if (!stripDiscreteMeshSections)
+        {
+            if (new FileInfo(topologyPath).Length > CadTopologyCodec.MaximumBytes)
+                throw new InvalidDataException("Gmsh did not produce a bounded CAD topology snapshot.");
+            return File.ReadAllBytes(topologyPath);
+        }
+        // Discrete STL imports already hold surface mesh nodes/elements before 3D meshing; keep only header/physical/entities sections.
+        using var reader = new StreamReader(topologyPath, System.Text.Encoding.UTF8);
+        var builder = new System.Text.StringBuilder();
+        string? line;
+        while ((line = reader.ReadLine()) != null)
+        {
+            builder.Append(line).Append('\n');
+            if (builder.Length > CadTopologyCodec.MaximumBytes)
+                throw new InvalidDataException("Gmsh STL topology snapshot exceeds bounded size.");
+            if (line.Trim() == "$EndEntities") break;
+        }
+        return System.Text.Encoding.UTF8.GetBytes(builder.ToString());
+    }
 
     public async Task<ProjectGmshResult> RunAsync(CancellationToken cancellationToken = default)
     {
@@ -293,9 +352,11 @@ public sealed class ProjectGmshJob
                 return Complete(ProjectGmshStatus.Failed, null,
                     new InvalidDataException("Gmsh did not produce a volume mesh."));
             Volatile.Write(ref _status, (int)ProjectGmshStatus.Importing);
-            if (!File.Exists(_topologyPath) || new FileInfo(_topologyPath).Length > CadTopologyCodec.MaximumBytes)
+            if (!File.Exists(_topologyPath))
                 throw new InvalidDataException("Gmsh did not produce a bounded CAD topology snapshot.");
-            var topology = CadTopologyCodec.ReadGmsh(File.ReadAllBytes(_topologyPath), _geometrySource.Data);
+            bool isStl = Path.GetExtension(_geometrySource.FileName).Equals(".stl", StringComparison.OrdinalIgnoreCase);
+            byte[] topologyBytes = ReadTopologyBytes(_topologyPath, isStl);
+            var topology = CadTopologyCodec.ReadGmsh(topologyBytes, _geometrySource.Data);
             if (_expectedTopologyFingerprint != null &&
                 CadFaceSizingBinding.Fingerprint(topology, _geometrySource.Data) != _expectedTopologyFingerprint)
                 throw new InvalidDataException("CAD topology changed during remeshing. Capture a fresh project and select the face again.");
@@ -336,14 +397,22 @@ public static class ProjectGmshImport
     public static ProjectGmshJob Prepare(string source, string destination, double youngsModulus,
                                          double poissonsRatio, ProjectGmshOptions options,
                                          string? configuredGmsh = null)
+        => Prepare(source, destination, youngsModulus, poissonsRatio, options, null, configuredGmsh);
+
+    public static ProjectGmshJob Prepare(string source, string destination, double youngsModulus,
+                                         double poissonsRatio, ProjectGmshOptions options,
+                                         ProjectGmshStructuredOptions? structured,
+                                         string? configuredGmsh = null,
+                                         string? displayFileName = null)
     {
         string fullSource = Path.GetFullPath(source);
         if (!File.Exists(fullSource)) throw new FileNotFoundException("CAD geometry was not found.", fullSource);
         if (new FileInfo(fullSource).Length is 0 or > 128 * 1024 * 1024)
             throw new NotSupportedException("CAD geometry must be nonempty and at most 128 MiB.");
-        var geometry = new ProjectGeometrySource(Path.GetFileName(fullSource), File.ReadAllBytes(fullSource));
+        string fileName = string.IsNullOrWhiteSpace(displayFileName) ? Path.GetFileName(fullSource) : displayFileName;
+        var geometry = new ProjectGeometrySource(fileName, File.ReadAllBytes(fullSource));
         return new(fullSource, geometry, destination, youngsModulus, poissonsRatio, options,
-                   NativeTool.Resolve("gmsh", configuredGmsh));
+                   NativeTool.Resolve("gmsh", configuredGmsh), structured);
     }
 }
 
@@ -356,33 +425,43 @@ public static class ProjectGmshRemesh
         var project = StaticProjectArchive.Open(fullSource);
         var options = ProjectGmshSettings.TryRead(project.Model) ??
             throw new NotSupportedException("This project has no retained Gmsh setup. Specify remesh controls once first.");
-        return Prepare(fullSource, project, destination, options, configuredGmsh);
+        return Prepare(fullSource, project, destination, options, null, configuredGmsh);
     }
 
     public static ProjectGmshJob Prepare(string sourceProject, string destination, ProjectGmshOptions options,
                                          string? configuredGmsh = null)
+        => Prepare(sourceProject, destination, options, null, configuredGmsh);
+
+    public static ProjectGmshJob Prepare(string sourceProject, string destination, ProjectGmshOptions options,
+                                         ProjectGmshStructuredOptions? structured,
+                                         string? configuredGmsh = null)
     {
         string fullSource = Path.GetFullPath(sourceProject);
         var project = StaticProjectArchive.Open(fullSource);
-        return Prepare(fullSource, project, destination, options, configuredGmsh);
+        return Prepare(fullSource, project, destination, options, structured, configuredGmsh);
     }
 
-    private static ProjectGmshJob Prepare(string fullSource, ReopenedStaticProject project, string destination,
-                                          ProjectGmshOptions options, string? configuredGmsh)
+    internal static (double YoungsModulus, double PoissonsRatio) ExtractElasticMaterial(FeModel model)
     {
-        var geometry = project.GeometrySource ??
-            throw new NotSupportedException("This project has no retained CAD geometry to remesh.");
-        string[] assigned = project.Model.Sections.Values.OfType<SolidSection>()
+        string[] assigned = model.Sections.Values.OfType<SolidSection>()
             .Select(section => section.MaterialName).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (assigned.Length != 1 || !project.Model.Materials.TryGetValue(assigned[0], out var material) ||
+        if (assigned.Length != 1 || !model.Materials.TryGetValue(assigned[0], out var material) ||
             material.TemperatureDependent || material.Properties.OfType<Elastic>().Count() != 1)
             throw new NotSupportedException("Remeshing requires one constant elastic material assigned to all solid sections.");
         var elastic = material.Properties.OfType<Elastic>().Single();
         if (elastic.YoungsPoissonsTemp.Length != 1)
             throw new NotSupportedException("Remeshing does not support a temperature-dependent elastic table.");
-        double youngsModulus = elastic.YoungsPoissonsTemp[0][0].Value;
-        double poissonsRatio = elastic.YoungsPoissonsTemp[0][1].Value;
+        return (elastic.YoungsPoissonsTemp[0][0].Value, elastic.YoungsPoissonsTemp[0][1].Value);
+    }
+
+    private static ProjectGmshJob Prepare(string fullSource, ReopenedStaticProject project, string destination,
+                                          ProjectGmshOptions options, ProjectGmshStructuredOptions? structured,
+                                          string? configuredGmsh)
+    {
+        var geometry = project.GeometrySource ??
+            throw new NotSupportedException("This project has no retained CAD geometry to remesh.");
+        var (youngsModulus, poissonsRatio) = ExtractElasticMaterial(project.Model);
         return new(fullSource, geometry, destination, youngsModulus, poissonsRatio, options,
-                   NativeTool.Resolve("gmsh", configuredGmsh));
+                   NativeTool.Resolve("gmsh", configuredGmsh), structured);
     }
 }

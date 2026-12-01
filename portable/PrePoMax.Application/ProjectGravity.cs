@@ -48,8 +48,10 @@ public static class ProjectGravity
             targets.Length != 1 || (model.Properties.ModelSpace.IsTwoD() && a3 != 0))
             throw new NotSupportedException("Choose an existing step, one density-backed solid region and a unique load name.");
         var target = targets[0];
-        step.AddLoad(new GravityLoad(name.Trim(), target.Region, target.Type, a1, a2, a3,
-            model.Properties.ModelSpace.IsTwoD(), false, 0));
+        var created = new GravityLoad(name.Trim(), target.Region, target.Type, a1, a2, a3,
+            model.Properties.ModelSpace.IsTwoD(), false, 0);
+        if (!step.AddLoad(created))
+            throw new NotSupportedException($"Step '{step.Name}' ({step.GetType().Name}) does not support gravity loads.");
         ProjectEdits.SaveNew(destination, project);
     }
 
@@ -81,8 +83,8 @@ public static class ProjectGravity
     private static (string Region, RegionTypeEnum Type)[] Targets(FeModel model) => model.Sections.Values
         .OfType<SolidSection>()
         .Where(section => model.Materials.TryGetValue(section.MaterialName, out var material) &&
-            material.Properties.OfType<Density>().SingleOrDefault()?.DensityTemp is { Length: 1 } density &&
-            double.IsFinite(density[0][0].Value) && density[0][0].Value > 0)
+            material.Properties.OfType<Density>().SingleOrDefault()?.DensityTemp is { Length: >= 1 } density &&
+            density.All(row => double.IsFinite(row[0].Value) && row[0].Value > 0))
         .Where(section => section.RegionType switch
         {
             RegionTypeEnum.ElementSetName => model.Mesh.ElementSets.TryGetValue(section.RegionName, out var set) && set.Labels.Length > 0,

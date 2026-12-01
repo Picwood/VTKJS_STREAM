@@ -321,6 +321,10 @@ try
         DurableWorkspaceStoreChecks.Run(Check);
         M05StaticAuthoringChecks.Run(Check);
         M06PostProcessingChecks.Run(Check);
+        M03M04Checks.Run(Check);
+        await M07GeometryMeshingChecks.Run(Check);
+        await M08AnalysisTypesChecks.Run(Check);
+        VertexMorphOptimizationChecks.Run(Check);
         ProjectMaterialIdentityChecks.Run(Check);
         ProjectMaterialLifecycleChecks.Run(Check);
         ProjectSectionCommandChecks.Run(Check);

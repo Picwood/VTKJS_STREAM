@@ -105,7 +105,7 @@ public static class ProjectResults
     }
 
     internal static ResultField[] Fields(FeResults results) => results.GetAllFieldData()
-        .Where(data => data.StepType == StepTypeEnum.Static)
+        .Where(data => data.StepType is StepTypeEnum.Static or StepTypeEnum.Frequency or StepTypeEnum.Buckling)
         .SelectMany(data => results.GetField(data, false).GetComponentNames()
             .Select(component => new ResultField(data.Name, component, data.StepId, data.StepIncrementId, data.Time)))
         .ToArray();

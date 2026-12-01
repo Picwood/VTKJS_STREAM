@@ -21,8 +21,15 @@ internal static class InpMeshImport
         ["C3D20R"] = new(20, 7, (id, nodes) => new ParabolicHexaElement(id, nodes), part => part.ParabolicHexaType = FeElementTypeParabolicHexa.C3D20R),
     };
 
-    internal static FeMesh Read(string path, Action<string>? report = null)
+    private static readonly Dictionary<string, ElementKind> ExtendedElementKinds = new(ElementKinds)
     {
+        ["C3D6"] = new(6, 8, (id, nodes) => new LinearWedgeElement(id, nodes), part => part.LinearWedgeType = FeElementTypeLinearWedge.C3D6),
+        ["C3D8I"] = new(8, 9, (id, nodes) => new LinearHexaElement(id, nodes)),
+    };
+
+    internal static FeMesh Read(string path, Action<string>? report = null, bool allowExtendedSolids = false)
+    {
+        var activeKinds = allowExtendedSolids ? ExtendedElementKinds : ElementKinds;
         var nodes = new Dictionary<int, FeNode>();
         var elements = new Dictionary<int, FeElement>();
         var nodeSets = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
@@ -47,7 +54,7 @@ internal static class InpMeshImport
             if (name == null) return;
             if (!sets.TryGetValue(name, out var values)) sets.Add(name, values = new HashSet<int>());
             values.UnionWith(ids);
-            if (values.Count > 100000) throw new NotSupportedException("INP set exceeds 100000 entries.");
+            if (values.Count > 5_000_000) throw new NotSupportedException("INP set exceeds 5000000 entries.");
         }
         foreach (string raw in ReadLines(path))
         {
@@ -105,7 +112,7 @@ internal static class InpMeshImport
                 if (keyword == "*ELEMENT")
                 {
                     elementType = options.GetValueOrDefault("TYPE", "").ToUpperInvariant();
-                    if (!ElementKinds.ContainsKey(elementType))
+                    if (!activeKinds.ContainsKey(elementType))
                     {
                         if (elementType.Length == 0) throw new InvalidDataException("Missing INP element TYPE.");
                         Notice("Skipped unsupported INP element type " + elementType + ".");
@@ -155,7 +162,7 @@ internal static class InpMeshImport
             else if (keyword == "*ELEMENT")
             {
                 pending.AddRange(fields.Select(Id));
-                var kind = ElementKinds[elementType];
+                var kind = activeKinds[elementType];
                 int width = kind.Nodes + 1;
                 if (pending.Count > width) throw new InvalidDataException("Invalid INP connectivity width.");
                 if (pending.Count == width)
@@ -180,7 +187,7 @@ internal static class InpMeshImport
                     if (ids.Length is not (2 or 3)) throw new InvalidDataException("Invalid generated INP set.");
                     int increment = ids.Length == 3 ? ids[2] : 1;
                     long distance = (long)ids[1] - ids[0];
-                    if (distance < 0 || distance % increment != 0 || distance / increment >= 100000)
+                    if (distance < 0 || distance % increment != 0 || distance / increment >= 5_000_000)
                         throw new InvalidDataException("Invalid generated INP range.");
                     AddSet(sets, setName, Enumerable.Range(0, (int)(distance / increment) + 1).Select(i => (int)(ids[0] + (long)i * increment)));
                 }
@@ -206,14 +213,14 @@ internal static class InpMeshImport
                     face == FeFaceName.Empty || !Enum.IsDefined(face))
                     throw new InvalidDataException("Element surface rows require an element set or ID and S1 through S6.");
                 string source = fields[0];
-                if (string.IsNullOrWhiteSpace(source) || ++surfaceRecords > 100000)
+                if (string.IsNullOrWhiteSpace(source) || ++surfaceRecords > 5_000_000)
                     throw new NotSupportedException("INP surface definition exceeds supported bounds.");
                 var faces = surfaceDefinitions[setName!];
                 if (!faces.TryGetValue(face, out var sources)) faces.Add(face, sources = new List<string>());
                 sources.Add(source);
             }
             else throw new NotSupportedException("INP data requires a supported keyword.");
-            if (nodes.Count > 1_000_000 || elements.Count > 1_000_000) throw new NotSupportedException("INP mesh exceeds 1000000 nodes/elements.");
+            if (nodes.Count > 5_000_000 || elements.Count > 5_000_000) throw new NotSupportedException("INP mesh exceeds 5000000 nodes/elements.");
         }
         if (elements.Count == 0) throw new NotSupportedException("INP contains no supported global solid elements. Unsupported definitions were skipped; scoped parts/assemblies require remapping.");
         if (scope.Count != 0) throw new InvalidDataException("Unclosed INP part/assembly scope.");
@@ -239,7 +246,7 @@ internal static class InpMeshImport
         if (inverted > 0) Notice($"Retained {inverted} inverted volume elements (first IDs: {string.Join(", ", invertedIds)}). Review mesh quality before solving.");
         var mesh = new FeMesh(nodes, elements, MeshRepresentation.Mesh);
         foreach (MeshPart part in mesh.Parts.Values)
-            ElementKinds.Values.SingleOrDefault(kind => kind.PartId == part.PartId)?.Configure?.Invoke(part);
+            activeKinds.Values.SingleOrDefault(kind => kind.PartId == part.PartId)?.Configure?.Invoke(part);
         foreach (var set in nodeSets) mesh.NodeSets.Add(set.Key, new FeNodeSet(set.Key, set.Value.Order().ToArray()));
         foreach (var set in elementSets.Where(set => set.Value.Count > 0)) mesh.ElementSets.Add(set.Key, new FeElementSet(set.Key, set.Value.Order().ToArray()));
         int generatedSet = 0;
@@ -301,7 +308,7 @@ internal static class InpMeshImport
                 foreach (string dependency in dependencies)
                 {
                     values.UnionWith(Resolve(dependency, depth + 1));
-                    if (values.Count > 100000) throw new NotSupportedException("INP set exceeds 100000 entries.");
+                    if (values.Count > 5_000_000) throw new NotSupportedException("INP set exceeds 5000000 entries.");
                 }
             active.Remove(name);
             resolved.Add(name);
@@ -326,19 +333,23 @@ internal static class InpMeshImport
             .Select(pair => pair[1].Trim().Trim('"', '\'')).SingleOrDefault();
         foreach (string line in lines)
         {
+            if (!line.StartsWith('*'))
+            {
+                if (inInstance) transformed = true;
+                continue;
+            }
             string keyword = Keyword(line);
             if (keyword == "*PART") { parts++; partName = Option(line, "NAME"); inPart = true; }
             else if (keyword == "*END PART") inPart = false;
             else if (keyword == "*INSTANCE") { instances++; instancePart = Option(line, "PART"); inInstance = true; }
             else if (keyword == "*END INSTANCE") inInstance = false;
-            else if (!line.StartsWith('*') && inInstance) transformed = true;
             else if (keyword is "*NODE" or "*ELEMENT" && !inPart) globalMesh = true;
         }
         bool flatten = parts == 1 && instances == 1 && !inPart && !inInstance && !transformed && !globalMesh &&
             !string.IsNullOrWhiteSpace(partName) && partName.Equals(instancePart, StringComparison.OrdinalIgnoreCase);
         foreach (string line in lines)
         {
-            if (flatten && Keyword(line) is "*PART" or "*END PART" or "*ASSEMBLY" or "*END ASSEMBLY" or "*INSTANCE" or "*END INSTANCE") continue;
+            if (flatten && line.StartsWith('*') && Keyword(line) is "*PART" or "*END PART" or "*ASSEMBLY" or "*END ASSEMBLY" or "*INSTANCE" or "*END INSTANCE") continue;
             yield return line;
         }
     }
@@ -374,7 +385,7 @@ internal static class InpMeshImport
                 throw new InvalidDataException("Cyclic or excessively nested INP includes.");
             if (!File.Exists(source)) throw new InvalidDataException("An INP include file is missing.");
             bytes += new FileInfo(source).Length;
-            if (bytes > 64 * 1024 * 1024) throw new NotSupportedException("Combined INP input exceeds 64 MiB.");
+            if (bytes > 512L * 1024 * 1024) throw new NotSupportedException("Combined INP input exceeds 512 MiB.");
             foreach (string line in File.ReadLines(source))
             {
                 string keyword = line.TrimStart().Split(',')[0].Trim();

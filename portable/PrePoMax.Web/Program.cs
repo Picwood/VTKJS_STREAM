@@ -24,6 +24,10 @@ builder.WebHost.ConfigureKestrel(options =>
     options.ListenLocalhost(port);
     options.Limits.MaxRequestBodySize = storageOptions.MaxOrdinaryUploadBytes;
 });
+builder.Services.AddSingleton<AnalysisJobManager>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<AnalysisJobManager>());
+builder.Services.AddSingleton<OptimizationJobManager>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<OptimizationJobManager>());
 builder.Services.AddSingleton<WorkspaceStore>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<WorkspaceStore>());
 var app = builder.Build();
@@ -67,7 +71,7 @@ app.Use(async (context, next) =>
             DurableAuthException auth => auth.Status,
             DurableQuotaException quota => quota.Status,
             ProjectCommandConflictException => 409,
-            OperationCanceledException => 504,
+            OperationCanceledException or TimeoutException => 504,
             BadHttpRequestException bad => bad.StatusCode,
             JsonException or ArgumentException or InvalidDataException or EndOfStreamException or NotSupportedException or FormatException => 400,
             _ => 500,
@@ -76,7 +80,7 @@ app.Use(async (context, next) =>
         string message = error switch
         {
             WorkspaceException or DurableAuthException or DurableQuotaException or ProjectCommandConflictException => error.Message,
-            OperationCanceledException => "The operation timed out and was cancelled. The last committed project revision is preserved.",
+            OperationCanceledException or TimeoutException => "The operation timed out and was cancelled. The last committed project revision is preserved.",
             _ when status == 400 => "The operation was rejected. Check the supported format, names, regions and numeric values; the current project is unchanged.",
             _ when status == 413 => "The upload exceeds the size limit for this operation.",
             _ => "The operation failed. The workspace has not accepted a new project revision.",
@@ -122,10 +126,18 @@ app.Use(async (context, next) =>
             throw new WorkspaceException(401, "Your session has expired. Sign in again.");
         context.Items[typeof(Workspace)] = workspace;
         // Typed commands check their source revision after checking for an identical retry.
-        // Tree selection persistence does not mutate the engineering model or its revision.
+        // Tree selection persistence and solver job cancellation do not mutate the engineering model or its revision.
+        bool isJobCancel = path.Value != null &&
+            ((path.Value.StartsWith("/api/workspace/jobs/", StringComparison.OrdinalIgnoreCase) ||
+              path.Value.StartsWith("/api/workspace/optimize/jobs/", StringComparison.OrdinalIgnoreCase)) &&
+             (path.Value.EndsWith("/cancel", StringComparison.OrdinalIgnoreCase) ||
+              path.Value.EndsWith("/verify", StringComparison.OrdinalIgnoreCase)));
+        bool isOptimPreview = path == "/api/workspace/optimize/preview";
         if (!HttpMethods.IsGet(context.Request.Method) &&
             !path.StartsWithSegments("/api/workspace/commands") &&
             path != "/api/workspace/selection-state" &&
+            !isJobCancel &&
+            !isOptimPreview &&
             context.Request.Headers.IfMatch.ToString() != workspace.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture))
             throw new WorkspaceException(409, "The project changed in another tab. Refresh the workspace before editing.");
         if (workspace.IsReadOnly && !AllowsReadOnly(context.Request))
@@ -334,7 +346,191 @@ app.MapPost("/api/workspace/commands/surface/update", (HttpContext context, Surf
 app.MapPost("/api/workspace/commands/surface/remove", (HttpContext context, SurfaceRemoveCommand command) =>
     ApplyCommand(context, command, workspace => workspace.RemoveSurface(command)));
 app.MapGet("/api/workspace/selection", (HttpContext context, string key) =>
-    Results.Ok(Current(context).SelectObject(key)));
+    Results.Ok(Current(context).SelectHighlight(key)));
+
+app.MapGet("/api/workspace/mesh/quality", (HttpContext context) =>
+    Results.Ok(Current(context).InspectQuality()));
+
+app.MapGet("/api/workspace/geometry", (HttpContext context) =>
+    Results.Ok(Current(context).InspectGeometry()));
+
+static ProjectGmshAlgorithm ParseGmshAlgorithm(string? raw) => (raw ?? "").Trim().ToLowerInvariant() switch
+{
+    "" or "automatic" => ProjectGmshAlgorithm.Automatic,
+    "delaunay" or "del3d" => ProjectGmshAlgorithm.Delaunay,
+    "frontal" or "front3d" => ProjectGmshAlgorithm.Frontal,
+    "hxt" => ProjectGmshAlgorithm.Hxt,
+    _ => throw new WorkspaceException(400, "Choose Automatic, Delaunay, Frontal or Hxt for the 3D Gmsh algorithm.")
+};
+
+app.MapPost("/api/workspace/geometry/remesh", async (HttpContext context, WorkspaceStore store, GeometryRemeshRequest request) =>
+{
+    var workspace = Current(context);
+    string source = workspace.RequireProject();
+    string candidate = workspace.NewPath();
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    var stop = timeoutCts.Token;
+    try
+    {
+        var options = new ProjectGmshOptions(
+            request.MaxSize, request.MinSize, ParseGmshAlgorithm(request.Algorithm),
+            request.Optimize, request.SecondOrder, request.SizeBox, request.FaceSize);
+        ProjectGmshStructuredOptions? structured = request.TransfiniteRecombine
+            ? new(true, request.TransfiniteDivisions) : null;
+        var report = await ProjectGeometry.RemeshAsync(source, candidate, options, structured, request.Mesher, cancellationToken: stop);
+        stop.ThrowIfCancellationRequested();
+        workspace.Commit(candidate);
+        return Results.Ok(new { revision = workspace.Revision, report });
+    }
+    catch (Exception error) when (error is ArgumentException or NotSupportedException or InvalidDataException)
+    {
+        throw new WorkspaceException(400, error.Message);
+    }
+    finally { if (candidate != workspace.ProjectPath && File.Exists(candidate)) File.Delete(candidate); }
+});
+
+app.MapPost("/api/workspace/geometry/transform", async (HttpContext context, WorkspaceStore store, GeometryTransformRequest request) =>
+{
+    var workspace = Current(context);
+    string source = workspace.RequireProject();
+    string candidate = workspace.NewPath();
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    var stop = timeoutCts.Token;
+    try
+    {
+        var settings = new CadTransformSettings(
+            request.Operation, request.VolumeTags, request.Copy,
+            request.Dx, request.Dy, request.Dz,
+            request.OriginX, request.OriginY, request.OriginZ,
+            request.AxisX, request.AxisY, request.AxisZ, request.AngleDeg,
+            request.ScaleX, request.ScaleY, request.ScaleZ);
+        ProjectGmshOptions? optionsOverride = request.MaxSize is { } maxSize
+            ? new(maxSize, request.MinSize, ParseGmshAlgorithm(request.Algorithm), request.Optimize ?? false, request.SecondOrder ?? false)
+            : null;
+        ProjectGmshStructuredOptions? structured = request.TransfiniteRecombine
+            ? new(true, request.TransfiniteDivisions) : null;
+        var report = await ProjectGeometry.TransformAsync(source, candidate, settings, optionsOverride, structured, cancellationToken: stop);
+        stop.ThrowIfCancellationRequested();
+        workspace.Commit(candidate);
+        return Results.Ok(new { revision = workspace.Revision, report });
+    }
+    catch (Exception error) when (error is ArgumentException or NotSupportedException or InvalidDataException)
+    {
+        throw new WorkspaceException(400, error.Message);
+    }
+    finally { if (candidate != workspace.ProjectPath && File.Exists(candidate)) File.Delete(candidate); }
+});
+
+app.MapPost("/api/workspace/geometry/edit", async (HttpContext context, WorkspaceStore store, GeometryEditRequest request) =>
+{
+    var workspace = Current(context);
+    string source = workspace.RequireProject();
+    string candidate = workspace.NewPath();
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    var stop = timeoutCts.Token;
+    try
+    {
+        var settings = new CadEditSettings(
+            request.Operation, request.VolumeTags, request.ToolVolumeTags,
+            request.OriginX, request.OriginY, request.OriginZ,
+            request.NormalX, request.NormalY, request.NormalZ,
+            request.Tolerance, request.FaceTag,
+            request.Dx, request.Dy, request.Dz,
+            request.AxisX, request.AxisY, request.AxisZ, request.AngleDeg,
+            request.Layers, request.Recombine);
+        ProjectGmshOptions? optionsOverride = request.MaxSize is { } maxSize
+            ? new(maxSize, request.MinSize, ParseGmshAlgorithm(request.Algorithm), request.Optimize ?? false, request.SecondOrder ?? false)
+            : null;
+        ProjectGmshStructuredOptions? structured = request.TransfiniteRecombine
+            ? new(true, request.TransfiniteDivisions) : null;
+        var report = await ProjectGeometry.EditAsync(source, candidate, settings, optionsOverride, structured, cancellationToken: stop);
+        stop.ThrowIfCancellationRequested();
+        workspace.Commit(candidate);
+        return Results.Ok(new { revision = workspace.Revision, report });
+    }
+    catch (Exception error) when (error is ArgumentException or NotSupportedException or InvalidDataException)
+    {
+        throw new WorkspaceException(400, error.Message);
+    }
+    finally { if (candidate != workspace.ProjectPath && File.Exists(candidate)) File.Delete(candidate); }
+});
+
+app.MapGet("/api/workspace/geometry/export", async (HttpContext context, WorkspaceStore store, string? format, int? volumeTag, double? stlSize) =>
+{
+    var workspace = Current(context);
+    string source = workspace.RequireProject();
+    string fmt = (format ?? "step").Trim().ToLowerInvariant();
+    if (fmt is not ("source" or "step" or "brep" or "iges" or "stl"))
+        throw new WorkspaceException(400, "Choose source, step, brep, iges or stl for CAD export.");
+    string outExt = fmt switch { "step" => ".step", "brep" => ".brep", "iges" => ".iges", "stl" => ".stl", _ => ".cad" };
+    string temporary = workspace.NewPath(outExt);
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    try
+    {
+        await ProjectGeometry.ExportCadAsync(source, temporary, fmt, volumeTag, stlSize, cancellationToken: timeoutCts.Token);
+        string downloadName = volumeTag is { } tag
+            ? $"geometry-vol{tag}-r{workspace.Revision}{(fmt == "source" ? "" : outExt)}"
+            : $"geometry-r{workspace.Revision}{(fmt == "source" ? "" : outExt)}";
+        if (fmt == "source")
+        {
+            var info = workspace.InspectGeometry();
+            if (!string.IsNullOrWhiteSpace(info.FileName)) downloadName = info.FileName;
+        }
+        context.Response.ContentType = "application/octet-stream";
+        context.Response.Headers.ContentDisposition = $"attachment; filename=\"{downloadName}\"";
+        await context.Response.SendFileAsync(temporary, context.RequestAborted);
+    }
+    catch (Exception error) when (error is ArgumentException or NotSupportedException or InvalidDataException)
+    {
+        throw new WorkspaceException(400, error.Message);
+    }
+    finally { if (File.Exists(temporary)) File.Delete(temporary); }
+});
+
+app.MapPost("/api/workspace/mesh/append", async (HttpContext context, WorkspaceStore store) =>
+{
+    var workspace = Current(context);
+    string source = workspace.RequireProject();
+    string extension = context.Request.Headers["X-File-Extension"].ToString().ToLowerInvariant();
+    if (extension is not (".inp" or ".mesh" or ".msh"))
+        throw new WorkspaceException(400, "Append an INP, Medit MESH or ASCII Gmsh MSH 2.2 volume mesh file.");
+    long maximum = workspace.OrdinaryUploadLimit();
+    if (maximum == 0) throw new WorkspaceException(413, "Your account storage quota is full. Delete unused projects to free space.");
+    string rawFileName = DecodeHeaderFileName(context.Request.Headers["X-File-Name"].ToString());
+    string sourceFileName = DurableArtifactStore.SanitizeFileName(rawFileName, "append" + extension);
+    string dialectName = context.Request.Headers["X-Inp-History-Dialect"].ToString();
+    InpHistoryDialect dialect = dialectName.ToUpperInvariant() switch
+    {
+        "" or "CALCULIX" => InpHistoryDialect.Calculix,
+        "ABAQUS" => InpHistoryDialect.Abaqus,
+        _ => throw new WorkspaceException(400, "Choose Calculix or Abaqus INP history semantics.")
+    };
+    string upload = workspace.NewPath(extension), candidate = workspace.NewPath();
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    var stop = timeoutCts.Token;
+    try
+    {
+        await ReceiveAsync(context, upload, maximum, stop);
+        var report = ProjectMeshAppend.AppendCopy(source, upload, candidate, dialect);
+        stop.ThrowIfCancellationRequested();
+        workspace.Commit(candidate, DurableArtifactStore.KindSourceImport, upload, sourceFileName);
+        return Results.Ok(new { revision = workspace.Revision, report });
+    }
+    catch (Exception error) when (error is InvalidDataException or NotSupportedException or ArgumentException)
+    {
+        throw new WorkspaceException(400, error.Message + " The current project is unchanged.");
+    }
+    finally
+    {
+        if (File.Exists(upload)) File.Delete(upload);
+        if (candidate != workspace.ProjectPath && File.Exists(candidate)) File.Delete(candidate);
+    }
+});
 
 // Mesh selection resolves against the full native mesh of the current revision and changes nothing.
 const string selection = "/api/workspace/mesh-selection/{target:regex(^(nodes|elements|faces)$)}";
@@ -364,8 +560,9 @@ app.MapPost("/api/workspace/import", async (HttpContext context, WorkspaceStore 
 {
     var workspace = Current(context);
     string extension = context.Request.Headers["X-File-Extension"].ToString().ToLowerInvariant();
-    if (extension is not (".pma" or ".inp" or ".mesh" or ".msh" or ".frd"))
-        throw new WorkspaceException(400, "Open a portable PMA project, standalone FRD results, or import an INP, Medit MESH or ASCII Gmsh MSH 2.2 file.");
+    bool isGeometry = ProjectGeometry.IsSupportedGeometryExtension(extension);
+    if (extension is not (".pma" or ".inp" or ".mesh" or ".msh" or ".frd") && !isGeometry)
+        throw new WorkspaceException(400, "Open a portable PMA project, standalone FRD results, CAD/STL geometry (STEP/IGES/BREP/GEO/STL), or import an INP, Medit MESH or ASCII Gmsh MSH 2.2 file.");
     bool pma = extension == ".pma";
     bool standaloneFrd = extension == ".frd";
     long maximum = pma ? workspace.ArchiveUploadLimit() : workspace.OrdinaryUploadLimit();
@@ -412,6 +609,63 @@ app.MapPost("/api/workspace/import", async (HttpContext context, WorkspaceStore 
             workspace.Commit(candidate, DurableArtifactStore.KindResultFrd, upload, sourceFileName);
             return Results.Ok(new { revision = workspace.Revision, importWarnings, standaloneResults = true });
         }
+        else if (isGeometry)
+        {
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            string mesherHeader = context.Request.Headers["X-Mesh-Tool"].ToString();
+            ProjectGeometry.ValidateRequestedMesher(string.IsNullOrWhiteSpace(mesherHeader) ? null : mesherHeader);
+            string rawE = context.Request.Headers["X-Youngs-Modulus"].ToString();
+            string rawNu = context.Request.Headers["X-Poissons-Ratio"].ToString();
+            double e = 210000, nu = 0.3;
+            if (!string.IsNullOrWhiteSpace(rawE) && !double.TryParse(rawE, culture, out e))
+                throw new WorkspaceException(400, "Supply a finite elastic modulus for the imported geometry.");
+            if (!string.IsNullOrWhiteSpace(rawNu) && !double.TryParse(rawNu, culture, out nu))
+                throw new WorkspaceException(400, "Supply a finite Poisson ratio for the imported geometry.");
+            string rawMax = context.Request.Headers["X-Mesh-Max-Size"].ToString().Trim();
+            double maxSize;
+            if (rawMax.Length == 0 || rawMax.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                maxSize = await ProjectGeometry.EstimateDefaultElementSizeAsync(upload, cancellationToken: stop);
+            else if (!double.TryParse(rawMax, culture, out maxSize) || !double.IsFinite(maxSize) || maxSize <= 0)
+                throw new WorkspaceException(400, "Maximum element size must be a positive finite number or auto.");
+            string rawMin = context.Request.Headers["X-Mesh-Min-Size"].ToString().Trim();
+            double? minSize = null;
+            if (rawMin.Length > 0)
+            {
+                if (!double.TryParse(rawMin, culture, out double parsedMin) || !double.IsFinite(parsedMin) || parsedMin <= 0)
+                    throw new WorkspaceException(400, "Minimum element size must be a positive finite number.");
+                minSize = parsedMin;
+            }
+            var algo = ParseGmshAlgorithm(context.Request.Headers["X-Mesh-Algorithm"].ToString());
+            bool secondOrder = context.Request.Headers["X-Mesh-Order"].ToString().Trim() is "2" or "quadratic" or "true";
+            bool optimize = context.Request.Headers["X-Mesh-Optimize"].ToString().Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
+            bool structuredFlag = context.Request.Headers["X-Mesh-Structured"].ToString().Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
+            int? divisions = null;
+            string rawDivs = context.Request.Headers["X-Mesh-Divisions"].ToString().Trim();
+            if (rawDivs.Length > 0)
+            {
+                if (!int.TryParse(rawDivs, culture, out int parsedDivs))
+                    throw new WorkspaceException(400, "Transfinite divisions must be an integer between 2 and 50.");
+                divisions = parsedDivs;
+            }
+            var options = new ProjectGmshOptions(maxSize, minSize, algo, optimize, secondOrder);
+            ProjectGmshStructuredOptions? structured = structuredFlag ? new(true, divisions) : null;
+            var gmshJob = ProjectGmshImport.Prepare(upload, candidate, e, nu, options, structured, displayFileName: sourceFileName);
+            var gmshResult = await gmshJob.RunAsync(stop);
+            if (gmshResult.Status == ProjectGmshStatus.Cancelled) throw new OperationCanceledException("Geometry meshing was cancelled.");
+            if (gmshResult.Status == ProjectGmshStatus.TimedOut) throw new TimeoutException("Geometry meshing timed out.");
+            if (gmshResult.Status != ProjectGmshStatus.Succeeded)
+            {
+                string detail = gmshResult.Error is ArgumentException or NotSupportedException or InvalidDataException
+                    ? gmshResult.Error.Message
+                    : (extension == ".stl"
+                        ? "STL volume meshing failed. Ensure the STL forms a closed, watertight solid."
+                        : "Gmsh could not generate a valid 3D solid mesh for this CAD file.");
+                throw new WorkspaceException(400, detail + " The current project is unchanged.");
+            }
+            stop.ThrowIfCancellationRequested();
+            workspace.Commit(candidate, DurableArtifactStore.KindSourceImport, upload, sourceFileName);
+            return Results.Ok(new { revision = workspace.Revision, importWarnings, geometryImport = true, maxElementSize = maxSize });
+        }
         else
         {
             var culture = System.Globalization.CultureInfo.InvariantCulture;
@@ -430,6 +684,10 @@ app.MapPost("/api/workspace/import", async (HttpContext context, WorkspaceStore 
             workspace.Commit(candidate, DurableArtifactStore.KindSourceImport, upload, sourceFileName);
             return Results.Ok(new { revision = workspace.Revision, importWarnings });
         }
+    }
+    catch (Exception error) when (isGeometry && error is ArgumentException or NotSupportedException or InvalidDataException)
+    {
+        throw new WorkspaceException(400, error.Message + " The current project is unchanged.");
     }
     catch (Exception error) when (extension == ".inp" && error is InvalidDataException or NotSupportedException &&
         new[] { "INP ", "Combined INP ", "Mesh exceeds ", "Incomplete INP ", "Invalid INP ", "Unknown INP ", "Duplicate INP ", "Degenerate INP ", "Unclosed INP " }
@@ -603,6 +861,179 @@ app.MapGet("/api/workspace/results/history/export", async (HttpContext context, 
     finally { if (File.Exists(temporary)) File.Delete(temporary); }
 });
 
+app.MapGet("/api/workspace/solvers", (AnalysisJobManager jobs) => Results.Ok(jobs.Capabilities()));
+
+app.MapGet("/api/workspace/jobs", (HttpContext context, AnalysisJobManager jobs) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    return Results.Ok(new
+    {
+        solvers = jobs.Capabilities(),
+        jobs = jobs.List(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory)
+    });
+});
+
+app.MapPost("/api/workspace/jobs", (HttpContext context, AnalysisJobManager jobs, AnalysisJobStartRequest? request) =>
+{
+    var workspace = Current(context);
+    var started = jobs.Start(workspace, request ?? new());
+    return Results.Ok(new { job = started });
+});
+
+app.MapGet("/api/workspace/jobs/{jobId:guid}", (HttpContext context, AnalysisJobManager jobs, Guid jobId) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    return Results.Ok(new { job = jobs.Get(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory, jobId) });
+});
+
+app.MapPost("/api/workspace/jobs/{jobId:guid}/cancel", (HttpContext context, AnalysisJobManager jobs, Guid jobId) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    return Results.Ok(new { job = jobs.Cancel(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory, jobId) });
+});
+
+app.MapPost("/api/workspace/jobs/{jobId:guid}/open-results", (HttpContext context, AnalysisJobManager jobs, Guid jobId) =>
+{
+    var workspace = Current(context);
+    var (revision, job) = jobs.OpenResults(workspace, jobId);
+    return Results.Ok(new { revision, job });
+});
+
+// --- Vertex-morphing thickness optimization (single-step v1, PARDISO + PaStiX) ---
+app.MapPost("/api/workspace/optimize/upload-inp", async (HttpContext context, WorkspaceStore store, OptimizationJobManager optim) =>
+{
+    var workspace = Current(context);
+    long maximum = workspace.OrdinaryUploadLimit();
+    if (maximum == 0) throw new WorkspaceException(413, "Your account storage quota is full. Delete unused projects to free space.");
+    string rawFileName = DecodeHeaderFileName(context.Request.Headers["X-File-Name"].ToString());
+    string sourceFileName = DurableArtifactStore.SanitizeFileName(rawFileName, "model.inp");
+    if (!sourceFileName.EndsWith(".inp", StringComparison.OrdinalIgnoreCase))
+        sourceFileName = Path.ChangeExtension(sourceFileName, ".inp");
+    string upload = workspace.NewPath(".inp"), candidate = workspace.NewPath();
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    var stop = timeoutCts.Token;
+    try
+    {
+        await ReceiveAsync(context, upload, maximum, stop);
+        // Validate verbatim INP deck first
+        _ = InpOptimizationScanner.Scan(upload, sourceFileName);
+        long uploadBytes = new FileInfo(upload).Length;
+        string[] importWarnings;
+        if (uploadBytes > 32L * 1024 * 1024)
+        {
+            // Large .inp (> 32 MiB): avoid double-parsing solver cards since 03 Optimize preserves the verbatim .inp for CalculiX.
+            importWarnings = ProjectMeshImport.ImportMeshOnlyWithReport(upload, candidate, 210000, 0.3);
+        }
+        else
+        {
+            try
+            {
+                importWarnings = ProjectMeshImport.ImportWithReport(upload, candidate, 210000, 0.3, InpHistoryDialect.Calculix);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException)
+            {
+                // Fall back to solid-mesh-only viewport visualization while keeping the verbatim .inp intact for CalculiX.
+                if (File.Exists(candidate)) File.Delete(candidate);
+                importWarnings = ProjectMeshImport.ImportMeshOnlyWithReport(upload, candidate, 210000, 0.3);
+            }
+        }
+        stop.ThrowIfCancellationRequested();
+        workspace.Commit(candidate, DurableArtifactStore.KindSourceImport, upload, sourceFileName);
+        return Results.Ok(new
+        {
+            revision = workspace.Revision,
+            importWarnings,
+            inspection = optim.Inspect(workspace)
+        });
+    }
+    catch (Exception error) when (error is InvalidDataException or NotSupportedException or ArgumentException)
+    {
+        throw new WorkspaceException(400, error.Message + " The current project is unchanged.");
+    }
+    finally
+    {
+        if (File.Exists(upload)) File.Delete(upload);
+        if (candidate != workspace.ProjectPath && File.Exists(candidate)) File.Delete(candidate);
+    }
+});
+
+app.MapGet("/api/workspace/optimize/inspect", (HttpContext context, OptimizationJobManager optim) =>
+    Results.Ok(optim.Inspect(Current(context))));
+
+app.MapPost("/api/workspace/optimize/preview", (HttpContext context, OptimizationJobManager optim, OptimizationPreviewRequest request) =>
+    Results.Ok(optim.PreviewMorph(Current(context), request)));
+
+app.MapGet("/api/workspace/optimize/jobs", (HttpContext context, OptimizationJobManager optim) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    return Results.Ok(new { jobs = optim.List(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory) });
+});
+
+app.MapPost("/api/workspace/optimize/jobs", (HttpContext context, OptimizationJobManager optim, OptimizationJobStartRequest request) =>
+{
+    var workspace = Current(context);
+    var started = optim.Start(workspace, request);
+    return Results.Ok(new { job = started });
+});
+
+app.MapGet("/api/workspace/optimize/jobs/{jobId:guid}", (HttpContext context, OptimizationJobManager optim, Guid jobId) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    return Results.Ok(new { job = optim.Get(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory, jobId) });
+});
+
+app.MapPost("/api/workspace/optimize/jobs/{jobId:guid}/cancel", (HttpContext context, OptimizationJobManager optim, Guid jobId) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    return Results.Ok(new { job = optim.Cancel(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory, jobId) });
+});
+
+app.MapPost("/api/workspace/optimize/jobs/{jobId:guid}/verify", (HttpContext context, OptimizationJobManager optim, Guid jobId) =>
+{
+    var workspace = Current(context);
+    return Results.Ok(new { job = optim.StartVerification(workspace, jobId) });
+});
+
+app.MapPost("/api/workspace/optimize/jobs/{jobId:guid}/open-iteration/{iteration:int}", (HttpContext context, OptimizationJobManager optim, Guid jobId, int iteration) =>
+{
+    var workspace = Current(context);
+    var (revision, job) = optim.OpenIterationFrd(workspace, jobId, iteration);
+    return Results.Ok(new { revision, job, iteration });
+});
+
+app.MapGet("/api/workspace/optimize/jobs/{jobId:guid}/export-inp", async (HttpContext context, OptimizationJobManager optim, Guid jobId, int? iteration) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    var (tempPath, fileName) = optim.ExportPatchedInpToTempFile(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory, jobId, iteration);
+    try
+    {
+        context.Response.ContentType = "application/octet-stream";
+        context.Response.Headers.ContentDisposition = $"attachment; filename=\"{fileName}\"";
+        await context.Response.SendFileAsync(tempPath, context.RequestAborted);
+    }
+    finally
+    {
+        if (File.Exists(tempPath)) File.Delete(tempPath);
+    }
+});
+
+app.MapGet("/api/workspace/download/code-aster", async (HttpContext context) =>
+{
+    var workspace = Current(context);
+    byte[] zipBytes = workspace.BuildCodeAsterHandoffZip();
+    context.Response.ContentType = "application/zip";
+    context.Response.Headers.ContentDisposition = $"attachment; filename=analysis-r{workspace.Revision}-code-aster.zip";
+    await context.Response.Body.WriteAsync(zipBytes, context.RequestAborted);
+});
+
 app.MapGet("/api/workspace/handoff/manifest", (HttpContext context) =>
     Results.Ok(Current(context).CreateHandoff().Manifest));
 
@@ -694,8 +1125,9 @@ static string DecodeHeaderFileName(string value)
 static bool AllowsReadOnly(HttpRequest request)
 {
     if (HttpMethods.IsGet(request.Method))
-        return request.Path is { Value: "/api/workspace" or "/api/workspace/commands" or "/api/workspace/download/project" } ||
+        return request.Path is { Value: "/api/workspace" or "/api/workspace/commands" or "/api/workspace/geometry" or "/api/workspace/download/project" or "/api/workspace/solvers" or "/api/workspace/jobs" } ||
+            request.Path.StartsWithSegments("/api/workspace/optimize") ||
             request.Path.StartsWithSegments("/api/v1/scenes");
     return HttpMethods.IsPost(request.Method) &&
-        request.Path is { Value: "/api/workspace/import" or "/api/workspace/undo" or "/api/workspace/redo" or "/api/workspace/scene" or "/api/workspace/selection-state" };
+        request.Path is { Value: "/api/workspace/import" or "/api/workspace/optimize/upload-inp" or "/api/workspace/undo" or "/api/workspace/redo" or "/api/workspace/scene" or "/api/workspace/selection-state" };
 }

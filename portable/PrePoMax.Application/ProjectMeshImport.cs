@@ -26,6 +26,15 @@ public static class ProjectMeshImport
         return warnings.ToArray();
     }
 
+    /// <summary>Imports only the 3D solid visualization mesh/sets/surfaces from an INP, ignoring solver-only analysis keywords.</summary>
+    public static string[] ImportMeshOnlyWithReport(string source, string destination, double youngsModulus = 210000, double poissonsRatio = 0.3)
+    {
+        var warnings = new List<string>();
+        var mesh = InpMeshImport.Read(source, message => { if (warnings.Count < 1000) warnings.Add(message); }, allowExtendedSolids: true);
+        SaveModel(mesh, destination, youngsModulus, poissonsRatio, null, null);
+        return warnings.ToArray();
+    }
+
     internal static void Import(string source, string destination, double youngsModulus, double poissonsRatio,
                                 ProjectGeometrySource? geometrySource, ProjectGmshOptions? gmshOptions, Action<string>? report = null,
                                 InpHistoryDialect historyDialect = InpHistoryDialect.Calculix)
@@ -33,7 +42,7 @@ public static class ProjectMeshImport
         if (!Enum.IsDefined(historyDialect)) throw new ArgumentException("Choose Calculix or Abaqus INP history semantics.");
         if (!double.IsFinite(youngsModulus) || youngsModulus <= 0 || !double.IsFinite(poissonsRatio) || poissonsRatio <= -1 || poissonsRatio >= .5)
             throw new ArgumentException("Require finite E > 0 and -1 < nu < 0.5.");
-        long maximumBytes = Path.GetExtension(source).Equals(".inp", StringComparison.OrdinalIgnoreCase) ? 64L * 1024 * 1024 : 32L * 1024 * 1024;
+        long maximumBytes = Path.GetExtension(source).Equals(".inp", StringComparison.OrdinalIgnoreCase) ? 512L * 1024 * 1024 : 32L * 1024 * 1024;
         if (new FileInfo(source).Length > maximumBytes) throw new NotSupportedException($"Mesh exceeds {maximumBytes / (1024 * 1024)} MiB.");
         if (Path.GetExtension(source).Equals(".inp", StringComparison.OrdinalIgnoreCase))
         {
@@ -48,6 +57,25 @@ public static class ProjectMeshImport
         }
         if (!Path.GetExtension(source).Equals(".mesh", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Select an INP, ASCII Medit mesh or ASCII Gmsh MSH 2.2 mesh.");
+        SaveModel(ReadMeditMesh(source), destination, youngsModulus, poissonsRatio, geometrySource, gmshOptions);
+    }
+
+    internal static FeMesh ReadMeshFile(string source, Action<string>? report = null)
+    {
+        string ext = Path.GetExtension(source).ToLowerInvariant();
+        long maximumBytes = ext == ".inp" ? 512L * 1024 * 1024 : 32L * 1024 * 1024;
+        if (new FileInfo(source).Length > maximumBytes) throw new NotSupportedException($"Mesh exceeds {maximumBytes / (1024 * 1024)} MiB.");
+        return ext switch
+        {
+            ".inp" => InpMeshImport.Read(source, report),
+            ".msh" => GmshMsh2Reader.Read(source, null),
+            ".mesh" => ReadMeditMesh(source),
+            _ => throw new NotSupportedException("Select an INP, ASCII Medit mesh or ASCII Gmsh MSH 2.2 mesh.")
+        };
+    }
+
+    private static FeMesh ReadMeditMesh(string source)
+    {
         var lines = File.ReadAllLines(source).Select(l => l.Split('#')[0].Trim()).Where(l => l.Length != 0).ToArray();
         var normalized = new List<string>();
         var seen = new HashSet<string>();
@@ -111,7 +139,7 @@ public static class ProjectMeshImport
             if (mesh.Nodes.Count != vertices || mesh.Elements.Count != tetrahedra || mesh.Elements.Values.Any(e =>
                 e is not LinearTetraElement tetra || !double.IsFinite(tetra.GetVolume(mesh.Nodes)) || tetra.GetVolume(mesh.Nodes) <= 0))
                 throw new InvalidDataException("Imported mesh has missing or degenerate volume elements.");
-            SaveModel(mesh, destination, youngsModulus, poissonsRatio, geometrySource, gmshOptions);
+            return mesh;
         }
         finally { CultureInfo.CurrentCulture = culture; if (File.Exists(temporary)) File.Delete(temporary); }
     }

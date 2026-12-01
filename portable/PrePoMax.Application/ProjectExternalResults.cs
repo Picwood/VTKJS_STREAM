@@ -9,12 +9,12 @@ namespace PrePoMax.Application;
 /// <summary>Attach externally computed FRD/DAT results or open standalone FRD result archives with strict validation.</summary>
 public static class ProjectExternalResults
 {
-    private const long MaxUploadBytes = 64L * 1024 * 1024;
+    private const long MaxUploadBytes = 1024L * 1024 * 1024;
 
     public static void AttachCopy(string source, string destination, string frdPath, string? datPath = null)
     {
         if (new FileInfo(frdPath).Length is <= 0 or > MaxUploadBytes)
-            throw new InvalidDataException("Upload a nonempty FRD file of at most 64 MiB.");
+            throw new InvalidDataException("Upload a nonempty FRD file of at most 1024 MiB.");
         byte[]? datBytes = null;
         if (datPath != null) datBytes = ValidateDatFile(datPath);
 
@@ -61,7 +61,7 @@ public static class ProjectExternalResults
     public static void OpenStandaloneFrdCopy(string destination, string frdPath, string? datPath = null, string? modelName = null)
     {
         if (new FileInfo(frdPath).Length is <= 0 or > MaxUploadBytes)
-            throw new InvalidDataException("Upload a nonempty FRD file of at most 64 MiB.");
+            throw new InvalidDataException("Upload a nonempty FRD file of at most 1024 MiB.");
         byte[] frdBytes = File.ReadAllBytes(frdPath);
         byte[]? datBytes = datPath != null ? ValidateDatFile(datPath) : null;
 
@@ -86,6 +86,7 @@ public static class ProjectExternalResults
             FeElement cloned = kvp.Value switch
             {
                 LinearTetraElement e => new LinearTetraElement(e.Id, e.NodeIds.ToArray()),
+                LinearWedgeElement e => new LinearWedgeElement(e.Id, e.NodeIds.ToArray()),
                 LinearHexaElement e => new LinearHexaElement(e.Id, e.NodeIds.ToArray()),
                 ParabolicTetraElement e => new ParabolicTetraElement(e.Id, e.NodeIds.ToArray()),
                 ParabolicWedgeElement e => new ParabolicWedgeElement(e.Id, e.NodeIds.ToArray()),
@@ -136,7 +137,7 @@ public static class ProjectExternalResults
     private static byte[] ValidateDatFile(string datPath)
     {
         if (new FileInfo(datPath).Length is <= 0 or > MaxUploadBytes)
-            throw new InvalidDataException("Upload a nonempty DAT file of at most 64 MiB.");
+            throw new InvalidDataException("Upload a nonempty DAT file of at most 1024 MiB.");
         var history = DatFileReader.Read(datPath, out _);
         if (history == null || history.Sets.Count == 0)
             throw new InvalidDataException("The DAT file contains no readable history output series.");

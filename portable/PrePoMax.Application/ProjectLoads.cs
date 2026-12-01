@@ -61,7 +61,8 @@ public static class ProjectLoads
             ForceLoadCreationKind.ReferencePointForce => new CLoad(name, region, RegionTypeEnum.ReferencePointName, f1, f2, f3, false, false, 0),
             _ => new CLoad(name, region, RegionTypeEnum.NodeSetName, f1, f2, f3, false, false, 0),
         };
-        step.AddLoad(created);
+        if (!step.AddLoad(created))
+            throw new NotSupportedException($"Step '{step.Name}' ({step.GetType().Name}) does not support {created.GetType().Name}.");
         ProjectEdits.SaveNew(destination, project);
     }
 

@@ -29,7 +29,7 @@ public static class ProjectHistoryOutputs
 
     public static HistoryOutputEditorData Read(FeModel model)
     {
-        var steps = model.StepCollection.StepsList.OfType<StaticStep>().ToArray();
+        var steps = SupportedSteps(model);
         return new(steps.Select(step => step.Name).ToArray(),
             steps.SelectMany(step => step.HistoryOutputs.Values.Select(output => Summary(step.Name, output))).ToArray(),
             Regions(model), new()
@@ -96,9 +96,9 @@ public static class ProjectHistoryOutputs
     public static void PropagateCopy(string source, string destination, string stepName, string outputName)
     {
         var project = Editable(source);
-        var steps = project.Model.StepCollection.StepsList.OfType<StaticStep>().ToArray();
+        var steps = SupportedSteps(project.Model);
         int index = Array.FindIndex(steps, step => step.Name == stepName);
-        if (index < 0) throw new ArgumentException("Select an existing static step.");
+        if (index < 0) throw new ArgumentException("Select an existing analysis step.");
         var original = Find(steps[index], outputName);
         for (int i = index + 1; i < steps.Length; i++)
         {
@@ -145,15 +145,18 @@ public static class ProjectHistoryOutputs
         return project;
     }
 
-    private static StaticStep FindStep(ReopenedStaticProject project, string name) =>
-        project.Model.StepCollection.StepsList.OfType<StaticStep>().SingleOrDefault(step => step.Name == name)
-        ?? throw new ArgumentException("Select an existing static step.");
+    private static Step[] SupportedSteps(FeModel model) =>
+        model.StepCollection.StepsList.Where(step => step is StaticStep or FrequencyStep or BuckleStep).ToArray();
 
-    private static HistoryOutput Find(StaticStep step, string name) =>
+    private static Step FindStep(ReopenedStaticProject project, string name) =>
+        SupportedSteps(project.Model).SingleOrDefault(step => step.Name == name)
+        ?? throw new ArgumentException("Select an existing analysis step.");
+
+    private static HistoryOutput Find(Step step, string name) =>
         step.HistoryOutputs.TryGetValue(name, out var output) ? output
         : throw new ArgumentException("Select an existing history output.");
 
-    private static void Validate(FeModel model, StaticStep step, HistoryOutputSettings settings, HistoryOutput? except = null)
+    private static void Validate(FeModel model, Step step, HistoryOutputSettings settings, HistoryOutput? except = null)
     {
         ValidateName(settings.Name);
         Unique(step, settings.Name, except);
@@ -187,7 +190,7 @@ public static class ProjectHistoryOutputs
             throw new ArgumentException("Enter an output name of 1–128 characters without surrounding whitespace or control characters.");
     }
 
-    private static void Unique(StaticStep step, string name, HistoryOutput? except = null)
+    private static void Unique(Step step, string name, HistoryOutput? except = null)
     {
         if (step.HistoryOutputs.Values.Any(output => !ReferenceEquals(output, except) && output.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException("History-output names must be unique within a step, ignoring case.");

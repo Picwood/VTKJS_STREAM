@@ -12,6 +12,7 @@ public sealed class Workspace : IAsyncDisposable
     public string ProjectName { get; private set; }
     public string? SelectedTreeKey { get; private set; }
     public string ScratchDirectory { get; }
+    public string JobsDirectory { get; }
     public DateTimeOffset LastAccessedUtc { get; private set; } = DateTimeOffset.UtcNow;
 
     private readonly DurableProjectStore _store;
@@ -35,6 +36,7 @@ public sealed class Workspace : IAsyncDisposable
     // Reuses the validated mesh and topology across picks within one project snapshot.
     private ReopenedStaticProject? _readProject;
     private object? _description;
+    private long _descriptionJobVersion = -1;
     private ResultField[]? _fields;
     private SceneRequest? _sceneRequest;
 
@@ -52,6 +54,7 @@ public sealed class Workspace : IAsyncDisposable
         ProjectName = manifest.Name;
         SelectedTreeKey = manifest.SelectedTreeKey;
         ScratchDirectory = store.ProjectScratchDirectory(ProjectId);
+        JobsDirectory = store.ProjectJobsDirectory(ProjectId);
 
         _commands = new ProjectCommandSession(
             ScratchDirectory,
@@ -103,6 +106,36 @@ public sealed class Workspace : IAsyncDisposable
         { throw new WorkspaceException(400, error.Message); }
     }
 
+    public ModelTreeHighlight SelectHighlight(string key)
+    {
+        try { return ProjectModelTree.Highlight(ReadProject(), key); }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException)
+        { throw new WorkspaceException(400, error.Message); }
+    }
+
+    public ProjectGeometryInspection InspectGeometry()
+    {
+        Touch();
+        if (ProjectPath == null || IsReadOnly)
+        {
+            return new ProjectGeometryInspection(
+                HasGeometry: false, FileName: null, Format: null, Bytes: 0, Sha256: null,
+                SupportsCadEditing: false, SupportsFaceSizing: false, Bounds: null, Dimensions: null,
+                TotalVolume: 0, TotalSurfaceArea: 0, CenterOfMass: null, Topology: null,
+                Volumes: [], Faces: [], PhysicalGroups: [], MeshingSetup: null,
+                PartMeasurements: [], ElementTypes: [], Capabilities: ProjectGeometry.ProbeCapabilities());
+        }
+        return ProjectGeometry.Inspect(ReadProject());
+    }
+
+    public MeshQualityReport InspectQuality()
+    {
+        Touch();
+        if (IsReadOnly)
+            throw new WorkspaceException(400, "Mesh quality diagnostics are available on editable projects.");
+        return ProjectMeshMaintenance.InspectQuality(ReadProject().Model);
+    }
+
     /// <summary>Resolve a viewport selection to node IDs on the current snapshot. Read-only.</summary>
     public T Select<T>(Func<CaeMesh.FeMesh, T> resolve)
     {
@@ -114,6 +147,26 @@ public sealed class Workspace : IAsyncDisposable
 
     public string RequireProject() => ProjectPath ?? throw new WorkspaceException(409, "Open or import a project first.");
     public string NewPath(string extension = ".pma") => Path.Combine(ScratchDirectory, Guid.NewGuid().ToString("N") + extension);
+
+    /// <summary>Returns the verified path and original filename of the most recent verbatim .inp source upload.</summary>
+    public bool TryGetVerbatimInpArtifact(out string verifiedPath, out string fileName)
+    {
+        for (int i = _artifacts.Count - 1; i >= 0; i--)
+        {
+            var item = _artifacts[i];
+            if (string.Equals(item.Kind, DurableArtifactStore.KindSourceImport, StringComparison.OrdinalIgnoreCase) &&
+                item.FileName.EndsWith(".inp", StringComparison.OrdinalIgnoreCase) &&
+                _store.Artifacts.TryGetVerifiedPath(item.Sha256, out string path, out _))
+            {
+                verifiedPath = path;
+                fileName = item.FileName;
+                return true;
+            }
+        }
+        verifiedPath = "";
+        fileName = "";
+        return false;
+    }
 
     internal long ArchiveUploadLimit()
         => _store.RemainingOwnerUploadBudget(OwnerId, _store.Options.MaxArchiveUploadBytes);
@@ -196,6 +249,14 @@ public sealed class Workspace : IAsyncDisposable
         { throw new WorkspaceException(400, error.Message); }
     }
 
+    public byte[] BuildCodeAsterHandoffZip()
+    {
+        Touch();
+        try { return ProjectSolverAdapters.BuildCodeAsterHandoffZip(ReadProject(), ProjectName, Revision); }
+        catch (Exception error) when (error is NotSupportedException or ArgumentException or InvalidDataException)
+        { throw new WorkspaceException(400, error.Message); }
+    }
+
     public object Describe(DurableSessionInfo? session = null)
     {
         Touch();
@@ -212,13 +273,17 @@ public sealed class Workspace : IAsyncDisposable
                 selectedKey = SelectedTreeKey,
                 revision = Revision,
                 hasProject = false,
+                solvers = _hostStore.Jobs.Capabilities(),
+                jobs = _hostStore.Jobs.List(OwnerId, ProjectId, JobsDirectory),
                 artifacts = PublicArtifacts(),
                 usage = UsageSummary(),
             };
         }
-        if (_description != null) return _description;
+        long jobVersion = _hostStore.Jobs.StateVersion;
+        if (_description != null && _descriptionJobVersion == jobVersion) return _description;
         if (ReadOnlySnapshot is { } viewer)
         {
+            _descriptionJobVersion = jobVersion;
             return _description = new
             {
                 projectId = ProjectId,
@@ -230,6 +295,8 @@ public sealed class Workspace : IAsyncDisposable
                 readOnly = true,
                 summary = viewer.Summary,
                 fields = viewer.Fields,
+                solvers = _hostStore.Jobs.Capabilities(),
+                jobs = _hostStore.Jobs.List(OwnerId, ProjectId, JobsDirectory),
                 canUndo = _commands.CanUndo,
                 canRedo = _commands.CanRedo,
                 currentCommandId = _commands.CurrentCommandId,
@@ -251,6 +318,8 @@ public sealed class Workspace : IAsyncDisposable
         var surfaceIds = surfaceIdentities.ToDictionary(item => item.Name, item => item.Id, StringComparer.OrdinalIgnoreCase);
         var elementSetIdentities = project.ElementSetIdentities;
         var elementSetIds = elementSetIdentities.ToDictionary(item => item.Name, item => item.Id, StringComparer.OrdinalIgnoreCase);
+        var analysisNodes = _hostStore.Jobs.BuildTreeNodes(OwnerId, ProjectId, JobsDirectory);
+        _descriptionJobVersion = jobVersion;
         return _description = new
         {
             projectId = ProjectId,
@@ -260,11 +329,14 @@ public sealed class Workspace : IAsyncDisposable
             revision = Revision,
             hasProject = true,
             summary = ProjectService.Inspect(project),
-            tree = ProjectModelTree.Read(model),
+            geometry = ProjectGeometry.Inspect(project),
+            tree = ProjectModelTree.Read(project, analysisNodes),
             materials = ProjectMaterials.List(model).Select(item => new
             {
                 id = identities[item.Name], item.Name, item.YoungsModulus, item.PoissonsRatio, item.Density
             }).ToArray(),
+            materialsFull = ProjectMaterialProperties.ListAll(model),
+            modelProperties = ProjectMaterialProperties.ReadModelProperties(model),
             plasticity = ProjectMaterials.ListPlasticity(model),
             materialIdentities,
             sections = sectionEditor.Sections.Select(item => new
@@ -284,12 +356,19 @@ public sealed class Workspace : IAsyncDisposable
             }).ToArray(),
             surfaceIdentities,
             surfaces = ProjectSurfaces.Read(model).Surfaces.Select(item => new { id = surfaceIds[item.Name], item.Name, item.Type, item.Faces, item.Nodes, item.Area, item.Dependents }).ToArray(),
+            parts = ProjectParts.List(model),
+            coordinateSystems = ProjectCoordinateSystems.List(model),
             referencePoints = ProjectReferencePoints.List(model),
             constraints = ProjectConstraints.List(model),
             surfaceInteractions = ProjectContacts.ListInteractions(model),
             contactPairs = ProjectContacts.ListPairs(model),
             steps = ProjectSteps.List(model),
+            analysisSteps = ProjectAnalysisDefinitions.ListSteps(model),
             stepEditingError = ProjectSteps.Read(model).EditingError,
+            initialTemperatures = ProjectAnalysisDefinitions.ListInitialTemperatures(model),
+            definedTemperatures = ProjectAnalysisDefinitions.ListDefinedTemperatures(model),
+            temperatureBCs = ProjectAnalysisDefinitions.ListTemperatureBCs(model),
+            thermalLoads = ProjectAnalysisDefinitions.ListThermalLoads(model),
             forces = ProjectLoads.List(model),
             pressures = ProjectPressures.List(model),
             pressureSurfaces = ProjectPressures.TargetSurfaces(model),
@@ -306,6 +385,8 @@ public sealed class Workspace : IAsyncDisposable
             hasFrd = project.Frd != null || project.BinaryResults != null,
             hasDat = project.Dat is { Length: > 0 },
             unitSystem = model.UnitSystem.UnitSystemType.ToString(),
+            solvers = _hostStore.Jobs.Capabilities(),
+            jobs = _hostStore.Jobs.List(OwnerId, ProjectId, JobsDirectory),
             lastHandoff = _manifest.LastHandoff,
             provenanceNote = ProjectHandoff.DefaultProvenanceNote,
             canUndo = _commands.CanUndo,
@@ -520,8 +601,8 @@ public sealed class Workspace : IAsyncDisposable
                 case "amplitude-rename": ProjectAmplitudes.RenameCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
                 case "amplitude-remove": ProjectAmplitudes.RemoveCopy(source, candidate, Required(edit.Name)); break;
                 case "amplitude-assign": ProjectAmplitudes.AssignCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.TargetKind), Required(edit.AmplitudeName)); break;
-                case "boundary-add": ProjectSupportEditing.AddCopy(source, candidate, Required(edit.Step), new(Required(edit.Name), Required(edit.Region), Required(edit.BoundaryKind), edit.Dofs)); break;
-                case "boundary-save": ProjectSupportEditing.SaveCopy(source, candidate, Required(edit.Step), Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.Region), Required(edit.BoundaryKind), edit.Dofs)); break;
+                case "boundary-add": ProjectSupportEditing.AddCopy(source, candidate, Required(edit.Step), new(Required(edit.Name), Required(edit.Region), Required(edit.BoundaryKind), edit.Dofs, edit.CoordinateSystem)); break;
+                case "boundary-save": ProjectSupportEditing.SaveCopy(source, candidate, Required(edit.Step), Required(edit.Name), new(edit.NewName ?? Required(edit.Name), Required(edit.Region), Required(edit.BoundaryKind), edit.Dofs, edit.CoordinateSystem)); break;
                 case "boundary-rename": ProjectSupportEditing.RenameCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.NewName)); break;
                 case "boundary-active": ProjectSupportEditing.SetActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
                 case "boundary-remove": ProjectSupportEditing.RemoveCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
@@ -585,6 +666,49 @@ public sealed class Workspace : IAsyncDisposable
                 case "step-active": ProjectSteps.SetActiveCopy(source, candidate, Required(edit.Step), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
                 case "step-remove": ProjectSteps.RemoveCopy(source, candidate, Required(edit.Step)); break;
                 case "step-copy-conditions": ProjectSteps.CopyConditionsCopy(source, candidate, Required(edit.Step), Required(edit.TargetStep)); break;
+                case "nodeset-duplicate": ProjectNodeSets.DuplicateCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
+                case "elementset-duplicate": ProjectElementSets.DuplicateCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
+                case "surface-duplicate": ProjectSurfaces.DuplicateCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
+                case "part-active": ProjectParts.SetActiveCopy(source, candidate, Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "part-rename": ProjectParts.RenameCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
+                case "cs-add": ProjectCoordinateSystems.AddCopy(source, candidate, new(Required(edit.Name), edit.CsType ?? "Rectangular", Number(edit.X1), Number(edit.Y1), Number(edit.Z1), Number(edit.X2), Number(edit.Y2), Number(edit.Z2), Number(edit.X3), Number(edit.Y3), Number(edit.Z3))); break;
+                case "cs-save": ProjectCoordinateSystems.SaveCopy(source, candidate, Required(edit.Name), new(edit.NewName ?? Required(edit.Name), edit.CsType ?? "Rectangular", Number(edit.X1), Number(edit.Y1), Number(edit.Z1), Number(edit.X2), Number(edit.Y2), Number(edit.Z2), Number(edit.X3), Number(edit.Y3), Number(edit.Z3))); break;
+                case "cs-rename": ProjectCoordinateSystems.RenameCopy(source, candidate, Required(edit.Name), Required(edit.NewName)); break;
+                case "cs-active": ProjectCoordinateSystems.SetActiveCopy(source, candidate, Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "cs-remove": ProjectCoordinateSystems.RemoveCopy(source, candidate, Required(edit.Name)); break;
+                case "mesh-transform": ProjectMeshMaintenance.TransformCopy(source, candidate, new(
+                    Required(edit.Operation), edit.Parts ?? (string.IsNullOrWhiteSpace(edit.Name) ? [] : [edit.Name]),
+                    edit.Copy ?? false,
+                    edit.Dx ?? 0, edit.Dy ?? 0, edit.Dz ?? 0,
+                    edit.X ?? 0, edit.Y ?? 0, edit.Z ?? 0,
+                    edit.N1 ?? 0, edit.N2 ?? 0, edit.N3 ?? 1,
+                    edit.AngleDeg ?? 0,
+                    edit.ScaleX ?? 1, edit.ScaleY ?? 1, edit.ScaleZ ?? 1)); break;
+                case "mesh-delete-elements": ProjectMeshMaintenance.DeleteElementsCopy(source, candidate, edit.Elements ?? throw new ArgumentException("Select at least one element to delete.")); break;
+                case "mesh-inverted-set": ProjectMeshMaintenance.CreateInvertedElementSetCopy(source, candidate, Required(edit.Name)); break;
+                case "material-properties-save": ProjectMaterialProperties.SavePropertiesCopy(source, candidate, Required(edit.Name), edit.MaterialProperties ?? throw new ArgumentException("Provide material property tables.")); break;
+                case "model-properties-save": ProjectMaterialProperties.SaveModelPropertiesCopy(source, candidate, edit.AbsoluteZero, edit.StefanBoltzmann, edit.NewtonGravity); break;
+                case "analysis-step-add": ProjectAnalysisDefinitions.AddStepCopy(source, candidate, edit.AnalysisStepSettings ?? throw new ArgumentException("Provide analysis step settings."), edit.CopyPrevious ?? false); break;
+                case "analysis-step-save": ProjectAnalysisDefinitions.SaveStepCopy(source, candidate, Required(edit.Step), edit.AnalysisStepSettings ?? throw new ArgumentException("Provide analysis step settings.")); break;
+                case "analysis-step-duplicate": ProjectAnalysisDefinitions.DuplicateStepCopy(source, candidate, Required(edit.Step), Required(edit.NewName)); break;
+                case "analysis-step-active": ProjectAnalysisDefinitions.SetStepActiveCopy(source, candidate, Required(edit.Step), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "analysis-step-remove": ProjectAnalysisDefinitions.RemoveStepCopy(source, candidate, Required(edit.Step)); break;
+                case "initial-temp-add": ProjectAnalysisDefinitions.AddInitialTemperatureCopy(source, candidate, Required(edit.Name), Required(edit.Region), edit.RegionType ?? "NodeSetName", Number(edit.Temperature)); break;
+                case "initial-temp-save": ProjectAnalysisDefinitions.SaveInitialTemperatureCopy(source, candidate, Required(edit.Name), edit.NewName ?? Required(edit.Name), Required(edit.Region), edit.RegionType ?? "NodeSetName", Number(edit.Temperature)); break;
+                case "initial-temp-active": ProjectAnalysisDefinitions.SetInitialTemperatureActiveCopy(source, candidate, Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "initial-temp-remove": ProjectAnalysisDefinitions.RemoveInitialTemperatureCopy(source, candidate, Required(edit.Name)); break;
+                case "defined-temp-add": ProjectAnalysisDefinitions.AddDefinedTemperatureCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), edit.RegionType ?? "NodeSetName", Number(edit.Temperature), edit.AmplitudeName); break;
+                case "defined-temp-save": ProjectAnalysisDefinitions.SaveDefinedTemperatureCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.NewName ?? Required(edit.Name), Required(edit.Region), edit.RegionType ?? "NodeSetName", Number(edit.Temperature), edit.AmplitudeName); break;
+                case "defined-temp-active": ProjectAnalysisDefinitions.SetDefinedTemperatureActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "defined-temp-remove": ProjectAnalysisDefinitions.RemoveDefinedTemperatureCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
+                case "temp-bc-add": ProjectAnalysisDefinitions.AddTemperatureBCCopy(source, candidate, Required(edit.Step), Required(edit.Name), Required(edit.Region), edit.RegionType ?? "NodeSetName", Number(edit.Temperature), edit.AmplitudeName); break;
+                case "temp-bc-save": ProjectAnalysisDefinitions.SaveTemperatureBCCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.NewName ?? Required(edit.Name), Required(edit.Region), edit.RegionType ?? "NodeSetName", Number(edit.Temperature), edit.AmplitudeName); break;
+                case "temp-bc-active": ProjectAnalysisDefinitions.SetTemperatureBCActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "temp-bc-remove": ProjectAnalysisDefinitions.RemoveTemperatureBCCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
+                case "thermal-load-add": ProjectAnalysisDefinitions.AddThermalLoadCopy(source, candidate, Required(edit.Step), edit.ThermalLoadSettings ?? throw new ArgumentException("Provide thermal load settings.")); break;
+                case "thermal-load-save": ProjectAnalysisDefinitions.SaveThermalLoadCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.ThermalLoadSettings ?? throw new ArgumentException("Provide thermal load settings.")); break;
+                case "thermal-load-active": ProjectAnalysisDefinitions.SetThermalLoadActiveCopy(source, candidate, Required(edit.Step), Required(edit.Name), edit.Active ?? throw new ArgumentException("Choose active/inactive.")); break;
+                case "thermal-load-remove": ProjectAnalysisDefinitions.RemoveThermalLoadCopy(source, candidate, Required(edit.Step), Required(edit.Name)); break;
                 default: throw new ArgumentException("This editor is not available in the browser yet.");
             }
         }
@@ -719,7 +843,48 @@ public sealed record EditRequest(string Action, string? Name, string? Step = nul
     FieldOutputSettings? FieldOutputSettings = null, HistoryOutputSettings? HistoryOutputSettings = null,
     string? NewName = null, int[]? Elements = null, int[]? Faces = null, string? BoundaryKind = null, SupportDof[]? Dofs = null, string? TimeSpan = null, double? ShiftX = null, double? ShiftY = null,
     double[][]? Points = null, string? TargetKind = null, string? AmplitudeName = null,
-    StaticStepSettings? StepSettings = null, bool? CopyPrevious = null, bool? Active = null, string? TargetStep = null);
+    StaticStepSettings? StepSettings = null, bool? CopyPrevious = null, bool? Active = null, string? TargetStep = null,
+    string? CoordinateSystem = null, string? CsType = null,
+    double? X1 = null, double? Y1 = null, double? Z1 = null,
+    double? X2 = null, double? Y2 = null, double? Z2 = null,
+    double? X3 = null, double? Y3 = null, double? Z3 = null,
+    string? Operation = null, string[]? Parts = null, bool? Copy = null,
+    double? Dx = null, double? Dy = null, double? Dz = null, double? AngleDeg = null,
+    double? ScaleX = null, double? ScaleY = null, double? ScaleZ = null,
+    MaterialPropertyBundle? MaterialProperties = null,
+    double? AbsoluteZero = null, double? StefanBoltzmann = null, double? NewtonGravity = null,
+    AnalysisStepSettings? AnalysisStepSettings = null,
+    double? Temperature = null,
+    ThermalLoadSettings? ThermalLoadSettings = null);
+public sealed record GeometryRemeshRequest(
+    double MaxSize, double? MinSize = null, string? Algorithm = null,
+    bool Optimize = false, bool SecondOrder = false,
+    ProjectGmshSizeBox? SizeBox = null, ProjectGmshFaceSize? FaceSize = null,
+    bool TransfiniteRecombine = false, int? TransfiniteDivisions = null, string? Mesher = null);
+
+public sealed record GeometryTransformRequest(
+    string Operation, int[]? VolumeTags = null, bool Copy = false,
+    double Dx = 0, double Dy = 0, double Dz = 0,
+    double OriginX = 0, double OriginY = 0, double OriginZ = 0,
+    double AxisX = 0, double AxisY = 0, double AxisZ = 1,
+    double AngleDeg = 0,
+    double ScaleX = 1, double ScaleY = 1, double ScaleZ = 1,
+    double? MaxSize = null, double? MinSize = null, string? Algorithm = null,
+    bool? Optimize = null, bool? SecondOrder = null,
+    bool TransfiniteRecombine = false, int? TransfiniteDivisions = null);
+
+public sealed record GeometryEditRequest(
+    string Operation, int[]? VolumeTags = null, int[]? ToolVolumeTags = null,
+    double OriginX = 0, double OriginY = 0, double OriginZ = 0,
+    double NormalX = 1, double NormalY = 0, double NormalZ = 0,
+    double Tolerance = 1e-6, int? FaceTag = null,
+    double Dx = 0, double Dy = 0, double Dz = 0,
+    double AxisX = 0, double AxisY = 0, double AxisZ = 1,
+    double AngleDeg = 90, int Layers = 4, bool Recombine = true,
+    double? MaxSize = null, double? MinSize = null, string? Algorithm = null,
+    bool? Optimize = null, bool? SecondOrder = null,
+    bool TransfiniteRecombine = false, int? TransfiniteDivisions = null);
+
 public sealed record SelectionIdsRequest(string Expression);
 public sealed record SceneRequest(int Revision, int? Field = null, double DeformationScale = 0);
 public sealed record AuthCredentialsRequest(string Username, string Password);

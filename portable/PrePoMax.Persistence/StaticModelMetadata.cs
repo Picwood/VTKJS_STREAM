@@ -25,14 +25,16 @@ public static class StaticModelMetadata
         FeElementTypeLinearTetra TetraType = FeElementTypeLinearTetra.None,
         FeElementTypeParabolicTetra ParabolicTetraType = FeElementTypeParabolicTetra.None,
         FeElementTypeParabolicWedge ParabolicWedgeType = FeElementTypeParabolicWedge.None,
-        FeElementTypeParabolicHexa ParabolicHexaType = FeElementTypeParabolicHexa.None);
+        FeElementTypeParabolicHexa ParabolicHexaType = FeElementTypeParabolicHexa.None,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] FeElementTypeLinearWedge LinearWedgeType = FeElementTypeLinearWedge.None);
     private sealed record Set(string Name, int[] Labels, bool CreatedFromParts = false);
     private sealed record Surface(string Name, string? NodeSet, string? SourceNodeSet, FeSurfaceType Type, FeSurfaceCreatedFrom CreatedFrom, double Area, int[]? FaceIds, Dictionary<FeFaceName, string>? Faces);
     private sealed record MaterialPropertyData(string Kind, double[][] Data, PlasticHardening? Hardening = null, double? ReferenceTemperature = null);
     private sealed record MaterialData(Entity State, double[][]? Elastic, double[][]? Density = null, bool DensityFirst = false,
         MaterialPropertyData[]? Properties = null);
     private sealed record SurfaceInteractionData(Entity State, Entity[] Properties);
-    private sealed record StepData(Entity State, Entity[] Boundaries, Entity[] Loads, Entity[] Fields, Entity[] History);
+    private sealed record StepData(Entity State, Entity[] Boundaries, Entity[] Loads, Entity[] Fields, Entity[] History,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Entity[]? DefinedFields = null);
     private sealed record UserKeywordData(int[] Path, string Data);
     private sealed record Document(int Version, string Name, UnitSystemType Units, Node[] Nodes, Element[] Elements,
         Entity? Part, Set[] NodeSets, Set[] ElementSets, Surface[] Surfaces, MaterialData[] Materials,
@@ -40,7 +42,8 @@ public static class StaticModelMetadata
         Entity[]? ReferencePoints = null, Entity[]? Amplitudes = null, Entity[]? Cylinders = null,
         SurfaceInteractionData[]? SurfaceInteractions = null, Entity[]? ContactPairs = null,
         Entity[]? Constraints = null, UserKeywordData[]? UserKeywords = null,
-        Entity[]? CoordinateSystems = null, Entity[]? MeshSetupItems = null);
+        Entity[]? CoordinateSystems = null, Entity[]? MeshSetupItems = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Entity[]? InitialConditions = null);
     private static readonly JsonSerializerOptions Options = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -51,13 +54,26 @@ public static class StaticModelMetadata
         [typeof(Material)] = Split("Name Active Description TemperatureDependent"),
         [typeof(SolidSection)] = Split("Name Active MaterialName RegionName RegionType Thickness"),
         [typeof(StaticStep)] = Split("Name Active RunAnalysis Perturbation Nlgeom MaxIncrements IncrementationType SolverType OutputFrequency TimePeriod InitialTimeIncrement MinTimeIncrement MaxTimeIncrement Direct"),
+        [typeof(FrequencyStep)] = Split("Name Active RunAnalysis Perturbation SolverType OutputFrequency NumOfFrequencies LowerFrequency UpperFrequency Storage"),
+        [typeof(BuckleStep)] = Split("Name Active RunAnalysis Perturbation SolverType OutputFrequency NumOfBucklingFactors Accuracy"),
+        [typeof(HeatTransferStep)] = Split("Name Active RunAnalysis Perturbation Nlgeom MaxIncrements IncrementationType SolverType OutputFrequency TimePeriod InitialTimeIncrement MinTimeIncrement MaxTimeIncrement Direct SteadyState Deltmx"),
+        [typeof(UncoupledTempDispStep)] = Split("Name Active RunAnalysis Perturbation Nlgeom MaxIncrements IncrementationType SolverType OutputFrequency TimePeriod InitialTimeIncrement MinTimeIncrement MaxTimeIncrement Direct SteadyState Deltmx"),
+        [typeof(CoupledTempDispStep)] = Split("Name Active RunAnalysis Perturbation Nlgeom MaxIncrements IncrementationType SolverType OutputFrequency TimePeriod InitialTimeIncrement MinTimeIncrement MaxTimeIncrement Direct SteadyState Deltmx"),
+        [typeof(InitialTemperature)] = Split("Name Active RegionName RegionType NodeId Temperature DistributionName"),
+        [typeof(DefinedTemperature)] = Split("Name Active RegionName RegionType AmplitudeName Type NodeId Temperature DistributionName"),
         [typeof(DisplacementRotation)] = Split("Name Active RegionName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg U1 U2 U3 UR1 UR2 UR3"),
+        [typeof(TemperatureBC)] = Split("Name Active RegionName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg NodeId Temperature DistributionName"),
         [typeof(STLoad)] = Split("Name Active SurfaceName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg F1 F2 F3 DistributionName"),
         [typeof(DLoad)] = Split("Name Active SurfaceName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg ElementId ElementFaceName Magnitude DistributionName"),
         [typeof(FixedBC)] = Split("Name Active RegionName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg"),
         [typeof(CLoad)] = Split("Name Active RegionName RegionType NodeId AmplitudeName CoordinateSystemName Complex PhaseDeg F1 F2 F3"),
         [typeof(GravityLoad)] = Split("Name Active RegionName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg F1 F2 F3"),
         [typeof(CentrifLoad)] = Split("Name Active RegionName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg Axisymmetric X Y Z N1 N2 N3 RotationalSpeed"),
+        [typeof(CFlux)] = Split("Name Active RegionName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg AddFlux Magnitude"),
+        [typeof(DFlux)] = Split("Name Active SurfaceName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg Magnitude"),
+        [typeof(BodyFlux)] = Split("Name Active RegionName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg Magnitude"),
+        [typeof(FilmHeatTransfer)] = Split("Name Active SurfaceName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg SinkTemperature FilmCoefficient CoefficientAmplitudeName"),
+        [typeof(RadiationHeatTransfer)] = Split("Name Active SurfaceName RegionType AmplitudeName CoordinateSystemName Complex PhaseDeg CavityRadiation CavityName SinkTemperature Emissivity EmissivityAmplitudeName"),
         [typeof(NodalFieldOutput)] = Split("Name Active Variables LastIterations ContactElements Global"),
         [typeof(ElementFieldOutput)] = Split("Name Active Variables Output LastIterations ContactElements Global"),
         [typeof(ContactFieldOutput)] = Split("Name Active Variables LastIterations ContactElements Global"),
@@ -120,9 +136,13 @@ public static class StaticModelMetadata
             entity.Values.Keys.Except(Fields[type]).Any()) throw new InvalidDataException("Invalid model entity schema.");
         // StaticStep setters constrain one another. Restore period first and initial
         // last, so JSON property order cannot clip valid stored increments.
-        foreach (var field in entity.Values.OrderBy(field => value is StaticStep ? field.Key switch {
-            "TimePeriod" => 1, "MaxTimeIncrement" => 2, "MinTimeIncrement" => 3, "InitialTimeIncrement" => 4, _ => 0
-        } : 0))
+        // FrequencyStep LowerFrequency / UpperFrequency also cross-check one another.
+        foreach (var field in entity.Values.OrderBy(field => value switch
+        {
+            StaticStep => field.Key switch { "TimePeriod" => 1, "MaxTimeIncrement" => 2, "MinTimeIncrement" => 3, "InitialTimeIncrement" => 4, _ => 0 },
+            FrequencyStep => field.Key switch { "LowerFrequency" => 1, "UpperFrequency" => 2, _ => 0 },
+            _ => 0
+        }))
         {
             PropertyInfo property = type.GetProperty(field.Key)!;
             if (property.GetValue(value) is EquationContainer equation)
@@ -130,6 +150,8 @@ public static class StaticModelMetadata
             else
             {
                 object? parsed = field.Value.Deserialize(property.PropertyType, Options);
+                if (parsed == null && value is RadiationHeatTransfer && field.Key == "CavityName")
+                    continue;
                 if (property.PropertyType.IsEnum && parsed != null)
                 {
                     long bits = Convert.ToInt64(parsed);
@@ -149,8 +171,10 @@ public static class StaticModelMetadata
     private static string Name(Entity value) => value.Values["Name"].GetString()!;
     internal static string CanonicalInput(string input) => Regex.Replace(input.Replace("\r\n", "\n"),
         @"(?m)^Hash: [^,\n]+, Date: \d{4}-\d{2}-\d{2},", "Hash: <id>, Date: <date>,");
-    private static string Deck(FeModel model) => CanonicalInput(
-        CalculixFileWriter.GetInputText(model, ConvertPyramidsToEnum.Wedges));
+    internal static string ExportInput(FeModel model) => model.Mesh.GetInactivePartNames().Length == 0
+        ? CalculixFileWriter.GetInputText(model, ConvertPyramidsToEnum.Wedges)
+        : CalculixFileWriter.GetActiveInputText(model, ConvertPyramidsToEnum.Wedges);
+    private static string Deck(FeModel model) => CanonicalInput(ExportInput(model));
 
     private static bool SameValue(object? left, object? right)
     {
@@ -242,12 +266,41 @@ public static class StaticModelMetadata
             (face == null || sizing != null && face.MeshSize >= sizing.MinH && face.MeshSize <= sizing.MaxH);
     }
 
-    private static int MeshSetupVersion(FeModel model)
+    private static bool RequiresM08Schema(FeModel model) =>
+        model.InitialConditions.Count > 0 ||
+        model.StepCollection.StepsList.Any(step =>
+            step.GetType() != typeof(StaticStep) ||
+            step.DefinedFields.Count > 0 ||
+            step.BoundaryConditions.Values.Any(bc => bc is TemperatureBC) ||
+            step.Loads.Values.Any(load => load is CFlux or DFlux or BodyFlux or FilmHeatTransfer or RadiationHeatTransfer));
+
+    private static int SchemaVersion(FeModel model)
     {
+        if (RequiresM08Schema(model)) return 35;
         if (model.Mesh.MeshSetupItems.Values.Any(item => item is CadFaceMeshSize)) return 33;
         if (model.Mesh.MeshSetupItems.Values.Any(item => item is BoxMeshSize)) return 31;
         return model.Mesh.MeshSetupItems.Values.OfType<MeshingParameters>().Any(p => p.SecondOrder) ? 29 : 27;
     }
+
+    private static bool ValidNodeRegion(FeMesh mesh, RegionTypeEnum regionType, string regionName) => regionType switch
+    {
+        RegionTypeEnum.NodeSetName => mesh.NodeSets.TryGetValue(regionName, out var set) && set.Labels.Length > 0,
+        RegionTypeEnum.SurfaceName => mesh.Surfaces.TryGetValue(regionName, out var surface) &&
+            surface.NodeSetName != null && mesh.NodeSets.TryGetValue(surface.NodeSetName, out var nodeSet) && nodeSet.Labels.Length > 0,
+        _ => false
+    };
+
+    private static bool ValidElementSurface(FeMesh mesh, string surfaceName) =>
+        mesh.Surfaces.TryGetValue(surfaceName, out var surface) &&
+        surface.Type == FeSurfaceType.Element && surface.ElementFaces is { Count: > 0 } &&
+        surface.ElementFaces.Values.All(setName => mesh.ElementSets.TryGetValue(setName, out var set) && set.Labels.Length > 0);
+
+    private static bool ValidSolidRegion(FeMesh mesh, RegionTypeEnum regionType, string regionName) => regionType switch
+    {
+        RegionTypeEnum.ElementSetName => mesh.ElementSets.TryGetValue(regionName, out var set) && set.Labels.Length > 0,
+        RegionTypeEnum.PartName => mesh.Parts.TryGetValue(regionName, out var part) && part.Labels.Length > 0,
+        _ => false
+    };
 
     private static bool ValidElement(Element element, int version)
     {
@@ -256,6 +309,7 @@ public static class StaticModelMetadata
         return element.Kind switch
         {
             nameof(LinearTetraElement) => element.Nodes.Length == 4,
+            nameof(LinearWedgeElement) => element.Nodes.Length == 6,
             nameof(LinearHexaElement) => element.Nodes.Length == 8,
             nameof(ParabolicTetraElement) => element.Nodes.Length == 10,
             nameof(ParabolicWedgeElement) => element.Nodes.Length == 15,
@@ -267,6 +321,7 @@ public static class StaticModelMetadata
     private static FeElement CreateElement(Element element) => element.Kind switch
     {
         nameof(LinearTetraElement) => new LinearTetraElement(element.Id, element.Nodes),
+        nameof(LinearWedgeElement) => new LinearWedgeElement(element.Id, element.Nodes),
         nameof(LinearHexaElement) or null when element.Nodes.Length == 8 => new LinearHexaElement(element.Id, element.Nodes),
         null when element.Nodes.Length == 4 => new LinearTetraElement(element.Id, element.Nodes),
         nameof(ParabolicTetraElement) => new ParabolicTetraElement(element.Id, element.Nodes),
@@ -280,10 +335,33 @@ public static class StaticModelMetadata
         // V1 is an analysis definition, not UI/geometry/command-history persistence.
         if (model.Geometry.Parts.Count != 0 || model.Mesh.Parts.Count == 0 ||
             model.Parameters.Values.Count != 0 || model.UserViews.Count != 0 ||
-            model.Distributions.Count != 0 || model.InitialConditions.Count != 0 ||
+            model.Distributions.Count != 0 ||
             model.Properties.ModelSpace != ModelSpaceEnum.ThreeD)
             throw new NotSupportedException("Model metadata supports 3D analysis parts without auxiliary definitions.");
         var mesh = model.Mesh;
+        if (version < 35 && model.InitialConditions.Count != 0)
+            throw new NotSupportedException("Initial conditions require metadata v35 or later.");
+        var initialConditions = model.InitialConditions.Values.Select(condition =>
+        {
+            if (condition is not InitialTemperature it || it.GetType() != typeof(InitialTemperature) ||
+                it.TwoD || it.NodeId != -1 || it.DistributionName != Distribution.DefaultDistributionName ||
+                it.Temperature.IsEquation() || !double.IsFinite(it.Temperature.Value) ||
+                !ValidNodeRegion(mesh, it.RegionType, it.RegionName))
+                throw new NotSupportedException("Only finite constant 3D initial temperatures on nonempty node sets or nodal surfaces are supported.");
+            return Capture(it);
+        }).ToArray();
+        if (version >= 35)
+        {
+            bool ValidAmplitudeReference(string name) => name == Amplitude.DefaultAmplitudeName ||
+                model.Amplitudes.ContainsKey(name);
+            if (model.StepCollection.StepsList.Any(step =>
+                    step.BoundaryConditions.Values.Any(value => !ValidAmplitudeReference(value.AmplitudeName)) ||
+                    step.Loads.Values.Any(value => !ValidAmplitudeReference(value.AmplitudeName) ||
+                        value is FilmHeatTransfer f && !ValidAmplitudeReference(f.CoefficientAmplitudeName) ||
+                        value is RadiationHeatTransfer r && !ValidAmplitudeReference(r.EmissivityAmplitudeName)) ||
+                    step.DefinedFields.Values.Any(value => !ValidAmplitudeReference(value.AmplitudeName))))
+                throw new NotSupportedException("A boundary condition, load or defined field references a missing amplitude.");
+        }
         if (mesh.CoordinateSystems.Count > 1000 || mesh.CoordinateSystems.Values.Any(coordinateSystem =>
                 coordinateSystem.GetType() != typeof(CoordinateSystem) || coordinateSystem.TwoD ||
                 coordinateSystem.CenterCreatedFrom != CsPointCreatedFromEnum.Coordinates ||
@@ -376,10 +454,10 @@ public static class StaticModelMetadata
             };
             if (!valid) throw new NotSupportedException("Unsupported or invalid constraint definition.");
         }
-        Type[] supportedElements = [typeof(LinearHexaElement), typeof(LinearTetraElement), typeof(ParabolicTetraElement),
-            typeof(ParabolicWedgeElement), typeof(ParabolicHexaElement)];
+        Type[] supportedElements = [typeof(LinearHexaElement), typeof(LinearTetraElement), typeof(LinearWedgeElement),
+            typeof(ParabolicTetraElement), typeof(ParabolicWedgeElement), typeof(ParabolicHexaElement)];
         if (mesh.Elements.Values.Any(e => !supportedElements.Contains(e.GetType())))
-            throw new NotSupportedException("Model metadata supports linear tetrahedra/hexahedra and quadratic tetrahedra/wedges/hexahedra.");
+            throw new NotSupportedException("Model metadata supports linear tetrahedra/wedges/hexahedra and quadratic tetrahedra/wedges/hexahedra.");
         var partIds = mesh.Parts.Values.Select(part => part.PartId).ToHashSet();
         if (mesh.ElementSets.Values.Any(set => set.Labels.Length == 0 || set.Labels.Distinct().Count() != set.Labels.Length ||
                 set.Labels.Any(id => set.CreatedFromParts ? !partIds.Contains(id) : !mesh.Elements.ContainsKey(id))))
@@ -408,7 +486,7 @@ public static class StaticModelMetadata
             }).ToArray();
             return new MaterialData(Capture(material), null, Properties: properties);
         }).ToArray();
-        var steps = model.StepCollection.StepsList.Select(CaptureStep).ToArray();
+        var steps = model.StepCollection.StepsList.Select(step => CaptureStep(step, version, mesh)).ToArray();
         var userKeywords = (model.CalculixUserKeywords ??
             new CaeGlobals.OrderedDictionary<int[], CalculixUserKeyword>("CalculiX user keywords")).Select(entry =>
         {
@@ -427,7 +505,8 @@ public static class StaticModelMetadata
         var document = new Document(version, model.Name, model.UnitSystem.UnitSystemType,
             externalMesh ? [] : mesh.Nodes.Values.Select(n => new Node(n.Id, n.X, n.Y, n.Z)).ToArray(),
             externalMesh ? [] : mesh.Elements.Values.Select(e => new Element(e.Id, e.NodeIds, e switch {
-                LinearTetraElement => nameof(LinearTetraElement), LinearHexaElement => nameof(LinearHexaElement),
+                LinearTetraElement => nameof(LinearTetraElement), LinearWedgeElement => nameof(LinearWedgeElement),
+                LinearHexaElement => nameof(LinearHexaElement),
                 ParabolicTetraElement => nameof(ParabolicTetraElement), ParabolicWedgeElement => nameof(ParabolicWedgeElement),
                 ParabolicHexaElement => nameof(ParabolicHexaElement), _ => throw new NotSupportedException("Unsupported element topology.") })).ToArray(), null,
             mesh.NodeSets.Values.Select(s => new Set(s.Name, externalMesh ? [] : s.Labels)).ToArray(),
@@ -439,37 +518,125 @@ public static class StaticModelMetadata
                     !part.NodeLabels.ToHashSet().SetEquals(part.Labels.SelectMany(id => mesh.Elements[id].NodeIds)))
                     throw new NotSupportedException("Inconsistent analysis part membership.");
                 return new PartData(Capture(part), part.PartId, externalMesh ? [] : part.Labels, meshPart.LinearHexaType, meshPart.LinearTetraType,
-                    meshPart.ParabolicTetraType, meshPart.ParabolicWedgeType, meshPart.ParabolicHexaType);
+                    meshPart.ParabolicTetraType, meshPart.ParabolicWedgeType, meshPart.ParabolicHexaType, meshPart.LinearWedgeType);
             }).ToArray(), mesh.ReferencePoints.Values.Select(Capture).ToArray(),
             model.Amplitudes.Values.Select(Capture).ToArray(), model.Cylinders.Values.Select(Capture).ToArray(),
             interactions, model.ContactPairs.Values.Select(Capture).ToArray(),
             model.Constraints.Values.Select(Capture).ToArray(), userKeywords,
-            mesh.CoordinateSystems.Values.Select(Capture).ToArray(), CaptureMeshSetup(mesh));
+            mesh.CoordinateSystems.Values.Select(Capture).ToArray(), CaptureMeshSetup(mesh),
+            version >= 35 ? initialConditions : null);
         return document;
     }
 
-    private static StepData CaptureStep(Step step)
+    private static StepData CaptureStep(Step step, int version, FeMesh? mesh)
     {
-        if (step.GetType() != typeof(StaticStep) || step.DefinedFields.Count != 0 || step.GetNumberOfStepControls() != 0)
-            throw new NotSupportedException("Only static steps without defined fields or custom controls are supported.");
+        Type stepType = step.GetType();
+        bool supportedStep = stepType == typeof(StaticStep) ||
+            (version >= 35 && (stepType == typeof(FrequencyStep) || stepType == typeof(BuckleStep) ||
+                               stepType == typeof(HeatTransferStep) || stepType == typeof(UncoupledTempDispStep) ||
+                               stepType == typeof(CoupledTempDispStep)));
+        if (!supportedStep || step.GetNumberOfStepControls() != 0 ||
+            (version < 35 && step.DefinedFields.Count != 0))
+            throw new NotSupportedException("Only supported 3D analysis steps without custom step controls are supported.");
+        foreach (var bc in step.BoundaryConditions.Values)
+        {
+            if (bc is TemperatureBC temp)
+            {
+                if (version < 35 || temp.GetType() != typeof(TemperatureBC) || temp.TwoD || temp.Complex ||
+                    temp.NodeId != -1 || temp.DistributionName != Distribution.DefaultDistributionName ||
+                    temp.Temperature.IsEquation() || !double.IsFinite(temp.Temperature.Value) ||
+                    (mesh != null && !ValidNodeRegion(mesh, temp.RegionType, temp.RegionName)))
+                    throw new NotSupportedException("Only finite constant 3D temperature boundary conditions on valid node regions are supported.");
+            }
+        }
+        foreach (var load in step.Loads.Values)
+        {
+            bool validThermal = load switch
+            {
+                CFlux cf when version >= 35 && cf.GetType() == typeof(CFlux) =>
+                    !cf.TwoD && !cf.Complex && !cf.Magnitude.IsEquation() && double.IsFinite(cf.Magnitude.Value) &&
+                    cf.RegionType == RegionTypeEnum.NodeSetName &&
+                    (mesh == null || ValidNodeRegion(mesh, cf.RegionType, cf.RegionName)),
+                DFlux df when version >= 35 && df.GetType() == typeof(DFlux) =>
+                    !df.TwoD && !df.Complex && !df.Magnitude.IsEquation() && double.IsFinite(df.Magnitude.Value) &&
+                    df.RegionType == RegionTypeEnum.SurfaceName &&
+                    (mesh == null || ValidElementSurface(mesh, df.SurfaceName)),
+                BodyFlux bf when version >= 35 && bf.GetType() == typeof(BodyFlux) =>
+                    !bf.TwoD && !bf.Complex && !bf.Magnitude.IsEquation() && double.IsFinite(bf.Magnitude.Value) &&
+                    (mesh == null || ValidSolidRegion(mesh, bf.RegionType, bf.RegionName)),
+                FilmHeatTransfer fht when version >= 35 && fht.GetType() == typeof(FilmHeatTransfer) =>
+                    !fht.TwoD && !fht.Complex && !fht.SinkTemperature.IsEquation() && double.IsFinite(fht.SinkTemperature.Value) &&
+                    !fht.FilmCoefficient.IsEquation() && double.IsFinite(fht.FilmCoefficient.Value) && fht.FilmCoefficient.Value >= 0 &&
+                    fht.RegionType == RegionTypeEnum.SurfaceName &&
+                    (mesh == null || ValidElementSurface(mesh, fht.SurfaceName)),
+                RadiationHeatTransfer rht when version >= 35 && rht.GetType() == typeof(RadiationHeatTransfer) =>
+                    !rht.TwoD && !rht.Complex && !rht.SinkTemperature.IsEquation() && double.IsFinite(rht.SinkTemperature.Value) &&
+                    !rht.Emissivity.IsEquation() && double.IsFinite(rht.Emissivity.Value) && rht.Emissivity.Value is >= 0 and <= 1 &&
+                    rht.RegionType == RegionTypeEnum.SurfaceName &&
+                    (!rht.CavityRadiation || !string.IsNullOrWhiteSpace(rht.CavityName)) &&
+                    (mesh == null || ValidElementSurface(mesh, rht.SurfaceName)),
+                CFlux or DFlux or BodyFlux or FilmHeatTransfer or RadiationHeatTransfer => false,
+                _ => true
+            };
+            if (!validThermal) throw new NotSupportedException("Unsupported or invalid thermal load definition.");
+        }
+        foreach (var field in step.DefinedFields.Values)
+        {
+            if (field is not DefinedTemperature dt || dt.GetType() != typeof(DefinedTemperature) ||
+                dt.Type != DefinedTemperatureTypeEnum.ByValue || dt.NodeId != -1 ||
+                dt.DistributionName != Distribution.DefaultDistributionName ||
+                dt.Temperature.IsEquation() || !double.IsFinite(dt.Temperature.Value) ||
+                (mesh != null && !ValidNodeRegion(mesh, dt.RegionType, dt.RegionName)))
+                throw new NotSupportedException("Only finite constant by-value defined temperatures on valid node regions are supported.");
+        }
         return new StepData(Capture(step), step.BoundaryConditions.Values.Select(Capture).ToArray(),
             step.Loads.Values.Select(Capture).ToArray(), step.FieldOutputs.Values.Select(Capture).ToArray(),
-            step.HistoryOutputs.Values.Select(Capture).ToArray());
+            step.HistoryOutputs.Values.Select(Capture).ToArray(),
+            version >= 35 ? step.DefinedFields.Values.Select(Capture).ToArray() : null);
     }
 
     /// <summary>Copies the supported static definitions through the same typed codec as project persistence.</summary>
-    public static StaticStep CopyStaticStep(StaticStep step) => RestoreStep(CaptureStep(step), 34, null);
+    public static StaticStep CopyStaticStep(StaticStep step) => (StaticStep)RestoreStep(CaptureStep(step, 35, null), 35, null);
 
-    private static StaticStep RestoreStep(StepData data, int version, FeMesh? mesh)
+    /// <summary>Copies any supported M08 analysis step through the same typed codec as project persistence.</summary>
+    public static Step CopyStep(Step step) => RestoreStep(CaptureStep(step, 35, null), 35, null);
+
+    private static Step RestoreStep(StepData data, int version, FeMesh? mesh)
     {
-        var step = Apply(data.State, new StaticStep(Name(data.State), false));
+        if (version >= 35 && data.DefinedFields == null)
+            throw new InvalidDataException("Missing defined-field metadata.");
+        if (version < 35 && data.DefinedFields != null)
+            throw new InvalidDataException("Legacy metadata contains defined-field definitions.");
+        Step step = data.State.Kind switch
+        {
+            nameof(StaticStep) => Apply(data.State, new StaticStep(Name(data.State), false)),
+            nameof(FrequencyStep) when version >= 35 => ApplyCleared(data.State, new FrequencyStep(Name(data.State))),
+            nameof(BuckleStep) when version >= 35 => ApplyCleared(data.State, new BuckleStep(Name(data.State))),
+            nameof(HeatTransferStep) when version >= 35 => Apply(data.State, new HeatTransferStep(Name(data.State), false)),
+            nameof(UncoupledTempDispStep) when version >= 35 => ApplyCleared(data.State, new UncoupledTempDispStep(Name(data.State))),
+            nameof(CoupledTempDispStep) when version >= 35 => ApplyCleared(data.State, new CoupledTempDispStep(Name(data.State))),
+            _ => throw new InvalidDataException("Unsupported analysis step type or metadata version.")
+        };
+        static T ApplyCleared<T>(Entity state, T created) where T : Step
+        {
+            created.FieldOutputs.Clear();
+            return Apply(state, created);
+        }
         foreach (var item in data.Boundaries)
         {
             BoundaryCondition boundary = item.Kind switch {
                 nameof(DisplacementRotation) => new DisplacementRotation(Name(item), "region", RegionTypeEnum.NodeSetName, false, false, 0),
                 nameof(FixedBC) => new FixedBC(Name(item), "region", RegionTypeEnum.NodeSetName, false),
+                nameof(TemperatureBC) when version >= 35 => new TemperatureBC(Name(item), "region", RegionTypeEnum.NodeSetName, 0, false),
                 _ => throw new InvalidDataException("Unsupported boundary condition.") };
-            step.AddBoundaryCondition(Apply(item, boundary));
+            Apply(item, boundary);
+            if (boundary is TemperatureBC temp &&
+                (temp.NodeId != -1 || temp.DistributionName != Distribution.DefaultDistributionName ||
+                 !double.IsFinite(temp.Temperature.Value) ||
+                 (mesh != null && !ValidNodeRegion(mesh, temp.RegionType, temp.RegionName))))
+                throw new InvalidDataException("Invalid temperature boundary condition.");
+            if (!step.AddBoundaryCondition(boundary))
+                throw new InvalidDataException($"Boundary condition {boundary.GetType().Name} is not supported in {step.GetType().Name}.");
         }
         foreach (var item in data.Loads)
         {
@@ -479,8 +646,15 @@ public static class StaticModelMetadata
                 nameof(CLoad) => new CLoad(Name(item), 1, 0, 0, 0, false, false, 0),
                 nameof(GravityLoad) => new GravityLoad(Name(item), "region", RegionTypeEnum.ElementSetName, false, false, 0),
                 nameof(CentrifLoad) => new CentrifLoad(Name(item), "region", RegionTypeEnum.ElementSetName, false, false, false, 0),
+                nameof(CFlux) when version >= 35 => new CFlux(Name(item), "region", RegionTypeEnum.NodeSetName, 0, false),
+                nameof(DFlux) when version >= 35 => new DFlux(Name(item), "region", RegionTypeEnum.SurfaceName, 0, false),
+                nameof(BodyFlux) when version >= 35 => new BodyFlux(Name(item), "region", RegionTypeEnum.ElementSetName, 0, false),
+                nameof(FilmHeatTransfer) when version >= 35 => new FilmHeatTransfer(Name(item), "region", RegionTypeEnum.SurfaceName, 0, 0, false),
+                nameof(RadiationHeatTransfer) when version >= 35 => new RadiationHeatTransfer(Name(item), "region", RegionTypeEnum.SurfaceName, 0, 0, false),
                 _ => throw new InvalidDataException("Unsupported load.") };
-            step.AddLoad(Apply(item, load));
+            Apply(item, load);
+            if (!step.AddLoad(load))
+                throw new InvalidDataException($"Load {load.GetType().Name} is not supported in {step.GetType().Name}.");
             if (mesh != null && load is DLoad pressure && (pressure.RegionType != RegionTypeEnum.SurfaceName ||
                 !mesh.Surfaces.TryGetValue(pressure.SurfaceName, out var surface) ||
                 surface.Type != FeSurfaceType.Element || surface.ElementFaces is not { Count: > 0 } ||
@@ -488,6 +662,24 @@ public static class StaticModelMetadata
                 pressure.DistributionName != Distribution.DefaultDistributionName ||
                 pressure.Magnitude.IsEquation() || !double.IsFinite(pressure.Magnitude.Value)))
                 throw new InvalidDataException("Invalid pressure load.");
+            if (mesh != null && load is CFlux cf && (cf.RegionType != RegionTypeEnum.NodeSetName ||
+                !ValidNodeRegion(mesh, cf.RegionType, cf.RegionName) || !double.IsFinite(cf.Magnitude.Value)))
+                throw new InvalidDataException("Invalid concentrated heat flux load.");
+            if (mesh != null && load is DFlux df && (df.RegionType != RegionTypeEnum.SurfaceName ||
+                !ValidElementSurface(mesh, df.SurfaceName) || !double.IsFinite(df.Magnitude.Value)))
+                throw new InvalidDataException("Invalid surface heat flux load.");
+            if (mesh != null && load is BodyFlux bf && (!ValidSolidRegion(mesh, bf.RegionType, bf.RegionName) ||
+                !double.IsFinite(bf.Magnitude.Value)))
+                throw new InvalidDataException("Invalid body heat flux load.");
+            if (mesh != null && load is FilmHeatTransfer fht && (fht.RegionType != RegionTypeEnum.SurfaceName ||
+                !ValidElementSurface(mesh, fht.SurfaceName) || !double.IsFinite(fht.SinkTemperature.Value) ||
+                !double.IsFinite(fht.FilmCoefficient.Value) || fht.FilmCoefficient.Value < 0))
+                throw new InvalidDataException("Invalid convective film heat transfer load.");
+            if (mesh != null && load is RadiationHeatTransfer rht && (rht.RegionType != RegionTypeEnum.SurfaceName ||
+                !ValidElementSurface(mesh, rht.SurfaceName) || !double.IsFinite(rht.SinkTemperature.Value) ||
+                !double.IsFinite(rht.Emissivity.Value) || rht.Emissivity.Value is < 0 or > 1 ||
+                (rht.CavityRadiation && string.IsNullOrWhiteSpace(rht.CavityName))))
+                throw new InvalidDataException("Invalid radiation heat transfer load.");
         }
         foreach (var item in data.Fields)
         {
@@ -510,12 +702,32 @@ public static class StaticModelMetadata
                 _ => throw new InvalidDataException("Unsupported history output.") };
             step.AddHistoryOutput(Apply(item, output));
         }
+        if (version >= 35)
+        {
+            foreach (var item in data.DefinedFields!)
+            {
+                DefinedField field = item.Kind switch
+                {
+                    nameof(DefinedTemperature) => new DefinedTemperature(Name(item), "region", RegionTypeEnum.NodeSetName, 0),
+                    _ => throw new InvalidDataException("Unsupported defined field.")
+                };
+                Apply(item, field);
+                if (field is DefinedTemperature dt &&
+                    (dt.Type != DefinedTemperatureTypeEnum.ByValue || dt.NodeId != -1 ||
+                     dt.DistributionName != Distribution.DefaultDistributionName ||
+                     !double.IsFinite(dt.Temperature.Value) ||
+                     (mesh != null && !ValidNodeRegion(mesh, dt.RegionType, dt.RegionName))))
+                    throw new InvalidDataException("Invalid defined temperature.");
+                if (!step.AddDefinedField(field))
+                    throw new InvalidDataException($"Defined field {field.GetType().Name} is not supported in {step.GetType().Name}.");
+            }
+        }
         return step;
     }
 
     public static byte[] Serialize(FeModel model)
     {
-        var document = CaptureDocument(model, MeshSetupVersion(model), false);
+        var document = CaptureDocument(model, SchemaVersion(model), false);
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(document, Options);
         // A second guard against accidentally dropping an analysis-affecting setting.
         if (Deck(model) != Deck(Deserialize(bytes))) throw new NotSupportedException("Model settings exceed metadata; exported input would change.");
@@ -524,7 +736,7 @@ public static class StaticModelMetadata
 
     internal static ArchiveData SerializeArchive(FeModel model)
     {
-        var document = CaptureDocument(model, MeshSetupVersion(model) + 1, true);
+        var document = CaptureDocument(model, SchemaVersion(model) + 1, true);
         byte[] metadata = JsonSerializer.SerializeToUtf8Bytes(document, Options);
         byte[] mesh = WriteExternalMesh(model.Mesh);
         if (metadata.Length > MaximumBytes) throw new InvalidDataException("Model metadata exceeds 32 MiB.");
@@ -563,7 +775,7 @@ public static class StaticModelMetadata
             writer.Write(element switch
             {
                 LinearTetraElement => (byte)1, LinearHexaElement => (byte)2, ParabolicTetraElement => (byte)3,
-                ParabolicWedgeElement => (byte)4, ParabolicHexaElement => (byte)5,
+                ParabolicWedgeElement => (byte)4, ParabolicHexaElement => (byte)5, LinearWedgeElement => (byte)6,
                 _ => throw new NotSupportedException("Unsupported element topology.")
             });
             WriteIds(writer, element.NodeIds);
@@ -625,7 +837,7 @@ public static class StaticModelMetadata
             string kind = reader.ReadByte() switch
             {
                 1 => nameof(LinearTetraElement), 2 => nameof(LinearHexaElement), 3 => nameof(ParabolicTetraElement),
-                4 => nameof(ParabolicWedgeElement), 5 => nameof(ParabolicHexaElement),
+                4 => nameof(ParabolicWedgeElement), 5 => nameof(ParabolicHexaElement), 6 => nameof(LinearWedgeElement),
                 _ => throw new InvalidDataException("Unknown external element topology.")
             };
             elements[i] = new Element(id, ReadIds(reader, Account, 20)!, kind);
@@ -704,14 +916,14 @@ public static class StaticModelMetadata
         try
         {
             var d = JsonSerializer.Deserialize<Document>(bytes, Options) ?? throw new InvalidDataException("Missing model metadata.");
-            if (d.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17 or 18 or 19 or 20 or 21 or 22 or 23 or 24 or 25 or 26 or 27 or 28 or 29 or 30 or 31 or 32 or 33 or 34)) throw new InvalidDataException("Unsupported model metadata version.");
-            if (d.Version is 6 or 8 or 10 or 12 or 14 or 16 or 18 or 20 or 22 or 24 or 26 or 28 or 30 or 32 or 34)
+            if (d.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17 or 18 or 19 or 20 or 21 or 22 or 23 or 24 or 25 or 26 or 27 or 28 or 29 or 30 or 31 or 32 or 33 or 34 or 35 or 36)) throw new InvalidDataException("Unsupported model metadata version.");
+            if (d.Version is 6 or 8 or 10 or 12 or 14 or 16 or 18 or 20 or 22 or 24 or 26 or 28 or 30 or 32 or 34 or 36)
             {
                 if (externalMesh == null || d.Nodes.Length != 0 || d.Elements.Length != 0 || d.Parts == null ||
                     d.Parts.Any(part => part.Elements.Length != 0) || d.NodeSets.Any(set => set.Labels.Length != 0) ||
                     d.ElementSets.Any(set => set.Labels.Length != 0) || d.Surfaces.Any(surface => surface.FaceIds != null))
                     throw new InvalidDataException("Invalid external mesh metadata.");
-                d = ReadExternalMesh(d, externalMesh) with { Version = d.Version switch { 6 => 5, 8 => 7, 10 => 9, 12 => 11, 14 => 13, 16 => 15, 18 => 17, 20 => 19, 22 => 21, 24 => 23, 26 => 25, 30 => 29, 32 => 31, 34 => 33, _ => 27 } };
+                d = ReadExternalMesh(d, externalMesh) with { Version = d.Version switch { 6 => 5, 8 => 7, 10 => 9, 12 => 11, 14 => 13, 16 => 15, 18 => 17, 20 => 19, 22 => 21, 24 => 23, 26 => 25, 30 => 29, 32 => 31, 34 => 33, 36 => 35, _ => 27 } };
             }
             else if (externalMesh != null) throw new InvalidDataException("Unexpected external mesh payload.");
             if (d.Version >= 9)
@@ -756,6 +968,12 @@ public static class StaticModelMetadata
             }
             else if (d.MeshSetupItems is { Length: > 0 })
                 throw new InvalidDataException("Legacy metadata contains mesh setup items.");
+            if (d.Version >= 35)
+            {
+                if (d.InitialConditions == null) throw new InvalidDataException("Missing initial-condition metadata.");
+            }
+            else if (d.InitialConditions != null)
+                throw new InvalidDataException("Legacy metadata contains initial conditions.");
             if (string.IsNullOrWhiteSpace(d.Name) || !Enum.IsDefined(d.Units)) throw new InvalidDataException("Invalid model identity/units.");
             if (d.Version == 1 && (d.Materials.Any(m => m.Density != null || m.DensityFirst) ||
                 d.Steps.Any(step => step.Loads.Any(load => load.Kind != nameof(STLoad)) ||
@@ -788,6 +1006,7 @@ public static class StaticModelMetadata
                     }
                     if (d.Version >= 5 && definition.Elements.Select(id => elements[id]).Any(element => element switch {
                         LinearTetraElement => definition.TetraType == FeElementTypeLinearTetra.None,
+                        LinearWedgeElement => definition.LinearWedgeType == FeElementTypeLinearWedge.None,
                         LinearHexaElement => definition.HexaType == FeElementTypeLinearHexa.None,
                         ParabolicTetraElement => definition.ParabolicTetraType == FeElementTypeParabolicTetra.None,
                         ParabolicWedgeElement => definition.ParabolicWedgeType == FeElementTypeParabolicWedge.None,
@@ -812,6 +1031,7 @@ public static class StaticModelMetadata
                     if (d.Version >= 4) part.LinearTetraType = definition.TetraType;
                     if (d.Version >= 5)
                     {
+                        part.LinearWedgeType = definition.LinearWedgeType;
                         part.ParabolicTetraType = definition.ParabolicTetraType;
                         part.ParabolicWedgeType = definition.ParabolicWedgeType;
                         part.ParabolicHexaType = definition.ParabolicHexaType;
@@ -1035,6 +1255,22 @@ public static class StaticModelMetadata
                 var value = Apply(section, new SolidSection(Name(section), "material", "region", RegionTypeEnum.ElementSetName, 1, false));
                 model.Sections.Add(value.Name, value);
             }
+            if (d.Version >= 35)
+            {
+                foreach (var definition in d.InitialConditions!)
+                {
+                    InitialCondition condition = definition.Kind switch
+                    {
+                        nameof(InitialTemperature) => Apply(definition, new InitialTemperature(Name(definition), "region", RegionTypeEnum.NodeSetName, 0)),
+                        _ => throw new InvalidDataException("Unsupported initial condition.")
+                    };
+                    if (condition is InitialTemperature it &&
+                        (it.NodeId != -1 || it.DistributionName != Distribution.DefaultDistributionName ||
+                         !double.IsFinite(it.Temperature.Value) || !ValidNodeRegion(mesh, it.RegionType, it.RegionName)))
+                        throw new InvalidDataException("Invalid initial temperature definition.");
+                    model.InitialConditions.Add(condition.Name, condition);
+                }
+            }
             foreach (var data in d.Steps)
                 model.StepCollection.AddStep(RestoreStep(data, d.Version, mesh));
             if (model.StepCollection.StepsList.Any(step =>
@@ -1043,6 +1279,18 @@ public static class StaticModelMetadata
                     step.Loads.Values.Any(value => value.CoordinateSystemName != CoordinateSystem.DefaultCoordinateSystemName &&
                         !mesh.CoordinateSystems.ContainsKey(value.CoordinateSystemName))))
                 throw new InvalidDataException("A load or boundary condition references a missing coordinate system.");
+            if (d.Version >= 35)
+            {
+                bool ValidRestoredAmplitude(string name) => name == Amplitude.DefaultAmplitudeName ||
+                    model.Amplitudes.ContainsKey(name);
+                if (model.StepCollection.StepsList.Any(step =>
+                        step.BoundaryConditions.Values.Any(value => !ValidRestoredAmplitude(value.AmplitudeName)) ||
+                        step.Loads.Values.Any(value => !ValidRestoredAmplitude(value.AmplitudeName) ||
+                            value is FilmHeatTransfer f && !ValidRestoredAmplitude(f.CoefficientAmplitudeName) ||
+                            value is RadiationHeatTransfer r && !ValidRestoredAmplitude(r.EmissivityAmplitudeName)) ||
+                        step.DefinedFields.Values.Any(value => !ValidRestoredAmplitude(value.AmplitudeName))))
+                    throw new InvalidDataException("A boundary condition, load or defined field references a missing amplitude.");
+            }
             if (d.Version >= 21)
             {
                 if (d.UserKeywords!.Length > 1000)
@@ -1079,7 +1327,7 @@ public static class StaticModelMetadata
         try
         {
             var d = JsonSerializer.Deserialize<Document>(bytes, Options) ?? throw new InvalidDataException("Missing model metadata.");
-            if (d.Version is < 1 or > 34 || string.IsNullOrWhiteSpace(d.Name) || !Enum.IsDefined(d.Units) ||
+            if (d.Version is < 1 or > 36 || string.IsNullOrWhiteSpace(d.Name) || !Enum.IsDefined(d.Units) ||
                 d.Nodes == null || d.Elements == null || d.NodeSets == null || d.ElementSets == null ||
                 d.Surfaces == null || d.Materials == null || d.Sections == null || d.Steps == null || d.Properties == null)
                 throw new InvalidDataException("Invalid model identity or units.");

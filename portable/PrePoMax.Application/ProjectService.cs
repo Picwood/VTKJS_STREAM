@@ -104,5 +104,7 @@ public static class ProjectService
     }
 
     private static string Input(ReopenedStaticProject project) =>
-        CalculixFileWriter.GetInputText(project.Model, ConvertPyramidsToEnum.Wedges);
+        project.Model.Mesh.GetInactivePartNames().Length == 0
+            ? CalculixFileWriter.GetInputText(project.Model, ConvertPyramidsToEnum.Wedges)
+            : CalculixFileWriter.GetActiveInputText(project.Model, ConvertPyramidsToEnum.Wedges);
 }

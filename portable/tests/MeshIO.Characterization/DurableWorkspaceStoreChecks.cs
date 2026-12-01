@@ -260,6 +260,18 @@ internal static class DurableWorkspaceStoreChecks
                   tight.Owners.ActiveSessionCount() == 0,
                 "expired sessions are rejected and reaped");
 
+            // Local-pilot sessions recycle the oldest local-pilot slot instead of locking out localhost users.
+            var lp1 = tight.Owners.CreateLocalPilotSession();
+            Thread.Sleep(15);
+            var lp2 = tight.Owners.CreateLocalPilotSession();
+            Thread.Sleep(15);
+            var lp3 = tight.Owners.CreateLocalPilotSession();
+            check(tight.Owners.ResolveSession(lp1.Token) == null &&
+                  tight.Owners.ResolveSession(lp2.Token) != null &&
+                  tight.Owners.ResolveSession(lp3.Token) != null &&
+                  tight.Owners.ActiveSessionCount() == 2,
+                "local pilot mode recycles oldest local session when pool is full");
+
             // HistoryLimit = 1 retains active revision and never discards current project.
             var qp = tight.CreateProject(u1.Id, "Tight project");
             var b1 = tight.Artifacts.StoreFile(basePma);

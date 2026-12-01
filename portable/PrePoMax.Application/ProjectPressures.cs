@@ -47,7 +47,9 @@ public static class ProjectPressures
         if (step == null || step.Loads.ContainsKey(name) || !project.Model.Mesh.Surfaces.TryGetValue(surfaceName, out var surface) ||
             !ValidSurface(project.Model.Mesh, surface))
             throw new NotSupportedException("Choose an existing step, a valid element surface and a unique pressure name.");
-        step.AddLoad(new DLoad(name, surfaceName, RegionTypeEnum.SurfaceName, magnitude, false, false, 0));
+        var created = new DLoad(name, surfaceName, RegionTypeEnum.SurfaceName, magnitude, false, false, 0);
+        if (!step.AddLoad(created))
+            throw new NotSupportedException($"Step '{step.Name}' ({step.GetType().Name}) does not support pressure loads.");
         ProjectEdits.SaveNew(destination, project);
     }
 

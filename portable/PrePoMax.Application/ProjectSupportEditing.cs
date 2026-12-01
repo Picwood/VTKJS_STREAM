@@ -6,7 +6,7 @@ using PrePoMax.Persistence;
 namespace PrePoMax.Application;
 
 public sealed record SupportDof(string Mode, double? Value = null);
-public sealed record SupportSettings(string Name, string Region, string Kind, SupportDof[]? Dofs = null);
+public sealed record SupportSettings(string Name, string Region, string Kind, SupportDof[]? Dofs = null, string? CoordinateSystem = null);
 public sealed record SupportSummary(string Step, string Name, string Kind, string Region, string Amplitude,
     string CoordinateSystem, bool Active, SupportDof[] Dofs, string? EditingError);
 
@@ -47,7 +47,7 @@ public static class ProjectSupportEditing
         Unique(step, settings.Name, oldName);
         if (settings.Kind != (old is FixedBC ? "Fixed" : "DisplacementRotation"))
             throw new NotSupportedException("Keep the existing support type; create a new support to change its type.");
-        var replacement = StaticModelMetadata.CopyStaticStep(step).BoundaryConditions[oldName];
+        var replacement = StaticModelMetadata.CopyStep(step).BoundaryConditions[oldName];
         Apply(project.Model, step, replacement, settings);
         step.BoundaryConditions.Replace(oldName, settings.Name, replacement);
         ProjectEdits.SaveNew(destination, project);
@@ -75,11 +75,23 @@ public static class ProjectSupportEditing
         ProjectEdits.SaveNew(destination, project);
     }
 
-    private static void Apply(FeModel model, StaticStep step, BoundaryCondition bc, SupportSettings settings)
+    private static void Apply(FeModel model, CaeModel.Step step, BoundaryCondition bc, SupportSettings settings)
     {
         if (!model.Mesh.NodeSets.TryGetValue(settings.Region, out var set) || set.Labels.Length == 0)
             throw new ArgumentException("Choose a nonempty node set.");
         bc.Name = settings.Name; bc.RegionName = settings.Region;
+        if (!string.IsNullOrWhiteSpace(settings.CoordinateSystem))
+        {
+            if (settings.CoordinateSystem.Equals(CoordinateSystem.DefaultCoordinateSystemName, StringComparison.OrdinalIgnoreCase))
+                bc.CoordinateSystemName = CoordinateSystem.DefaultCoordinateSystemName;
+            else
+            {
+                var foundCs = model.Mesh.CoordinateSystems.Values.SingleOrDefault(cs =>
+                    cs.Name.Equals(settings.CoordinateSystem, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new ArgumentException("Choose Global or an existing coordinate system.");
+                bc.CoordinateSystemName = foundCs.Name;
+            }
+        }
         if (bc is DisplacementRotation rotation)
         {
             if (settings.Dofs is not { Length: 6 }) throw new ArgumentException("Provide all six displacement/rotation modes.");
@@ -104,9 +116,12 @@ public static class ProjectSupportEditing
     private static string? Error(FeModel model, CaeModel.Step step, BoundaryCondition bc)
     {
         if (model.CalculixUserKeywords?.Count > 0) return "Support edits with positional user keywords require remapping and are not supported yet.";
-        if (step is not StaticStep || bc.TwoD || model.Properties.ModelSpace.IsTwoD() || bc.Complex) return "This editor supports real 3D static supports.";
+        if (bc.TwoD || model.Properties.ModelSpace.IsTwoD() || bc.Complex) return "This editor supports real 3D mechanical supports.";
+        if (!step.IsBoundaryConditionSupported(bc)) return $"Step '{step.Name}' ({step.GetType().Name}) does not support mechanical boundary conditions.";
         if (bc.RegionType != RegionTypeEnum.NodeSetName) return "This editor supports named node-set regions; other region types remain preserved.";
-        if (bc.CoordinateSystemName != CoordinateSystem.DefaultCoordinateSystemName) return "Editing supports in local coordinates is not available yet.";
+        if (bc.CoordinateSystemName != CoordinateSystem.DefaultCoordinateSystemName &&
+            !model.Mesh.CoordinateSystems.ContainsKey(bc.CoordinateSystemName))
+            return "The support references a missing coordinate system.";
         if (bc is DisplacementRotation rotation && Components(rotation).Any(value => value.IsEquation()))
             return "Equation supports are preserved; their full editor is not available yet.";
         return null;
@@ -117,11 +132,11 @@ public static class ProjectSupportEditing
         if (project.Model.CalculixUserKeywords?.Count > 0) throw new NotSupportedException("Support edits with positional user keywords require remapping.");
         return project;
     }
-    private static StaticStep Step(FeModel model, string name) => model.StepCollection.StepsList.SingleOrDefault(step => step.Name == name) as StaticStep
-        ?? throw new ArgumentException("Choose an existing static step.");
-    private static BoundaryCondition Find(StaticStep step, string name) => step.BoundaryConditions.TryGetValue(name, out var bc) && bc is FixedBC or DisplacementRotation
+    private static CaeModel.Step Step(FeModel model, string name) => model.StepCollection.StepsList.SingleOrDefault(step => step.Name == name)
+        ?? throw new ArgumentException("Choose an existing analysis step.");
+    private static BoundaryCondition Find(CaeModel.Step step, string name) => step.BoundaryConditions.TryGetValue(name, out var bc) && bc is FixedBC or DisplacementRotation
         ? bc : throw new ArgumentException("Choose an existing fixed or displacement/rotation support.");
-    private static void Unique(StaticStep step, string name, string? oldName = null)
+    private static void Unique(CaeModel.Step step, string name, string? oldName = null)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name != name.Trim() || !NamedClass.CheckName(name, null) ||
             step.BoundaryConditions.Keys.Any(key => key != oldName && key.Equals(name, StringComparison.OrdinalIgnoreCase)))

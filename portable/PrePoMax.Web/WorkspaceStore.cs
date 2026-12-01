@@ -13,14 +13,16 @@ public sealed class WorkspaceStore : BackgroundService
 
     public DurableProjectStore Durable { get; }
     public DurableStorageOptions Options => Durable.Options;
+    public AnalysisJobManager Jobs { get; }
 
     private readonly object _sync = new();
     private readonly Dictionary<Guid, Workspace> _liveProjects = [];
 
-    public WorkspaceStore(IConfiguration configuration)
+    public WorkspaceStore(IConfiguration configuration, AnalysisJobManager jobs)
     {
         var options = DurableStorageOptions.FromLookup(key => configuration[key]);
         Durable = new DurableProjectStore(options);
+        Jobs = jobs;
     }
 
     public DurableSessionInfo? ResolveSession(string? token) => Durable.Owners.ResolveSession(token);

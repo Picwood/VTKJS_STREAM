@@ -112,6 +112,21 @@ public sealed class DurableOwnerStore
         {
             PruneExpiredSessionsLocked();
             if (ActiveSessionCountLocked() >= _options.MaxActiveSessions)
+            {
+                // Recycle the oldest local-pilot session so stale local tabs/test runs
+                // never lock out localhost users, while still preserving registered accounts.
+                string? oldestLocalKey = _sessionsByHash
+                    .Where(pair => !pair.Value.Revoked && _owners.TryGetValue(pair.Value.OwnerId, out var o) && o.IsLocalPilot)
+                    .OrderBy(pair => pair.Value.CreatedUtc)
+                    .Select(pair => pair.Key)
+                    .FirstOrDefault();
+                if (oldestLocalKey != null)
+                {
+                    _sessionsByHash.Remove(oldestLocalKey);
+                    PersistSessionsLocked();
+                }
+            }
+            if (ActiveSessionCountLocked() >= _options.MaxActiveSessions)
                 throw new DurableAuthException(503, $"All {_options.MaxActiveSessions} workspace session slots are in use. Sign out or retry after a session expires.");
             if (_owners.Count >= _options.MaxOwners)
                 ReapAbandonedLocalOwnersLocked();

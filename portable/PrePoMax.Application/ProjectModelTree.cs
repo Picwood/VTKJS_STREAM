@@ -12,6 +12,9 @@ public sealed record ModelTreeNode(string Key, string Kind, string Name, string?
 
 public sealed record ModelTreeSelection(int[] Nodes, ProjectElementFace[] Faces);
 
+public sealed record ModelTreeHighlight(string Kind, int[] Nodes, int[] Elements, int[][] FaceNodes,
+    bool Truncated = false, string? Notice = null);
+
 public static class ProjectModelTree
 {
     /// <summary>Renderer highlight membership, independent of the bounded marker-preview scene.</summary>
@@ -25,11 +28,16 @@ public static class ProjectModelTree
         return set.Labels.Distinct().Order().ToArray();
     }
 
-    public static ModelTreeNode[] Read(string path) => Build(StaticProjectArchive.Open(path).Model);
+    public static ModelTreeNode[] Read(string path) => Build(StaticProjectArchive.Open(path).Model, null, null);
 
-    public static ModelTreeNode[] Read(FeModel model) => Build(model);
+    public static ModelTreeNode[] Read(FeModel model) => Build(model, null, null);
 
-    private static ModelTreeNode[] Build(FeModel model)
+    public static ModelTreeNode[] Read(ReopenedStaticProject project) => Build(project.Model, project.GeometrySource, null);
+
+    public static ModelTreeNode[] Read(ReopenedStaticProject project, ModelTreeNode[]? analysisNodes) =>
+        Build(project.Model, project.GeometrySource, analysisNodes);
+
+    private static ModelTreeNode[] Build(FeModel model, ProjectGeometrySource? geometrySource, ModelTreeNode[]? analysisNodes)
     {
         ModelTreeNode Group(string key, string name, IEnumerable<ModelTreeNode> children, string? creator = null, string? step = null)
         {
@@ -42,9 +50,12 @@ public static class ProjectModelTree
                 item.Active, details, editor, null, regionKind, region, []);
 
         var mesh = model.Mesh;
+        ModelTreeNode? geometryTree = BuildGeometryBranch(model, geometrySource);
         var meshTree = Group("model/mesh", "Mesh", [
             Group("model/mesh/parts", "Parts", mesh.Parts.Values.Select(part =>
-                Item("model/mesh/parts", "part", part, $"{part.Labels.Length} elements", regionKind: "part", region: part.Name))),
+                Item("model/mesh/parts", "part", part,
+                    $"{part.Labels.Length} elements · {part.NodeLabels.Length} nodes",
+                    editor: "part", regionKind: "part", region: part.Name)), "part"),
             Group("model/mesh/node-sets", "Node Sets", mesh.NodeSets.Values.Where(set => !set.Internal).Select(set =>
                 Item("model/mesh/node-sets", "node-set", set, $"{set.Labels.Length} nodes", editor: "node-set", regionKind: "node-set", region: set.Name)), "node-set"),
             Group("model/mesh/element-sets", "Element Sets", mesh.ElementSets.Values.Where(set => !set.Internal).Select(set =>
@@ -52,9 +63,9 @@ public static class ProjectModelTree
                     $"{ElementIds(mesh, set).Length} elements" + (set.CreatedFromParts ? " (from parts)" : ""),
                     editor: "element-set", regionKind: "element-set", region: set.Name)), "element-set"),
             Group("model/mesh/surfaces", "Surfaces", mesh.Surfaces.Values.Where(surface => !surface.Internal).Select(surface =>
-                Item("model/mesh/surfaces", "surface", surface, surface.Type.ToString(), editor: "surface",
+                Item("model/mesh/surfaces", "surface", surface, SurfaceDetails(mesh, surface), editor: "surface",
                     regionKind: "surface", region: surface.Name)), "surface")
-        ]);
+        ], "mesh");
         string? RegionKind(RegionTypeEnum type) => type switch
         {
             RegionTypeEnum.PartName => "part", RegionTypeEnum.NodeSetName => "node-set",
@@ -63,73 +74,185 @@ public static class ProjectModelTree
         var steps = model.StepCollection.StepsList.Select(step =>
         {
             string key = "model/steps/" + Uri.EscapeDataString(step.Name);
+            string stepDetails = step switch
+            {
+                FrequencyStep fs => $"Frequency · {fs.NumOfFrequencies} modes",
+                BuckleStep bs => $"Buckle · {bs.NumOfBucklingFactors} modes",
+                CoupledTempDispStep cs => $"Coupled Temp-Disp · {(cs.SteadyState ? "Steady" : "Transient")}",
+                UncoupledTempDispStep us => $"Uncoupled Temp-Disp · {(us.SteadyState ? "Steady" : "Transient")}",
+                HeatTransferStep hs => $"Heat Transfer · {(hs.SteadyState ? "Steady" : "Transient")}",
+                _ => step.RunAnalysis ? "Analysis step" : "Initial step"
+            };
+            string? stepEditor = step.GetType() == typeof(StaticStep)
+                ? "step"
+                : step is FrequencyStep or BuckleStep or HeatTransferStep ? "analysis-step" : null;
+            bool pureThermalStep = step.GetType() == typeof(HeatTransferStep);
+            bool supportsMechanicalLoads = step.IsLoadTypeSupported(typeof(CLoad));
+            bool supportsThermalLoads = step.IsLoadTypeSupported(typeof(FilmHeatTransfer));
+            string? loadCreator = pureThermalStep ? "thermal-load"
+                : supportsMechanicalLoads ? "force"
+                : supportsThermalLoads ? "thermal-load" : null;
             return new ModelTreeNode(key, "step", step.Name, step.Name, step.GetType().Name, step.Active,
-                step.RunAnalysis ? "Analysis step" : "Initial step", step is StaticStep ? "step" : null, null, null, null, [
+                stepDetails, stepEditor, null, null, null, [
                 Group(key + "/history-outputs", "History Outputs", step.HistoryOutputs.Values.Select(output =>
                     Item(key + "/history-outputs", "history-output", output, editor: "history-output", step: step.Name)), "history-output", step.Name),
                 Group(key + "/field-outputs", "Field Outputs", step.FieldOutputs.Values.Select(output =>
                     Item(key + "/field-outputs", "field-output", output, editor: "field-output", step: step.Name)), "field-output", step.Name),
                 Group(key + "/bcs", "BCs", step.BoundaryConditions.Values.Select(boundary =>
-                    Item(key + "/bcs", "boundary", boundary, $"{boundary.RegionType}: {boundary.RegionName}",
-                        boundary is DisplacementRotation or FixedBC ? "boundary" : null,
-                        RegionKind(boundary.RegionType), boundary.RegionName, step.Name)), "boundary", step.Name),
+                    Item(key + "/bcs", "boundary", boundary,
+                        boundary is TemperatureBC tbc ? $"{tbc.RegionType}: {tbc.RegionName} · {tbc.Temperature.Value:G6}" : $"{boundary.RegionType}: {boundary.RegionName}",
+                        boundary switch
+                        {
+                            DisplacementRotation or FixedBC => "boundary",
+                            TemperatureBC => "temperature-bc",
+                            _ => null
+                        },
+                        RegionKind(boundary.RegionType), boundary.RegionName, step.Name)),
+                    pureThermalStep ? "temperature-bc" : "boundary", step.Name),
                 Group(key + "/loads", "Loads", step.Loads.Values.Select(load =>
-                    Item(key + "/loads", "load", load, $"{load.RegionType}: {load.RegionName}", load switch
+                    Item(key + "/loads", "load", load, load switch
+                    {
+                        FilmHeatTransfer fht => $"{fht.RegionType}: {fht.SurfaceName} · h={fht.FilmCoefficient.Value:G5}, T={fht.SinkTemperature.Value:G5}",
+                        RadiationHeatTransfer rht => $"{rht.RegionType}: {rht.SurfaceName} · ε={rht.Emissivity.Value:G4}, T={rht.SinkTemperature.Value:G5}",
+                        CFlux cf => $"{cf.RegionType}: {cf.RegionName} · {cf.Magnitude.Value:G5}",
+                        DFlux df => $"{df.RegionType}: {df.SurfaceName} · {df.Magnitude.Value:G5}",
+                        BodyFlux bf => $"{bf.RegionType}: {bf.RegionName} · {bf.Magnitude.Value:G5}",
+                        _ => $"{load.RegionType}: {load.RegionName}"
+                    }, load switch
                     {
                         CLoad or STLoad => "force", GravityLoad => "gravity", CentrifLoad => "centrifugal",
-                        DLoad pressure when pressure.GetType() == typeof(DLoad) => "pressure", _ => null
-                    }, RegionKind(load.RegionType), load.RegionName, step.Name)), "force", step.Name),
+                        DLoad pressure when pressure.GetType() == typeof(DLoad) => "pressure",
+                        CFlux or DFlux or BodyFlux or FilmHeatTransfer or RadiationHeatTransfer => "thermal-load",
+                        _ => null
+                    }, RegionKind(load.RegionType), load.RegionName, step.Name)), loadCreator, step.Name),
                 Group(key + "/defined-fields", "Defined Fields", step.DefinedFields.Values.Select(field =>
-                    Item(key + "/defined-fields", "defined-field", field, step: step.Name)))
+                    field is DefinedTemperature dt
+                        ? Item(key + "/defined-fields", "defined-field", dt,
+                            $"{dt.RegionType}: {dt.RegionName} · T={dt.Temperature.Value:G6}",
+                            editor: "defined-temperature", regionKind: RegionKind(dt.RegionType), region: dt.RegionName, step: step.Name)
+                        : Item(key + "/defined-fields", "defined-field", field, $"{field.GetType().Name} (read-only)", step: step.Name)),
+                    step.GetType() == typeof(StaticStep) ? "defined-temperature" : null, step.Name)
             ]);
         });
-        return [
-            new("model", "model", "Model", null, nameof(FeModel), null, model.Name, null, null, null, null, [
-                meshTree,
-                Group("model/features", "Features", [
-                    Group("model/features/reference-points", "Reference Points", mesh.ReferencePoints.Values.Select(point =>
-                        Item("model/features/reference-points", "reference-point", point,
-                            $"({point.X.Value:G6}, {point.Y.Value:G6}, {point.Z.Value:G6})", editor: "reference-point")), "reference-point"),
-                    Group("model/features/cylinders", "Cylinders", model.Cylinders.Values.Select(cylinder =>
-                        Item("model/features/cylinders", "cylinder", cylinder))),
-                    Group("model/features/coordinate-systems", "Coordinate Systems", mesh.CoordinateSystems.Values.Select(system =>
-                        Item("model/features/coordinate-systems", "coordinate-system", system)))
-                ]),
-                Group("model/materials", "Materials", model.Materials.Values.Select(material =>
-                    Item("model/materials", "material", material, string.Join(", ", material.Properties.Select(p => p.GetType().Name)),
-                        !material.TemperatureDependent && material.Properties.OfType<Elastic>().Count() == 1 &&
-                        material.Properties.OfType<Elastic>().Single().YoungsPoissonsTemp.Length == 1 &&
-                        material.Properties.OfType<Density>().Count() <= 1 &&
-                        material.Properties.OfType<Density>().SingleOrDefault()?.DensityTemp.Length is null or 1 ? "material" : null)), "material"),
-                Group("model/sections", "Sections", model.Sections.Values.Select(section =>
-                    Item("model/sections", "section", section, $"{section.MaterialName} → {section.RegionType}: {section.RegionName}",
-                        section is SolidSection ? "section" : null, RegionKind(section.RegionType), section.RegionName)), "section"),
-                Group("model/constraints", "Constraints", model.Constraints.Values.Select(constraint =>
-                    Item("model/constraints", "constraint", constraint, constraint switch
-                    {
-                        RigidBody body => $"{body.ReferencePointName} → {body.RegionType}: {body.RegionName}",
-                        SurfaceSpring spring => $"{spring.RegionType}: {spring.RegionName}",
-                        _ => $"{constraint.MasterRegionName} → {constraint.SlaveRegionName}"
-                    }, editor: constraint is Tie or RigidBody or SurfaceSpring ? "constraint" : null)), "constraint"),
-                Group("model/contacts", "Contacts", [
-                    Group("model/contacts/interactions", "Surface Interactions", model.SurfaceInteractions.Values.Select(interaction =>
-                        Item("model/contacts/interactions", "interaction", interaction,
-                            string.Join(", ", interaction.Properties.Select(p => p.GetType().Name)), editor: "interaction")), "interaction"),
-                    Group("model/contacts/pairs", "Contact Pairs", model.ContactPairs.Values.Select(pair =>
-                        Item("model/contacts/pairs", "contact-pair", pair,
-                            $"{pair.MasterRegionName} → {pair.SlaveRegionName}", editor: "contact-pair")), "contact-pair")
-                ]),
-                Group("model/distributions", "Distributions", model.Distributions.Values.Select(distribution =>
-                    Item("model/distributions", "distribution", distribution))),
-                Group("model/amplitudes", "Amplitudes", model.Amplitudes.Values.Select(amplitude =>
-                    Item("model/amplitudes", "amplitude", amplitude, editor: "amplitude")), "amplitude"),
-                Group("model/initial-conditions", "Initial Conditions", model.InitialConditions.Values.Select(condition =>
-                    Item("model/initial-conditions", "initial-condition", condition))),
-                Group("model/steps", "Steps", steps, "step")
+        var modelChildren = new List<ModelTreeNode>();
+        if (geometryTree != null) modelChildren.Add(geometryTree);
+        modelChildren.AddRange([
+            meshTree,
+            Group("model/features", "Features", [
+                Group("model/features/reference-points", "Reference Points", mesh.ReferencePoints.Values.Select(point =>
+                    Item("model/features/reference-points", "reference-point", point,
+                        $"({point.X.Value:G6}, {point.Y.Value:G6}, {point.Z.Value:G6})", editor: "reference-point")), "reference-point"),
+                Group("model/features/cylinders", "Cylinders", model.Cylinders.Values.Select(cylinder =>
+                    Item("model/features/cylinders", "cylinder", cylinder,
+                        $"Radius {cylinder.Radius:G5} · Height {cylinder.Height:G5} (read-only)"))),
+                Group("model/features/coordinate-systems", "Coordinate Systems", mesh.CoordinateSystems.Values.Select(system =>
+                    Item("model/features/coordinate-systems", "coordinate-system", system,
+                        $"{system.Type} @ ({system.X1.Value:G6}, {system.Y1.Value:G6}, {system.Z1.Value:G6})",
+                        editor: "coordinate-system")), "coordinate-system")
             ]),
-            Group("analyses", "Analyses", [])
+            Group("model/materials", "Materials", model.Materials.Values.Select(material =>
+                Item("model/materials", "material", material,
+                    (material.TemperatureDependent ? "T-dep · " : "") + string.Join(", ", material.Properties.Select(p => p.GetType().Name)),
+                    !material.TemperatureDependent && material.Properties.OfType<Elastic>().Count() == 1 &&
+                    material.Properties.OfType<Elastic>().Single().YoungsPoissonsTemp.Length == 1 &&
+                    material.Properties.OfType<Density>().Count() <= 1 &&
+                    material.Properties.OfType<Density>().SingleOrDefault()?.DensityTemp.Length is null or 1 ? "material" : "material-thermal")), "material"),
+            Group("model/sections", "Sections", model.Sections.Values.Select(section =>
+                Item("model/sections", "section", section, $"{section.MaterialName} → {section.RegionType}: {section.RegionName}",
+                    section is SolidSection ? "section" : null, RegionKind(section.RegionType), section.RegionName)), "section"),
+            Group("model/constraints", "Constraints", model.Constraints.Values.Select(constraint =>
+                Item("model/constraints", "constraint", constraint, constraint switch
+                {
+                    RigidBody body => $"{body.ReferencePointName} → {body.RegionType}: {body.RegionName}",
+                    SurfaceSpring spring => $"{spring.RegionType}: {spring.RegionName}",
+                    _ => $"{constraint.MasterRegionName} → {constraint.SlaveRegionName}"
+                }, editor: constraint is Tie or RigidBody or SurfaceSpring ? "constraint" : null)), "constraint"),
+            Group("model/contacts", "Contacts", [
+                Group("model/contacts/interactions", "Surface Interactions", model.SurfaceInteractions.Values.Select(interaction =>
+                    Item("model/contacts/interactions", "interaction", interaction,
+                        string.Join(", ", interaction.Properties.Select(p => p.GetType().Name)), editor: "interaction")), "interaction"),
+                Group("model/contacts/pairs", "Contact Pairs", model.ContactPairs.Values.Select(pair =>
+                    Item("model/contacts/pairs", "contact-pair", pair,
+                        $"{pair.MasterRegionName} → {pair.SlaveRegionName}", editor: "contact-pair")), "contact-pair")
+            ]),
+            Group("model/distributions", "Distributions", model.Distributions.Values.Select(distribution =>
+                Item("model/distributions", "distribution", distribution, $"{distribution.GetType().Name} (read-only)"))),
+            Group("model/amplitudes", "Amplitudes", model.Amplitudes.Values.Select(amplitude =>
+                Item("model/amplitudes", "amplitude", amplitude, editor: "amplitude")), "amplitude"),
+            Group("model/initial-conditions", "Initial Conditions", model.InitialConditions.Values.Select(condition =>
+                condition is InitialTemperature it
+                    ? Item("model/initial-conditions", "initial-condition", it,
+                        $"{it.RegionType}: {it.RegionName} · T={it.Temperature.Value:G6}",
+                        editor: "initial-temperature", regionKind: RegionKind(it.RegionType), region: it.RegionName)
+                    : Item("model/initial-conditions", "initial-condition", condition, $"{condition.GetType().Name} (read-only)")), "initial-temperature"),
+            Group("model/steps", "Steps", steps, "step")
+        ]);
+        return [
+            new("model", "model", "Model", null, nameof(FeModel), null, model.Name, null, null, null, null, modelChildren.ToArray()),
+            Group("analyses", "Analyses", analysisNodes ?? [], "analysis-job")
         ];
     }
+
+    private static ModelTreeNode? BuildGeometryBranch(FeModel model, ProjectGeometrySource? geometrySource)
+    {
+        if (geometrySource == null) return null;
+        var topology = geometrySource.Topology;
+        var physicalMap = new Dictionary<(int Dimension, int Tag), string>();
+        if (topology != null)
+            foreach (var g in topology.PhysicalGroups)
+                physicalMap[(g.Dimension, g.Tag)] = g.Name ?? "";
+        var volumeNodes = topology == null ? Array.Empty<ModelTreeNode>() : topology.Entities
+            .Where(e => e.Dimension == 3).OrderBy(e => e.Tag).Select(v =>
+            {
+                string dims = v.Bounds.Length == 6
+                    ? $"{v.Bounds[3] - v.Bounds[0]:G4} × {v.Bounds[4] - v.Bounds[1]:G4} × {v.Bounds[5] - v.Bounds[2]:G4}"
+                    : "";
+                string partName = $"CAD_VOLUME_{v.Tag}";
+                string? matchingPart = model.Mesh.Parts.ContainsKey(partName) ? partName : null;
+                return new ModelTreeNode(
+                    $"model/geometry/volumes/{v.Tag}", "cad-volume", $"Volume {v.Tag}", null, "CadVolume", true,
+                    $"{v.BoundaryTags.Length} faces · {dims}", "cad-volume", null,
+                    matchingPart != null ? "part" : null, matchingPart, []);
+            }).ToArray();
+        var faceNodes = topology == null ? Array.Empty<ModelTreeNode>() : topology.Entities
+            .Where(e => e.Dimension == 2).OrderBy(e => e.Tag).Select(f =>
+            {
+                string? surfaceName = ProjectGeometry.ResolveMeshSurfaceName(model.Mesh, f, physicalMap);
+                string dims = f.Bounds.Length == 6
+                    ? $"{f.Bounds[3] - f.Bounds[0]:G4} × {f.Bounds[4] - f.Bounds[1]:G4} × {f.Bounds[5] - f.Bounds[2]:G4}"
+                    : "";
+                return new ModelTreeNode(
+                    $"model/geometry/faces/{f.Tag}", "cad-face",
+                    surfaceName ?? $"Face {f.Tag}", null, "CadFace", true,
+                    $"CAD tag {f.Tag} · {dims}", "cad-face", null,
+                    surfaceName != null ? "surface" : null, surfaceName, []);
+            }).ToArray();
+        var setupNodes = model.Mesh.MeshSetupItems.Values.Select(item =>
+            new ModelTreeNode(
+                "model/geometry/mesh-setup/" + Uri.EscapeDataString(item.Name), "mesh-setup", item.Name, null,
+                item.GetType().Name, item.Active, MeshSetupDetails(item), "mesh-setup", null, null, null, [])).ToArray();
+        string ext = Path.GetExtension(geometrySource.FileName).TrimStart('.').ToUpperInvariant();
+        var sourceNode = new ModelTreeNode("model/geometry/source", "cad-source", geometrySource.FileName, null,
+            "CadSource", true, $"{ext} · {geometrySource.Data.LongLength:N0} bytes", "cad-source", null, null, null, []);
+        var children = new List<ModelTreeNode>
+        {
+            sourceNode,
+            new("model/geometry/volumes", "collection", "CAD Volumes", null, "", null, $"{volumeNodes.Length} items", null, "geometry", null, null, volumeNodes),
+            new("model/geometry/faces", "collection", "CAD Faces", null, "", null, $"{faceNodes.Length} items", null, "geometry", null, null, faceNodes),
+            new("model/geometry/mesh-setup", "collection", "Mesh Setup", null, "", null, $"{setupNodes.Length} items", null, "mesh-setup", null, null, setupNodes)
+        };
+        return new("model/geometry", "collection", "Geometry", null, "", null,
+            $"{ext} · {volumeNodes.Length} vol · {faceNodes.Length} faces", null, "geometry", null, null, children.ToArray());
+    }
+
+    private static string MeshSetupDetails(MeshSetupItem item) => item switch
+    {
+        MeshingParameters p => $"Max {p.MaxH:G5}" + (p.MinH > 0 ? $" · Min {p.MinH:G5}" : "") + (p.SecondOrder ? " · 2nd order" : " · 1st order"),
+        TetrahedralGmsh t => $"{t.AlgorithmMesh3D}" + (t.OptimizeFirstOrderSolid != CaeMesh.Meshing.GmshOptimizeFirstOrderSolidEnum.None ? " · Optimize" : ""),
+        BoxMeshSize b => $"Size {b.MeshSize:G5} · [{b.XMin:G4}..{b.XMax:G4}]",
+        CadFaceMeshSize f => $"Face {f.FaceTag} · Size {f.MeshSize:G5} · Dist {f.TransitionDistance:G5}",
+        _ => item.GetType().Name
+    };
 
     /// <summary>Resolve identities against the current model, never trust client-provided membership.</summary>
     public static ModelTreeSelection Select(string path, string key) => Select(StaticProjectArchive.Open(path).Model, key);
@@ -138,7 +261,7 @@ public static class ProjectModelTree
     {
         static IEnumerable<ModelTreeNode> Walk(IEnumerable<ModelTreeNode> nodes) =>
             nodes.SelectMany(node => new[] { node }.Concat(Walk(node.Children)));
-        var node = Walk(Build(meshModel)).SingleOrDefault(node => node.Key == key)
+        var node = Walk(Build(meshModel, null, null)).SingleOrDefault(node => node.Key == key)
             ?? throw new ArgumentException("The selected model object no longer exists.");
         var mesh = meshModel.Mesh;
         var faces = new List<ProjectElementFace>();
@@ -167,6 +290,87 @@ public static class ProjectModelTree
         else throw new NotSupportedException("This object has no supported mesh region to preview.");
         if (nodes.Length > 10000) throw new NotSupportedException("Region preview supports at most 10000 nodes. The complete region remains in the model.");
         return new(nodes.Distinct().Order().ToArray(), faces.Distinct().ToArray());
+    }
+
+    /// <summary>High-capacity renderer highlight membership for tree items (filled faces, elements or nodes).</summary>
+    public static ModelTreeHighlight Highlight(FeModel meshModel, string key) => Highlight(meshModel, null, key);
+
+    public static ModelTreeHighlight Highlight(ReopenedStaticProject project, string key) => Highlight(project.Model, project.GeometrySource, key);
+
+    private static ModelTreeHighlight Highlight(FeModel meshModel, ProjectGeometrySource? geometrySource, string key)
+    {
+        static IEnumerable<ModelTreeNode> Walk(IEnumerable<ModelTreeNode> nodes) =>
+            nodes.SelectMany(node => new[] { node }.Concat(Walk(node.Children)));
+        var node = Walk(Build(meshModel, geometrySource, null)).SingleOrDefault(node => node.Key == key)
+            ?? throw new ArgumentException("The selected model object no longer exists.");
+        var mesh = meshModel.Mesh;
+        const int limit = ProjectMeshNodeSelection.MaximumNodes;
+        if (node.RegionKind == "surface")
+        {
+            var surface = mesh.Surfaces[node.Region!];
+            if (surface.Type == FeSurfaceType.Element && surface.ElementFaces != null)
+            {
+                var faceNodes = new List<int[]>();
+                var nodeIds = new HashSet<int>();
+                bool truncated = false;
+                foreach (var entry in surface.ElementFaces)
+                {
+                    foreach (int elementId in ElementIds(mesh, mesh.ElementSets[entry.Value]))
+                    {
+                        if (faceNodes.Count >= limit) { truncated = true; break; }
+                        int[] fn = mesh.Elements[elementId].GetNodeIdsFromFaceName(entry.Key);
+                        faceNodes.Add(fn);
+                        if (nodeIds.Count < limit)
+                            foreach (int nid in fn) nodeIds.Add(nid);
+                    }
+                    if (truncated) break;
+                }
+                string? notice = truncated
+                    ? $"Preview limited to {limit:N0} faces; the complete surface remains in the model."
+                    : null;
+                return new("surface", nodeIds.Order().Take(limit).ToArray(), [], faceNodes.ToArray(), truncated, notice);
+            }
+            int[] rawSurfaceNodes = mesh.NodeSets[surface.NodeSetName].Labels;
+            bool nsTruncated = rawSurfaceNodes.Length > limit;
+            return new("node", rawSurfaceNodes.Distinct().Order().Take(limit).ToArray(), [], [], nsTruncated,
+                nsTruncated ? $"Preview limited to {limit:N0} nodes; the complete surface remains in the model." : null);
+        }
+        if (node.RegionKind is "part" or "element-set")
+        {
+            int[] rawElements = node.RegionKind == "part"
+                ? mesh.Parts[node.Region!].Labels
+                : ElementIds(mesh, mesh.ElementSets[node.Region!]);
+            bool truncated = rawElements.Length > limit;
+            int[] elements = rawElements.Distinct().Order().Take(limit).ToArray();
+            int[] nodes = elements.SelectMany(id => mesh.Elements[id].NodeIds).Distinct().Order().Take(limit).ToArray();
+            string? notice = truncated
+                ? $"Preview limited to {limit:N0} elements; the complete region remains in the model."
+                : null;
+            return new("element", nodes, elements, [], truncated, notice);
+        }
+        if (node.RegionKind == "node-set")
+        {
+            int[] rawNodes = mesh.NodeSets[node.Region!].Labels;
+            bool truncated = rawNodes.Length > limit;
+            string? notice = truncated
+                ? $"Preview limited to {limit:N0} nodes; the complete node set remains in the model."
+                : null;
+            return new("node", rawNodes.Distinct().Order().Take(limit).ToArray(), [], [], truncated, notice);
+        }
+        throw new NotSupportedException("This object has no supported mesh region to preview.");
+    }
+
+    private static string SurfaceDetails(FeMesh mesh, FeSurface surface)
+    {
+        if (surface.Type == FeSurfaceType.Element && surface.ElementFaces != null)
+        {
+            int count = surface.ElementFaces.Values.Sum(setName =>
+                mesh.ElementSets.TryGetValue(setName, out var set) ? ElementIds(mesh, set).Length : 0);
+            return $"Element · {count} {(count == 1 ? "face" : "faces")}";
+        }
+        int nodes = surface.NodeSetName != null && mesh.NodeSets.TryGetValue(surface.NodeSetName, out var ns)
+            ? ns.Labels.Length : 0;
+        return $"Node · {nodes} {(nodes == 1 ? "node" : "nodes")}";
     }
 
     private static int[] ElementIds(FeMesh mesh, FeElementSet set) => set.CreatedFromParts

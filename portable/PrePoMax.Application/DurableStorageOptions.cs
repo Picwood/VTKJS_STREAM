@@ -12,20 +12,20 @@ public sealed record DurableStorageOptions
     public bool RequireAuthentication { get; init; }
     public bool IsolateResultCaches { get; init; }
     public TimeSpan SessionLifetime { get; init; } = TimeSpan.FromHours(8);
-    public TimeSpan OperationTimeout { get; init; } = TimeSpan.FromSeconds(120);
+    public TimeSpan OperationTimeout { get; init; } = TimeSpan.FromSeconds(300);
     public int MaxActiveSessions { get; init; } = 8;
     public int MaxOwners { get; init; } = 128;
     public int MaxProjectsPerOwner { get; init; } = 16;
     public int MaxActiveRenderers { get; init; } = 8;
     public int HistoryLimit { get; init; } = 21;
     public int MaxCompletedCommands { get; init; } = 4096;
-    public long MaxOrdinaryUploadBytes { get; init; } = 64L * 1024 * 1024;
+    public long MaxOrdinaryUploadBytes { get; init; } = 512L * 1024 * 1024;
     public long MaxArchiveUploadBytes { get; init; } = 1024L * 1024 * 1024;
     public long MaxExpandedArchiveBytes { get; init; } = Persistence.AnalysisArchive.MaxPayloadBytes + 16384;
-    public long MaxEditableArchiveBytes { get; init; } = 64L * 1024 * 1024;
-    public long MaxEditableExpandedBytes { get; init; } = 128L * 1024 * 1024;
-    public long MaxOwnerDiskBytes { get; init; } = 2L * 1024 * 1024 * 1024;
-    public long MaxTotalDiskBytes { get; init; } = 16L * 1024 * 1024 * 1024;
+    public long MaxEditableArchiveBytes { get; init; } = 512L * 1024 * 1024;
+    public long MaxEditableExpandedBytes { get; init; } = 1024L * 1024 * 1024;
+    public long MaxOwnerDiskBytes { get; init; } = 8L * 1024 * 1024 * 1024;
+    public long MaxTotalDiskBytes { get; init; } = 32L * 1024 * 1024 * 1024;
 
     public static string DefaultRoot()
     {
@@ -60,11 +60,11 @@ public sealed record DurableStorageOptions
             return value;
         }
 
-        long maxOrdinary = Long(get, "PREPOMAX_WEB_MAX_UPLOAD_BYTES", 64L * 1024 * 1024, 1024, 2L * 1024 * 1024 * 1024);
+        long maxOrdinary = Long(get, "PREPOMAX_WEB_MAX_UPLOAD_BYTES", 512L * 1024 * 1024, 1024, 2L * 1024 * 1024 * 1024);
         long maxArchive = Long(get, "PREPOMAX_WEB_MAX_ARCHIVE_UPLOAD_BYTES", 1024L * 1024 * 1024, 1024, 4L * 1024 * 1024 * 1024);
         long maxExpanded = Long(get, "PREPOMAX_WEB_MAX_EXPANDED_BYTES", Persistence.AnalysisArchive.MaxPayloadBytes + 16384, 1024, 4L * 1024 * 1024 * 1024);
-        long maxOwnerDisk = Long(get, "PREPOMAX_WEB_MAX_OWNER_DISK_BYTES", 2L * 1024 * 1024 * 1024, 4096, 64L * 1024 * 1024 * 1024);
-        long maxTotalDisk = Long(get, "PREPOMAX_WEB_MAX_TOTAL_DISK_BYTES", Math.Max(maxOwnerDisk, 16L * 1024 * 1024 * 1024), maxOwnerDisk, 256L * 1024 * 1024 * 1024);
+        long maxOwnerDisk = Long(get, "PREPOMAX_WEB_MAX_OWNER_DISK_BYTES", 8L * 1024 * 1024 * 1024, 4096, 64L * 1024 * 1024 * 1024);
+        long maxTotalDisk = Long(get, "PREPOMAX_WEB_MAX_TOTAL_DISK_BYTES", Math.Max(maxOwnerDisk, 32L * 1024 * 1024 * 1024), maxOwnerDisk, 256L * 1024 * 1024 * 1024);
         int maxSessions = Int(get, "PREPOMAX_WEB_MAX_WORKSPACES", Int(get, "PREPOMAX_WEB_MAX_SESSIONS", 8, 1, 1024), 1, 1024);
 
         var options = new DurableStorageOptions
@@ -73,7 +73,7 @@ public sealed record DurableStorageOptions
             RequireAuthentication = Bool(get, "PREPOMAX_WEB_REQUIRE_AUTH", false),
             IsolateResultCaches = Bool(get, "PREPOMAX_WEB_ISOLATE_RESULT_CACHE", false),
             SessionLifetime = TimeSpan.FromSeconds(Int(get, "PREPOMAX_WEB_SESSION_TTL_SECONDS", 8 * 3600, 1, 30 * 24 * 3600)),
-            OperationTimeout = TimeSpan.FromSeconds(Int(get, "PREPOMAX_WEB_OPERATION_TIMEOUT_SECONDS", 120, 1, 3600)),
+            OperationTimeout = TimeSpan.FromSeconds(Int(get, "PREPOMAX_WEB_OPERATION_TIMEOUT_SECONDS", 300, 1, 3600)),
             MaxActiveSessions = maxSessions,
             MaxOwners = Int(get, "PREPOMAX_WEB_MAX_OWNERS", Math.Max(128, maxSessions * 4), 1, 100_000),
             MaxProjectsPerOwner = Int(get, "PREPOMAX_WEB_MAX_PROJECTS_PER_OWNER", 16, 1, 1000),
@@ -83,8 +83,8 @@ public sealed record DurableStorageOptions
             MaxOrdinaryUploadBytes = maxOrdinary,
             MaxArchiveUploadBytes = maxArchive,
             MaxExpandedArchiveBytes = maxExpanded,
-            MaxEditableArchiveBytes = Math.Min(maxOrdinary, 64L * 1024 * 1024),
-            MaxEditableExpandedBytes = Math.Min(maxExpanded, 128L * 1024 * 1024),
+            MaxEditableArchiveBytes = Math.Min(maxOrdinary, 512L * 1024 * 1024),
+            MaxEditableExpandedBytes = Math.Min(maxExpanded, 1024L * 1024 * 1024),
             MaxOwnerDiskBytes = maxOwnerDisk,
             MaxTotalDiskBytes = maxTotalDisk,
         };

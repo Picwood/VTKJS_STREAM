@@ -41,7 +41,7 @@ public static class StaticProjectArchive
         byte[] nodeSets = ProjectNodeSetIdentities.Serialize(nodeSetIdentities ?? ProjectNodeSetIdentities.Reconcile(model, []), model);
         byte[] elementSets = ProjectElementSetIdentities.Serialize(elementSetIdentities ?? ProjectElementSetIdentities.Reconcile(model, []), model);
         byte[] surfaces = ProjectSurfaceIdentities.Serialize(surfaceIdentities ?? ProjectSurfaceIdentities.Reconcile(model, []), model);
-        byte[] input = Encoding.UTF8.GetBytes(CalculixFileWriter.GetInputText(model, ConvertPyramidsToEnum.Wedges));
+        byte[] input = Encoding.UTF8.GetBytes(StaticModelMetadata.ExportInput(model));
         AnalysisArchive.Save(path, new AnalysisSnapshot(model.Name, input, frd, dat, archive.Metadata, archive.Mesh,
             binaryResults, geometrySource?.Data, geometrySource?.FileName,
             geometrySource?.Topology is { } topology ? CadTopologyCodec.Serialize(topology, geometrySource.Data) : null, identities, sections, nodeSets, elementSets, surfaces));
@@ -52,7 +52,7 @@ public static class StaticProjectArchive
         var snapshot = AnalysisArchive.Open(path);
         if (snapshot.ModelMetadata == null) throw new InvalidDataException("Archive contains no editable model metadata.");
         var model = StaticModelMetadata.Deserialize(snapshot.ModelMetadata, snapshot.ModelMesh);
-        string generated = CalculixFileWriter.GetInputText(model, ConvertPyramidsToEnum.Wedges);
+        string generated = StaticModelMetadata.ExportInput(model);
         if (snapshot.Name != model.Name || StaticModelMetadata.CanonicalInput(generated) != StaticModelMetadata.CanonicalInput(new UTF8Encoding(false, true).GetString(snapshot.Input)))
             throw new InvalidDataException("Editable metadata does not match archived solver input.");
         ProjectGeometrySource? geometry = snapshot.GeometrySource == null ? null :

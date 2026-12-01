@@ -53,8 +53,10 @@ public static class ProjectCentrifugal
             step.Loads.Keys.Any(existing => existing.Equals(name, StringComparison.OrdinalIgnoreCase)) || targets.Length != 1)
             throw new NotSupportedException("Choose an existing step, one density-backed 3D solid region and a unique load name.");
         var target = targets[0];
-        step.AddLoad(new CentrifLoad(name.Trim(), target.Region, target.Type, [x, y, z], [n1, n2, n3],
-            rotationalSpeed, false, false, false, 0));
+        var created = new CentrifLoad(name.Trim(), target.Region, target.Type, [x, y, z], [n1, n2, n3],
+            rotationalSpeed, false, false, false, 0);
+        if (!step.AddLoad(created))
+            throw new NotSupportedException($"Step '{step.Name}' ({step.GetType().Name}) does not support centrifugal loads.");
         ProjectEdits.SaveNew(destination, project);
     }
 
@@ -90,8 +92,8 @@ public static class ProjectCentrifugal
     private static (string Region, RegionTypeEnum Type)[] Targets(FeModel model) => model.Sections.Values
         .OfType<SolidSection>()
         .Where(section => model.Materials.TryGetValue(section.MaterialName, out var material) &&
-            material.Properties.OfType<Density>().SingleOrDefault()?.DensityTemp is { Length: 1 } density &&
-            double.IsFinite(density[0][0].Value) && density[0][0].Value > 0)
+            material.Properties.OfType<Density>().SingleOrDefault()?.DensityTemp is { Length: >= 1 } density &&
+            density.All(row => double.IsFinite(row[0].Value) && row[0].Value > 0))
         .Where(section => section.RegionType switch
         {
             RegionTypeEnum.ElementSetName => model.Mesh.ElementSets.TryGetValue(section.RegionName, out var set) && set.Labels.Length > 0,

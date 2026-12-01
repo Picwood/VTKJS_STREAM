@@ -27,7 +27,7 @@ public static class ProjectSteps
 
     public static StepEditorData Read(FeModel model)
     {
-        var steps = model.StepCollection.StepsList.OfType<StaticStep>()
+        var steps = model.StepCollection.StepsList.Where(step => step.GetType() == typeof(StaticStep)).Cast<StaticStep>()
             .Select(step => new StaticStepSummary(step.Name, step.Active, step.Nlgeom,
                 step.IncrementationType.ToString(), step.TimePeriod, step.InitialTimeIncrement, step.MinTimeIncrement,
                 step.MaxTimeIncrement, step.MaxIncrements, step.BoundaryConditions.Count, step.Loads.Count,
@@ -132,7 +132,7 @@ public static class ProjectSteps
     }
 
     private static StaticStep Find(ReopenedStaticProject project, string name) =>
-        project.Model.StepCollection.StepsList.OfType<StaticStep>().SingleOrDefault(step => step.Name == name)
+        project.Model.StepCollection.StepsList.Where(step => step.GetType() == typeof(StaticStep)).Cast<StaticStep>().SingleOrDefault(step => step.Name == name)
         ?? throw new ArgumentException("Select an existing static step.");
 
     private static void Unique(ReopenedStaticProject project, string name, StaticStep? except = null)

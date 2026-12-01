@@ -5,10 +5,10 @@ using PrePoMax.Persistence;
 
 namespace PrePoMax.Application;
 
-/// <summary>Bounded ASCII Gmsh MSH 2.2 volume reader with CAD-region reconstruction.</summary>
+/// <summary>Bounded ASCII Gmsh MSH 2.2 volume reader with CAD-region reconstruction for tetrahedra, hexahedra and parabolic wedges.</summary>
 internal static class GmshMsh2Reader
 {
-    private sealed record ElementRecord(int Id, int Physical, int Entity, int[] Nodes);
+    private sealed record ElementRecord(int Id, int Type, int Physical, int Entity, int[] Nodes);
 
     internal static FeMesh Read(string path, ProjectCadTopology? topology = null)
     {
@@ -16,8 +16,8 @@ internal static class GmshMsh2Reader
         string[] lines = File.ReadAllLines(path);
         var physicalNames = new Dictionary<(int Dimension, int Tag), string>();
         var nodes = new Dictionary<int, FeNode>();
-        var triangles = new List<ElementRecord>();
-        var tetrahedra = new List<ElementRecord>();
+        var surfaceFaces = new List<ElementRecord>();
+        var solids = new List<ElementRecord>();
         var elementIds = new HashSet<int>();
         bool meshFormat = false, nodeSection = false, elementSection = false;
         int index = 0;
@@ -96,8 +96,12 @@ internal static class GmshMsh2Reader
                     int id = Positive(fields[0], "Invalid MSH element ID.");
                     int type = Positive(fields[1], "Invalid MSH element type.");
                     int tagCount = Count(fields[2], 16, "Invalid MSH element tag count.");
-                    int width = type switch { 1 => 2, 2 => 3, 4 => 4, 8 => 3, 9 => 6, 11 => 10, 15 => 1,
-                        _ => throw new NotSupportedException("Supported MSH element types are point, line, triangle and linear/quadratic tetrahedron.") };
+                    int width = type switch
+                    {
+                        1 => 2, 2 => 3, 3 => 4, 4 => 4, 5 => 8,
+                        8 => 3, 9 => 6, 11 => 10, 15 => 1, 16 => 8, 17 => 20, 18 => 15,
+                        _ => throw new NotSupportedException("Supported MSH element types are point, line, linear/quadratic triangle and quad, linear/quadratic tetrahedron and hexahedron, and quadratic wedge.")
+                    };
                     if (tagCount < 2 || fields.Length != 3 + tagCount + width)
                         throw new InvalidDataException("MSH elements require physical and geometrical entity tags.");
                     if (!elementIds.Add(id)) throw new InvalidDataException("Duplicate MSH element ID.");
@@ -106,7 +110,7 @@ internal static class GmshMsh2Reader
                     int entity = Positive(fields[4], "Invalid MSH geometrical entity tag.");
                     if (cadEntities != null)
                     {
-                        int dimension = type switch { 15 => 0, 1 or 8 => 1, 2 or 9 => 2, _ => 3 };
+                        int dimension = type switch { 15 => 0, 1 or 8 => 1, 2 or 3 or 9 or 16 => 2, _ => 3 };
                         if (!cadEntities.TryGetValue((dimension, entity), out var cadEntity) ||
                             physical != 0 && !cadEntity.PhysicalTags.Contains(physical) ||
                             physical == 0 && cadEntity.PhysicalTags.Length != 0)
@@ -115,8 +119,8 @@ internal static class GmshMsh2Reader
                     int[] connectivity = fields.Skip(3 + tagCount).Select(value => Positive(value, "Invalid MSH connectivity.")).ToArray();
                     if (connectivity.Distinct().Count() != connectivity.Length || connectivity.Any(node => !nodes.ContainsKey(node)))
                         throw new InvalidDataException("MSH element contains a repeated or unknown node.");
-                    if (type is 2 or 9) triangles.Add(new(id, physical, entity, connectivity));
-                    else if (type is 4 or 11) tetrahedra.Add(new(id, physical, entity, connectivity));
+                    if (type is 2 or 3 or 9 or 16) surfaceFaces.Add(new(id, type, physical, entity, connectivity));
+                    else if (type is 4 or 5 or 11 or 17 or 18) solids.Add(new(id, type, physical, entity, connectivity));
                 }
                 if (Next("Missing element-section terminator.") != "$EndElements")
                     throw new InvalidDataException("Invalid element-section terminator.");
@@ -125,55 +129,118 @@ internal static class GmshMsh2Reader
             else throw new NotSupportedException("Unsupported MSH section: " + section);
         }
 
-        if (!meshFormat || !nodeSection || !elementSection || tetrahedra.Count == 0 || tetrahedra.Count > 100000 || triangles.Count > 100000)
-            throw new InvalidDataException("Require a complete bounded tetrahedral MSH 2.2 mesh.");
+        if (!meshFormat || !nodeSection || !elementSection || solids.Count == 0 || solids.Count > 100000 || surfaceFaces.Count > 100000)
+            throw new InvalidDataException("Require a complete bounded 3D solid MSH 2.2 mesh.");
 
-        var entityPartIds = tetrahedra.Select(element => element.Entity).Distinct().Order().Select((entity, part) => (entity, part: part + 1))
+        var entityPartIds = solids.Select(element => element.Entity).Distinct().Order().Select((entity, part) => (entity, part: part + 1))
             .ToDictionary(item => item.entity, item => item.part);
         var elements = new Dictionary<int, FeElement>();
-        foreach (var record in tetrahedra)
+        foreach (var record in solids)
         {
-            int[] ids = record.Nodes.ToArray();
+            int partId = entityPartIds[record.Entity];
+            elements.Add(record.Id, ConvertSolidElement(record, partId, nodes));
+        }
+
+        var mesh = new FeMesh(nodes, elements, MeshRepresentation.Mesh);
+        AddVolumeRegions(mesh, solids, entityPartIds, physicalNames);
+        AddSurfaceRegions(mesh, surfaceFaces, physicalNames);
+        return mesh;
+    }
+
+    private static FeElement ConvertSolidElement(ElementRecord record, int partId, Dictionary<int, FeNode> nodes)
+    {
+        int[] g = record.Nodes;
+        if (record.Type is 4 or 11)
+        {
+            int[] ids = g.ToArray();
             var corners = new LinearTetraElement(record.Id, ids.Take(4).ToArray());
             double volume = corners.GetVolume(nodes);
             if (!double.IsFinite(volume) || volume <= 0)
                 throw new InvalidDataException("MSH contains a degenerate or inverted tetrahedron.");
-            if (ids.Length == 10)
+            if (record.Type == 11)
             {
                 // Gmsh and CalculiX differ in their last two midside nodes.
                 (ids[8], ids[9]) = (ids[9], ids[8]);
-                (int A, int B)[] edges = [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)];
-                for (int edge = 0; edge < edges.Length; edge++)
-                {
-                    var a = nodes[ids[edges[edge].A]].Coor;
-                    var b = nodes[ids[edges[edge].B]].Coor;
-                    var middle = nodes[ids[edge + 4]].Coor;
-                    double scale = a.Zip(b, (x, y) => Math.Abs(x - y)).Max();
-                    for (int axis = 0; axis < 3; axis++)
-                        if (Math.Abs(middle[axis] - (a[axis] / 2 + b[axis] / 2)) >
-                            1e-8 * scale + 1e-14 * Math.Max(Math.Abs(a[axis]), Math.Abs(b[axis])))
-                            throw new NotSupportedException("Require straight-sided quadratic tetrahedra with midpoint edge nodes.");
-                }
+                ValidateStraightMidpoints(nodes, ids, 4, [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)],
+                    "Require straight-sided quadratic tetrahedra with midpoint edge nodes.");
+                return new ParabolicTetraElement(record.Id, partId, ids);
             }
-            elements.Add(record.Id, ids.Length == 10
-                ? new ParabolicTetraElement(record.Id, entityPartIds[record.Entity], ids)
-                : new LinearTetraElement(record.Id, entityPartIds[record.Entity], ids));
+            return new LinearTetraElement(record.Id, partId, ids);
         }
-
-        var mesh = new FeMesh(nodes, elements, MeshRepresentation.Mesh);
-        AddVolumeRegions(mesh, tetrahedra, entityPartIds, physicalNames);
-        AddSurfaceRegions(mesh, triangles, physicalNames);
-        return mesh;
+        if (record.Type == 5)
+        {
+            int[] ids = g.ToArray();
+            var hexa = new LinearHexaElement(record.Id, partId, ids);
+            double volume = hexa.GetVolume(nodes);
+            if (!double.IsFinite(volume) || volume <= 0)
+                throw new InvalidDataException("MSH contains a degenerate or inverted hexahedron.");
+            return hexa;
+        }
+        if (record.Type == 17)
+        {
+            // Inverse of ParabolicHexaElement.GetGmshNodeIds()
+            int[] ids =
+            [
+                g[0], g[1], g[2], g[3], g[4], g[5], g[6], g[7],
+                g[8], g[11], g[13], g[9],
+                g[16], g[18], g[19], g[17],
+                g[10], g[12], g[14], g[15]
+            ];
+            var corners = new LinearHexaElement(record.Id, ids.Take(8).ToArray());
+            double volume = corners.GetVolume(nodes);
+            if (!double.IsFinite(volume) || volume <= 0)
+                throw new InvalidDataException("MSH contains a degenerate or inverted quadratic hexahedron.");
+            ValidateStraightMidpoints(nodes, ids, 8,
+                [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)],
+                "Require straight-sided quadratic hexahedra with midpoint edge nodes.");
+            return new ParabolicHexaElement(record.Id, partId, ids);
+        }
+        if (record.Type == 18)
+        {
+            // Inverse of ParabolicWedgeElement.GetGmshNodeIds()
+            int[] ids =
+            [
+                g[0], g[1], g[2], g[3], g[4], g[5],
+                g[6], g[9], g[7],
+                g[12], g[14], g[13],
+                g[8], g[10], g[11]
+            ];
+            var corners = new LinearWedgeElement(record.Id, ids.Take(6).ToArray());
+            double volume = corners.GetVolume(nodes);
+            if (!double.IsFinite(volume) || volume <= 0)
+                throw new InvalidDataException("MSH contains a degenerate or inverted quadratic wedge.");
+            ValidateStraightMidpoints(nodes, ids, 6,
+                [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3), (0, 3), (1, 4), (2, 5)],
+                "Require straight-sided quadratic wedges with midpoint edge nodes.");
+            return new ParabolicWedgeElement(record.Id, partId, ids);
+        }
+        throw new NotSupportedException("Unsupported MSH solid element type: " + record.Type);
     }
 
-    private static void AddVolumeRegions(FeMesh mesh, List<ElementRecord> tetrahedra,
+    private static void ValidateStraightMidpoints(Dictionary<int, FeNode> nodes, int[] ids, int midOffset,
+                                                  (int A, int B)[] edges, string message)
+    {
+        for (int edge = 0; edge < edges.Length; edge++)
+        {
+            var a = nodes[ids[edges[edge].A]].Coor;
+            var b = nodes[ids[edges[edge].B]].Coor;
+            var middle = nodes[ids[edge + midOffset]].Coor;
+            double scale = a.Zip(b, (x, y) => Math.Abs(x - y)).Max();
+            for (int axis = 0; axis < 3; axis++)
+                if (Math.Abs(middle[axis] - (a[axis] / 2 + b[axis] / 2)) >
+                    1e-8 * scale + 1e-14 * Math.Max(Math.Abs(a[axis]), Math.Abs(b[axis])))
+                    throw new NotSupportedException(message);
+        }
+    }
+
+    private static void AddVolumeRegions(FeMesh mesh, List<ElementRecord> solids,
                                          Dictionary<int, int> entityPartIds,
                                          Dictionary<(int Dimension, int Tag), string> physicalNames)
     {
         var usedPartNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entity in entityPartIds.OrderBy(item => item.Value))
         {
-            var records = tetrahedra.Where(element => element.Entity == entity.Key).ToArray();
+            var records = solids.Where(element => element.Entity == entity.Key).ToArray();
             string candidate = RegionName(3, records.Select(element => element.Physical).FirstOrDefault(tag => tag > 0),
                                           entity.Key, "CAD_VOLUME", physicalNames);
             string name = Unique(candidate, usedPartNames);
@@ -184,7 +251,7 @@ internal static class GmshMsh2Reader
         }
 
         var usedSetNames = new HashSet<string>(mesh.ElementSets.Keys, StringComparer.OrdinalIgnoreCase);
-        foreach (var group in tetrahedra.GroupBy(element => RegionKey(element.Physical, element.Entity)).OrderBy(group => group.Key))
+        foreach (var group in solids.GroupBy(element => RegionKey(element.Physical, element.Entity)).OrderBy(group => group.Key))
         {
             ElementRecord first = group.First();
             string name = Unique(RegionName(3, first.Physical, first.Entity, "CAD_VOLUME", physicalNames), usedSetNames);
@@ -192,13 +259,21 @@ internal static class GmshMsh2Reader
         }
     }
 
-    private static void AddSurfaceRegions(FeMesh mesh, List<ElementRecord> triangles,
+    private static FeFaceName[] ElementFaceNames(FeElement element) => element switch
+    {
+        LinearTetraElement or ParabolicTetraElement => [FeFaceName.S1, FeFaceName.S2, FeFaceName.S3, FeFaceName.S4],
+        ParabolicWedgeElement => [FeFaceName.S1, FeFaceName.S2, FeFaceName.S3, FeFaceName.S4, FeFaceName.S5],
+        LinearHexaElement or ParabolicHexaElement => [FeFaceName.S1, FeFaceName.S2, FeFaceName.S3, FeFaceName.S4, FeFaceName.S5, FeFaceName.S6],
+        _ => []
+    };
+
+    private static void AddSurfaceRegions(FeMesh mesh, List<ElementRecord> surfaceFaces,
                                           Dictionary<(int Dimension, int Tag), string> physicalNames)
     {
         var owners = new Dictionary<string, List<(int Element, FeFaceName Face)>>();
         foreach (FeElement element in mesh.Elements.Values)
         {
-            foreach (FeFaceName face in new[] { FeFaceName.S1, FeFaceName.S2, FeFaceName.S3, FeFaceName.S4 })
+            foreach (FeFaceName face in ElementFaceNames(element))
             {
                 int[] ids = element.GetNodeIdsFromFaceName(face).Order().ToArray();
                 string key = string.Join(",", ids);
@@ -210,16 +285,16 @@ internal static class GmshMsh2Reader
         var usedSurfaceNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var usedSetNames = new HashSet<string>(mesh.ElementSets.Keys, StringComparer.OrdinalIgnoreCase);
         int surfaceIndex = 0;
-        foreach (var group in triangles.GroupBy(element => RegionKey(element.Physical, element.Entity)).OrderBy(group => group.Key))
+        foreach (var group in surfaceFaces.GroupBy(element => RegionKey(element.Physical, element.Entity)).OrderBy(group => group.Key))
         {
             ElementRecord first = group.First();
             string surfaceName = Unique(RegionName(2, first.Physical, first.Entity, "CAD_FACE", physicalNames), usedSurfaceNames);
             var resolved = new HashSet<(int Element, FeFaceName Face)>();
-            foreach (ElementRecord triangle in group)
+            foreach (ElementRecord faceRecord in group)
             {
-                int[] ids = triangle.Nodes.Order().ToArray();
+                int[] ids = faceRecord.Nodes.Order().ToArray();
                 if (!owners.TryGetValue(string.Join(",", ids), out var faces) || faces.Count is < 1 or > 2)
-                    throw new InvalidDataException("A Gmsh surface triangle does not match the tetrahedral boundary or interface.");
+                    throw new InvalidDataException("A Gmsh surface face does not match the solid boundary or interface.");
                 resolved.UnionWith(faces);
             }
             var surface = new FeSurface(surfaceName) { SurfaceFaceTypes = FeSurfaceFaceTypes.SolidFaces };
