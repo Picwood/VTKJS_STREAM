@@ -44,6 +44,7 @@ export interface StaticAuthoringState {
   nodeSets?: { id: string; name: string; nodes: number }[];
   surfaces?: { id: string; name: string; type: string; faces: number }[];
   steps?: { name: string }[];
+  analysisSteps?: { name: string; supportsMechanicalBCs: boolean; supportsMechanicalLoads: boolean }[];
   supports?: { step: string; name: string; active: boolean }[];
   forces?: { step: string; name: string; kind: string; region: string; f1: number; f2: number; f3: number; active?: boolean }[];
   pressures?: PressureLoadView[];
@@ -171,7 +172,10 @@ export function renderStaticAuthoringEditor(
   selected: ActionTreeNode | undefined,
   applyButton: HTMLButtonElement,
 ): void {
-  const steps = (state.steps ?? []).map(s => s.name);
+  const steps = (kind.startsWith('boundary-')
+    ? (state.analysisSteps?.filter(s => s.supportsMechanicalBCs) ?? state.steps ?? [])
+    : (state.analysisSteps?.filter(s => s.supportsMechanicalLoads) ?? state.steps ?? [])
+  ).map(s => s.name);
   const surfaceNames = (state.surfaces ?? []).map(s => s.name);
   const elementSurfaces = state.pressureSurfaces ?? (state.surfaces ?? []).filter(s => s.type === 'Element').map(s => s.name);
   const nodeSets = (state.nodeSets ?? []).filter(n => n.nodes > 0).map(n => n.name);

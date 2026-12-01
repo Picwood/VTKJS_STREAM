@@ -19,12 +19,18 @@ function node(partial: Partial<ActionTreeNode>): ActionTreeNode {
 describe('treeActions', () => {
   it('maps creatable collections to contextual create actions', () => {
     expect(collectionActions(node({ kind: 'collection', creator: 'material' })).map(a => a.action)).toEqual(['material-add']);
-    expect(collectionActions(node({ kind: 'collection', creator: 'boundary' })).map(a => a.action)).toEqual(['boundary-add', 'support-add']);
+    expect(collectionActions(node({ kind: 'collection', creator: 'boundary' })).map(a => a.action)).toEqual(['boundary-add', 'support-add', 'temp-bc-add']);
+    expect(collectionActions(node({ kind: 'collection', creator: 'temperature-bc' })).map(a => a.action)).toEqual(['temp-bc-add']);
     expect(collectionActions(node({ kind: 'collection', creator: 'amplitude' })).map(a => a.action)).toEqual(['amplitude-add', 'amplitude-assign']);
     expect(collectionActions(node({ kind: 'collection', creator: 'constraint' })).map(a => a.action)).toEqual(['constraint-tie-add', 'constraint-rigid-add', 'constraint-spring-add']);
     expect(collectionActions(node({ kind: 'collection', creator: 'force' })).map(a => a.action)).toEqual([
-      'force-add', 'traction-add', 'rp-force-add', 'pressure-add', 'gravity-add', 'centrifugal-add',
+      'force-add', 'traction-add', 'rp-force-add', 'pressure-add', 'gravity-add', 'centrifugal-add', 'thermal-load-add',
     ]);
+    expect(collectionActions(node({ kind: 'collection', creator: 'thermal-load' })).map(a => a.action)).toEqual(['thermal-load-add']);
+    expect(collectionActions(node({ kind: 'collection', creator: 'initial-temperature' })).map(a => a.action)).toEqual(['initial-temp-add']);
+    expect(collectionActions(node({ kind: 'collection', creator: 'defined-temperature' })).map(a => a.action)).toEqual(['defined-temp-add']);
+    expect(collectionActions(node({ kind: 'collection', creator: 'step' })).map(a => a.action)).toEqual(['step-add', 'analysis-step-add']);
+    expect(collectionActions(node({ kind: 'collection', creator: 'analysis-job' })).map(a => a.action)).toEqual(['analysis-job-run']);
     expect(collectionActions(node({ kind: 'collection', creator: 'reference-point' })).map(a => a.action)).toEqual(['rp-add']);
     expect(collectionActions(node({ kind: 'collection', creator: 'interaction' })).map(a => a.action)).toEqual(['interaction-add']);
     expect(collectionActions(node({ kind: 'collection', creator: 'contact-pair' })).map(a => a.action)).toEqual(['contact-pair-add']);
@@ -33,12 +39,18 @@ describe('treeActions', () => {
     expect(collectionActions(node({ kind: 'collection', creator: null }))).toEqual([]);
   });
 
-  it('exposes full lifecycle actions for M05 materials, loads, constraints, contacts and outputs', () => {
+  it('exposes full lifecycle actions for M05/M08 materials, loads, constraints, contacts, steps and jobs', () => {
     const mat = node({ kind: 'material', name: 'Steel', editor: 'material', details: 'Elastic, Density, Plastic' });
     expect(itemActions(mat).map(a => a.action)).toEqual([
-      'material-save', 'material-density-save', 'material-plastic-save', 'material-plastic-remove', 'material-rename', 'material-remove',
+      'material-save', 'material-density-save', 'material-properties-save', 'material-plastic-save', 'material-plastic-remove', 'material-rename', 'material-remove',
     ]);
     expect(primaryItemAction(mat)?.action).toBe('material-save');
+
+    const tMat = node({ kind: 'material', name: 'Alloy', editor: 'material-thermal', details: 'T-dep · Elastic, ThermalConductivity' });
+    expect(primaryItemAction(tMat)?.action).toBe('material-properties-save');
+
+    const job = node({ kind: 'analysis-job', name: 'ThermalRun', editor: 'analysis-job' });
+    expect(primaryItemAction(job)?.action).toBe('analysis-job-inspect');
 
     const inactiveSec = node({ kind: 'section', name: 'Sec-1', editor: 'section', active: false });
     expect(itemActions(inactiveSec).find(a => a.action === 'section-active')?.shortLabel).toBe('Activate');

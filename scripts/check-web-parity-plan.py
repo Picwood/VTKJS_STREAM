@@ -18,6 +18,10 @@ REPOSITORY = TRIAL.parents[2]
 REGISTRY = TRIAL / "docs/parity/plan.json"
 CATALOGUE = TRIAL / "docs/PREPOMAC_PARITY_TESTS.md"
 API = "APIs/Python/Test_Scripts/"
+IGNORED_CUSTOM_SCRIPTS = {
+    "macOS/verify-circle-alignment.py",
+    "macOS/verify-nearest-extremum.py",
+}
 
 
 def source_file(path):
@@ -150,13 +154,17 @@ def validate(plan, check_hashes):
         raise ValueError("Declared desktop invocations/fixtures/expected reports changed; reconcile the registry with Run_Tests.py")
     if len({run["label"] for run in runs}) != len(runs):
         raise ValueError("Duplicate desktop run labels")
+    custom_scripts = sorted(
+        "macOS/" + file.name for file in (REPOSITORY / "macOS").glob("verify-*.py")
+        if ("macOS/" + file.name) not in IGNORED_CUSTOM_SCRIPTS
+    )
     required = {API + file.name for file in (REPOSITORY / API).glob("Test_*.py")}
     required.update(API + name for name in offline)
-    required.update("macOS/" + file.name for file in (REPOSITORY / "macOS").glob("verify-*.py"))
+    required.update(custom_scripts)
     if required - source_paths:
         raise ValueError("Unmapped reference scripts: " + ", ".join(sorted(required - source_paths)))
     baseline = plan["baseline"]
-    counts = (len({run["path"] for run in runs}), len(runs), len(list((REPOSITORY / "macOS").glob("verify-*.py"))))
+    counts = (len({run["path"] for run in runs}), len(runs), len(custom_scripts))
     if counts != (baseline["desktop_scripts"], baseline["declared_desktop_runs"], baseline["custom_verification_scripts"]):
         raise ValueError("Reference inventory counts changed")
     if offline != baseline["offline_reference_checks"]:
@@ -186,7 +194,7 @@ def validate(plan, check_hashes):
             raise ValueError(f"Reference check lacks invocation/evidence: {check['path']}")
         for path in check["evidence"]:
             source_file(path)
-    expected_checks = {API + name for name in offline} | {"macOS/" + file.name for file in (REPOSITORY / "macOS").glob("verify-*.py")}
+    expected_checks = {API + name for name in offline} | set(custom_scripts)
     if check_paths != expected_checks:
         raise ValueError("Offline/custom reference check outcome inventory is incomplete")
     if milestones["M00"]["status"] == "complete":

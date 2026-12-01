@@ -20,10 +20,17 @@ fi
 export PREPOMAX_WEB_RENDER_SERVER="$web_server/bin/Release/net8.0/PrePoMax.Render.Server.dll"
 export PREPOMAX_WEB_CLIENT_ROOT="$web_client/dist"
 export PREPOMAX_WEB_DOTNET="$linux_dotnet"
+default_ccx_optim="$linux_viewer_root/CalculiX/ccx_2.23_Optim/ccx_2.21_MT_pardiso_pastix_optim"
+if [[ -z "${PREPOMAX_WEB_CCX_OPTIM:-}" && -x "$default_ccx_optim" ]]; then
+    export PREPOMAX_WEB_CCX_OPTIM="$default_ccx_optim"
+fi
 # The existing renderer targets .NET 8; the portable Linux runtime is .NET 10.
 export DOTNET_ROLL_FORWARD=Major
 export DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE=false
 web_assembly="$linux_viewer_root/portable/PrePoMax.Web/bin/Release/net10.0/PrePoMax.Web.dll"
 [[ -f "$web_assembly" && -f "$PREPOMAX_WEB_RENDER_SERVER" && -f "$PREPOMAX_WEB_CLIENT_ROOT/workspace.html" ]] || linux_viewer_fail 'Build first: bash scripts/start-web-workspace.sh --build'
 echo "PrePoMax browser workspace: http://localhost:${PREPOMAX_WEB_PORT:-5180}"
+if [[ -n "${PREPOMAX_WEB_CCX_OPTIM:-}" ]]; then
+    echo "CalculiX morph-optimization solver: $PREPOMAX_WEB_CCX_OPTIM"
+fi
 exec "$linux_dotnet" "$web_assembly"

@@ -39,7 +39,21 @@ export type SymbolId =
   | 'duplicate'
   | 'toggle'
   | 'copy-conditions'
-  | 'remove';
+  | 'remove'
+  | 'mesh-append'
+  | 'mesh-transform'
+  | 'mesh-quality'
+  | 'visibility-on'
+  | 'visibility-off'
+  | 'projection'
+  | 'box-zoom'
+  | 'cad-split'
+  | 'cad-repair'
+  | 'cad-export'
+  | 'mesher'
+  | 'thermal'
+  | 'frequency'
+  | 'solver-run';
 
 export type SymbolTone = 'slate' | 'blue' | 'red' | 'teal' | 'violet';
 
@@ -303,6 +317,91 @@ const SYMBOL_MARKUP: Record<SymbolId, string> = {
     '<line x1="8.7" y1="8.8" x2="8.7" y2="13.5" stroke="#b9382c" stroke-width="1.3" stroke-linecap="round"/>',
     '<line x1="11.3" y1="8.8" x2="11.3" y2="13.5" stroke="#b9382c" stroke-width="1.3" stroke-linecap="round"/>',
   ].join(''),
+
+  'mesh-append': [
+    '<rect x="2.8" y="8.2" width="5.2" height="5.2" fill="#dce5f2" stroke="#3c526b" stroke-width="1.3" stroke-linejoin="round"/>',
+    '<rect x="8" y="8.2" width="5.2" height="5.2" fill="#cfdcef" stroke="#3c526b" stroke-width="1.3" stroke-linejoin="round"/>',
+    '<rect x="8" y="3" width="5.2" height="5.2" fill="#edf2ff" stroke="#2455d4" stroke-width="1.3" stroke-linejoin="round"/>',
+    '<path d="M15.2 12.2v5M12.7 14.7h5" stroke="#2455d4" stroke-width="1.7" stroke-linecap="round"/>',
+  ].join(''),
+
+  'mesh-transform': [
+    '<rect x="3" y="8.2" width="6.2" height="6.8" fill="#dce5f2" stroke="#3c526b" stroke-width="1.3" stroke-linejoin="round"/>',
+    '<rect x="10.8" y="4.5" width="6.2" height="6.8" fill="#edf2ff" stroke="#2455d4" stroke-width="1.35" stroke-dasharray="2 1.2" stroke-linejoin="round"/>',
+    '<path d="M6.2 7.2C7.4 4.8 9.2 4.4 10.6 5.2M9.2 3.8l1.6 1.5-2 .6" fill="none" stroke="#2455d4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  ].join(''),
+
+  'mesh-quality': [
+    '<polygon points="3.5,15.5 9.5,4.2 15.5,15.5" fill="#edf2ff" stroke="#3c526b" stroke-width="1.35" stroke-linejoin="round"/>',
+    '<circle cx="13.5" cy="7.5" r="3.2" fill="#fff3f1" stroke="#d9483b" stroke-width="1.4"/>',
+    '<path d="M12.2 7.5l1 1 1.9-2" fill="none" stroke="#1f8a68" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  ].join(''),
+
+  'visibility-on': [
+    '<path d="M2.5 10c2-3.4 4.6-5 7.5-5s5.5 1.6 7.5 5c-2 3.4-4.6 5-7.5 5s-5.5-1.6-7.5-5Z" fill="#edf2ff" stroke="#3c526b" stroke-width="1.4" stroke-linejoin="round"/>',
+    '<circle cx="10" cy="10" r="2.3" fill="#2455d4"/>',
+  ].join(''),
+
+  'visibility-off': [
+    '<path d="M3 10c1.9-3.1 4.3-4.6 7-4.6 2.7 0 5.1 1.5 7 4.6-1.9 3.1-4.3 4.6-7 4.6-2.7 0-5.1-1.5-7-4.6Z" fill="none" stroke="#8a99ab" stroke-width="1.35" stroke-linejoin="round"/>',
+    '<line x1="3.5" y1="16.2" x2="16.5" y2="3.8" stroke="#b9382c" stroke-width="1.55" stroke-linecap="round"/>',
+  ].join(''),
+
+  projection: [
+    '<polygon points="10,2.8 16.5,6.2 10,9.6 3.5,6.2" fill="#edf2ff" stroke="#2455d4" stroke-width="1.3" stroke-linejoin="round"/>',
+    '<polygon points="3.5,6.2 10,9.6 10,16.8 3.5,13.4" fill="#dce5f2" stroke="#3c526b" stroke-width="1.3" stroke-linejoin="round"/>',
+    '<polygon points="16.5,6.2 10,9.6 10,16.8 16.5,13.4" fill="#cfdcef" stroke="#3c526b" stroke-width="1.3" stroke-linejoin="round"/>',
+  ].join(''),
+
+  'box-zoom': [
+    '<rect x="3" y="3" width="10.5" height="10.5" rx="1" fill="#edf2ff" stroke="#2455d4" stroke-width="1.35" stroke-dasharray="2.4 1.6"/>',
+    '<circle cx="13.5" cy="13.5" r="2.6" fill="#ffffff" stroke="#3c526b" stroke-width="1.35"/>',
+    '<line x1="15.4" y1="15.4" x2="17.5" y2="17.5" stroke="#3c526b" stroke-width="1.6" stroke-linecap="round"/>',
+  ].join(''),
+
+  'cad-split': [
+    '<rect x="3" y="4" width="5.2" height="12" rx="0.6" fill="#dce5f2" stroke="#3c526b" stroke-width="1.35"/>',
+    '<rect x="11.8" y="4" width="5.2" height="12" rx="0.6" fill="#edf2ff" stroke="#2455d4" stroke-width="1.35"/>',
+    '<line x1="10" y1="2.2" x2="10" y2="17.8" stroke="#d9483b" stroke-width="1.5" stroke-dasharray="2.3 1.5" stroke-linecap="round"/>',
+  ].join(''),
+
+  'cad-repair': [
+    '<polygon points="10,2.8 16.5,6.5 16.5,13.5 10,17.2 3.5,13.5 3.5,6.5" fill="#edf2ff" stroke="#3c526b" stroke-width="1.35" stroke-linejoin="round"/>',
+    '<path d="M7.2 10.2l2 2 3.8-4.2" fill="none" stroke="#1f8a68" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  ].join(''),
+
+  'cad-export': [
+    '<polygon points="9,3.2 14.5,6.3 9,9.4 3.5,6.3" fill="#edf2ff" stroke="#3c526b" stroke-width="1.3" stroke-linejoin="round"/>',
+    '<polygon points="3.5,6.3 9,9.4 9,15.4 3.5,12.3" fill="#dce5f2" stroke="#3c526b" stroke-width="1.3" stroke-linejoin="round"/>',
+    '<path d="M11 13h6M14.5 10.5L17 13l-2.5 2.5" fill="none" stroke="#2455d4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+  ].join(''),
+
+  mesher: [
+    '<polygon points="10,2.8 17,15.8 3,15.8" fill="#edf2ff" stroke="#3c526b" stroke-width="1.35" stroke-linejoin="round"/>',
+    '<line x1="10" y1="2.8" x2="10" y2="15.8" stroke="#2455d4" stroke-width="1.2"/>',
+    '<line x1="6.5" y1="9.3" x2="13.5" y2="9.3" stroke="#2455d4" stroke-width="1.2"/>',
+    '<line x1="6.5" y1="9.3" x2="10" y2="15.8" stroke="#2455d4" stroke-width="1.1"/>',
+    '<line x1="13.5" y1="9.3" x2="10" y2="15.8" stroke="#2455d4" stroke-width="1.1"/>',
+  ].join(''),
+
+  thermal: [
+    '<rect x="8" y="3" width="4" height="9.2" rx="2" fill="#fbd7d2" stroke="#d9483b" stroke-width="1.35"/>',
+    '<circle cx="10" cy="14" r="3" fill="#d9483b" stroke="#ffffff" stroke-width="0.8"/>',
+    '<line x1="10" y1="7" x2="10" y2="13.5" stroke="#d9483b" stroke-width="1.6" stroke-linecap="round"/>',
+    '<path d="M14.2 5.5c1.1 1 .8 2.2 0 3.2M14.2 9.5c1.1 1 .8 2.2 0 3.2" fill="none" stroke="#e06d2c" stroke-width="1.25" stroke-linecap="round"/>',
+  ].join(''),
+
+  frequency: [
+    '<path d="M2.8 10h14.4" stroke="#9bb0c9" stroke-width="1.1" stroke-dasharray="2 1.5"/>',
+    '<path d="M2.8 10C5.2 3.2 7.6 3.2 10 10C12.4 16.8 14.8 16.8 17.2 10" fill="none" stroke="#2455d4" stroke-width="1.9" stroke-linecap="round"/>',
+    '<circle cx="6.4" cy="4.9" r="1.4" fill="#d9483b"/>',
+    '<circle cx="13.6" cy="15.1" r="1.4" fill="#d9483b"/>',
+  ].join(''),
+
+  'solver-run': [
+    '<circle cx="10" cy="10" r="6.8" fill="#edf2ff" stroke="#2455d4" stroke-width="1.45"/>',
+    '<polygon points="8.2,6.6 14.4,10 8.2,13.4" fill="#2455d4" stroke="#2455d4" stroke-width="0.8" stroke-linejoin="round"/>',
+  ].join(''),
 };
 
 const SYMBOL_TONES: Record<SymbolId, SymbolTone> = {
@@ -345,6 +444,20 @@ const SYMBOL_TONES: Record<SymbolId, SymbolTone> = {
   toggle: 'slate',
   'copy-conditions': 'blue',
   remove: 'red',
+  'mesh-append': 'blue',
+  'mesh-transform': 'blue',
+  'mesh-quality': 'teal',
+  'visibility-on': 'blue',
+  'visibility-off': 'slate',
+  projection: 'blue',
+  'box-zoom': 'blue',
+  'cad-split': 'red',
+  'cad-repair': 'teal',
+  'cad-export': 'blue',
+  mesher: 'blue',
+  thermal: 'red',
+  frequency: 'teal',
+  'solver-run': 'blue',
 };
 
 export function symbolTone(id: SymbolId): SymbolTone {
@@ -360,6 +473,9 @@ export function nodeSymbol(node: Pick<ActionTreeNode, 'key' | 'kind' | 'editor' 
   if (node.kind === 'collection') {
     const k = node.key;
     if (k === 'model/geometry') return 'geometry';
+    if (k === 'model/geometry/volumes') return 'geometry';
+    if (k === 'model/geometry/faces') return 'surface';
+    if (k === 'model/geometry/mesh-setup') return 'mesher';
     if (k === 'model/mesh') return 'mesh';
     if (k === 'model/mesh/parts') return 'part';
     if (k === 'model/mesh/node-sets' || node.creator === 'node-set') return 'node-set';
@@ -388,6 +504,10 @@ export function nodeSymbol(node: Pick<ActionTreeNode, 'key' | 'kind' | 'editor' 
     return 'mesh';
   }
   switch (node.kind) {
+    case 'cad-source': return 'geometry';
+    case 'cad-volume': return 'geometry';
+    case 'cad-face': return 'surface';
+    case 'mesh-setup': return 'mesher';
     case 'part': return 'part';
     case 'node-set': return 'node-set';
     case 'element-set': return 'element-set';
@@ -406,9 +526,10 @@ export function nodeSymbol(node: Pick<ActionTreeNode, 'key' | 'kind' | 'editor' 
     case 'step': return 'step';
     case 'history-output': return 'history-output';
     case 'field-output': return 'field-output';
-    case 'boundary': return 'boundary';
-    case 'load': return 'load';
+    case 'boundary': return node.editor === 'temperature-bc' ? 'thermal' : 'boundary';
+    case 'load': return node.editor === 'thermal-load' ? 'thermal' : 'load';
     case 'defined-field': return 'defined-field';
+    case 'analysis-job': return 'solver-run';
     default: return 'model';
   }
 }
@@ -455,11 +576,42 @@ export function nodeCategory(node: Pick<ActionTreeNode, 'key' | 'kind' | 'editor
     toggle: 'State',
     'copy-conditions': 'Step Conditions',
     remove: 'Remove',
+    'mesh-append': 'Append Mesh',
+    'mesh-transform': 'Mesh Transform',
+    'mesh-quality': 'Mesh Quality',
+    'visibility-on': 'Visible',
+    'visibility-off': 'Hidden',
+    projection: 'Projection',
+    'box-zoom': 'Box Zoom',
+    'cad-split': 'CAD Edit',
+    'cad-repair': 'CAD Repair',
+    'cad-export': 'CAD Export',
+    mesher: 'Mesher Setup',
+    thermal: 'Thermal',
+    frequency: 'Modal / Buckling',
+    'solver-run': 'Solver Job',
   };
   return labels[sym];
 }
 
 export function actionSymbol(action: string): SymbolId {
+  if (action === 'analysis-job-run' || action === 'analysis-job-inspect') return 'solver-run';
+  if (action === 'model-properties-save' || action === 'material-properties-save') return 'thermal';
+  if (action.startsWith('analysis-step-')) return 'frequency';
+  if (action.startsWith('initial-temp-')) return 'initial-condition';
+  if (action.startsWith('defined-temp-')) return 'defined-field';
+  if (action.startsWith('temp-bc-') || action.startsWith('thermal-load-')) return 'thermal';
+  if (action === 'geometry-info') return 'geometry';
+  if (action === 'geometry-remesh') return 'mesher';
+  if (action === 'geometry-transform') return 'mesh-transform';
+  if (action === 'geometry-edit') return 'cad-split';
+  if (action === 'geometry-export') return 'cad-export';
+  if (action === 'mesh-append') return 'mesh-append';
+  if (action === 'mesh-transform') return 'mesh-transform';
+  if (action === 'mesh-quality') return 'mesh-quality';
+  if (action === 'mesh-delete-elements') return 'remove';
+  if (action.startsWith('part-')) return 'part';
+  if (action.startsWith('cs-')) return 'coordinate-system';
   if (action === 'support-add') return 'support-fixed';
   if (action.startsWith('boundary-')) return 'boundary';
   if (action.startsWith('material-')) return 'material';
@@ -486,6 +638,8 @@ export function actionMenuSymbol(action: string): SymbolId {
   if (action === 'amplitude-assign') return 'amplitude';
   if (action === 'section-assign') return 'section';
   if (action === 'material-density-save' || action === 'material-plastic-save') return 'material';
+  if (action === 'material-properties-save' || action === 'model-properties-save') return 'thermal';
+  if (action === 'analysis-job-run' || action === 'analysis-job-inspect') return 'solver-run';
   if (action.endsWith('-save')) return 'edit';
   if (action.endsWith('-rename')) return 'rename';
   if (action.endsWith('-duplicate')) return 'duplicate';
@@ -496,6 +650,25 @@ export function actionMenuSymbol(action: string): SymbolId {
 }
 
 export function actionCategory(action: string): string {
+  if (action === 'analysis-job-run' || action === 'analysis-job-inspect') return 'Hosted Analysis';
+  if (action === 'model-properties-save') return 'Physical Constants';
+  if (action === 'material-properties-save') return 'Thermal & T-Dependent Material';
+  if (action.startsWith('analysis-step-')) return 'Analysis Step';
+  if (action.startsWith('initial-temp-')) return 'Initial Temperature';
+  if (action.startsWith('defined-temp-')) return 'Defined Temperature';
+  if (action.startsWith('temp-bc-')) return 'Temperature BC';
+  if (action.startsWith('thermal-load-')) return 'Thermal Load';
+  if (action === 'geometry-info') return 'Geometry & Capabilities';
+  if (action === 'geometry-remesh') return 'Gmsh Mesher';
+  if (action === 'geometry-transform') return 'CAD Transform';
+  if (action === 'geometry-edit') return 'CAD Operations';
+  if (action === 'geometry-export') return 'CAD Export';
+  if (action === 'mesh-append') return 'Mesh Append';
+  if (action === 'mesh-transform') return 'Mesh Transform';
+  if (action === 'mesh-quality') return 'Mesh Quality';
+  if (action === 'mesh-delete-elements') return 'Mesh Maintenance';
+  if (action.startsWith('part-')) return 'Mesh Part';
+  if (action.startsWith('cs-')) return 'Coordinate System';
   if (action === 'support-add') return 'Fixed Support';
   if (action.startsWith('boundary-')) return 'Boundary Condition';
   if (action.startsWith('material-')) return 'Material';

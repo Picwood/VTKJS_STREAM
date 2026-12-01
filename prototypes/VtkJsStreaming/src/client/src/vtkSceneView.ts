@@ -26,7 +26,7 @@ import type { AreaResolveRequest, FrustumResolveRequest, HostAnnotation, HostAnn
 import { toVtkLineCells, toVtkTriangleCells } from './resourceDecoder';
 import type { SectionGeometryActor } from './sectionGeometryBinary';
 import { intersectPickedTriangle, resolveTriangleSource } from './pickResolver';
-import { getNodeOverlayStride } from './selectionOverlay';
+import { buildFilledFaceOverlay, getNodeOverlayStride } from './selectionOverlay';
 import { clipPolygonToSection, type SectionSelectionPoint } from './sectionSelection';
 import { toRelativeTransformationMatrix } from './hostTransformations';
 
@@ -484,6 +484,10 @@ export class VtkSceneView {
   readonly #springSource = createSpringSource();
   readonly #chunks = new Map<string, ChunkPipeline>();
   readonly #chunksByProp = new Map<VtkActor, ChunkPipeline>();
+  readonly #morphPreviewBasePositions = new Map<string, Float32Array>();
+  #morphPreviewDeltaT = 0;
+  #morphPreviewDeltaTVec: number[] = [];
+  #morphPreviewMovedPoints = 0;
   #elementEdgesVisible = false;
   readonly #elementEdges = new Map<string, { actorId: string; actor: VtkActor; mapper: VtkMapper; polyData: VtkPolyData }>();
   readonly #selector: ConcreteHardwareSelector;
@@ -809,6 +813,10 @@ export class VtkSceneView {
 
     const mapper = vtkMapper.newInstance({ scalarVisibility: false });
     mapper.setInputData(polyData);
+    if (geometry.actor.name === 'Selected faces') {
+      mapper.setResolveCoincidentTopologyToPolygonOffset();
+      mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(-1, -2);
+    }
     if (this.#sectionPlane) mapper.addClippingPlane(this.#sectionPlane);
     const actor = vtkActor.newInstance();
     actor.setMapper(mapper);
@@ -1389,6 +1397,37 @@ export class VtkSceneView {
     this.render();
   }
 
+  public setPartVisibility(partName: string, visible: boolean): boolean {
+    const actorIds = new Set<string>();
+    for (const pipeline of this.#chunks.values()) {
+      if (pipeline.actorName === partName) actorIds.add(pipeline.actorId);
+    }
+    if (actorIds.size === 0) return false;
+    for (const actorId of actorIds) this.setActorVisibility(actorId, visible);
+    return true;
+  }
+
+  public setAllPartsVisibility(visible: boolean): void {
+    const actorIds = new Set<string>();
+    for (const pipeline of this.#chunks.values()) actorIds.add(pipeline.actorId);
+    for (const actorId of actorIds) this.setActorVisibility(actorId, visible);
+  }
+
+  public getPartVisibility(): Record<string, boolean> {
+    const result: Record<string, boolean> = {};
+    for (const pipeline of this.#chunks.values()) {
+      if (!(pipeline.actorName in result)) result[pipeline.actorName] = pipeline.actor.getVisibility();
+    }
+    return result;
+  }
+
+  public getActorNameById(actorId: string): string | null {
+    for (const pipeline of this.#chunks.values()) {
+      if (pipeline.actorId === actorId) return pipeline.actorName;
+    }
+    return null;
+  }
+
   public adjustCameraDistanceAndClipping(): boolean {
     const renderer = this.#window.getRenderer();
     const bounds = renderer.computeVisiblePropBounds();
@@ -1453,6 +1492,10 @@ export class VtkSceneView {
     const removedNames = new Set<string>();
     const renderer = this.#window.getRenderer();
     this.#clearTransformedActors();
+    this.#morphPreviewBasePositions.clear();
+    this.#morphPreviewDeltaT = 0;
+    this.#morphPreviewDeltaTVec = [];
+    this.#morphPreviewMovedPoints = 0;
     for (const [chunkId, pipeline] of [...this.#chunks]) {
       if (!removedIds.has(pipeline.actorId)) continue;
       removedNames.add(pipeline.actorName);
@@ -1506,6 +1549,115 @@ export class VtkSceneView {
     ];
     this.updateScalars(chunkId, scalars);
     pipeline.polyData.modified();
+  }
+
+  /**
+   * Non-destructively previews single-mode vertex morphing `X(Δt) = X0 + Δt * d` directly on loaded
+   * surface chunks (and shared element edges + selection overlays) by source node ID.
+   * Pass `deltaT = 0` or an empty map to restore exact baseline coordinates.
+   */
+  public setMorphPreview(
+    deltasByNodeId: ReadonlyMap<number, readonly [number, number, number]>,
+    deltaT: number,
+  ): number {
+    return this.setMultiMorphPreview([{ deltasByNodeId, deltaT }]);
+  }
+
+  /**
+   * Non-destructively previews superposed multi-surface vertex morphing
+   * `X(t) = X0 + sum_j t_j * d_j` (supports both positive thickening and negative thinning).
+   */
+  public setMultiMorphPreview(
+    modes: ReadonlyArray<{
+      deltasByNodeId: ReadonlyMap<number, readonly [number, number, number]>;
+      deltaT: number;
+    }>,
+  ): number {
+    const activeModes = modes.filter(
+      (m) => Number.isFinite(m.deltaT) && Math.abs(m.deltaT) > 1e-12 && m.deltasByNodeId.size > 0,
+    );
+    if (activeModes.length === 0) {
+      this.clearMorphPreview();
+      return 0;
+    }
+
+    let movedPoints = 0;
+    for (const [chunkId, pipeline] of this.#chunks) {
+      let base = this.#morphPreviewBasePositions.get(chunkId);
+      if (!base || base.length !== pipeline.positions.length) {
+        base = new Float32Array(pipeline.positions);
+        this.#morphPreviewBasePositions.set(chunkId, base);
+      }
+      const next = new Float32Array(base);
+      const nodeIds = pipeline.sourcePointIds;
+      if (nodeIds) {
+        const count = Math.min(nodeIds.length, Math.floor(next.length / 3));
+        for (let i = 0; i < count; i += 1) {
+          const nid = nodeIds[i]!;
+          let dx = 0;
+          let dy = 0;
+          let dz = 0;
+          let moved = false;
+          for (const mode of activeModes) {
+            const vec = mode.deltasByNodeId.get(nid);
+            if (!vec) continue;
+            dx += mode.deltaT * vec[0];
+            dy += mode.deltaT * vec[1];
+            dz += mode.deltaT * vec[2];
+            moved = true;
+          }
+          if (!moved) continue;
+          const off = i * 3;
+          next[off] = base[off]! + dx;
+          next[off + 1] = base[off + 1]! + dy;
+          next[off + 2] = base[off + 2]! + dz;
+          movedPoints += 1;
+        }
+      }
+      pipeline.positions.set(next);
+      pipeline.polyData.getPoints().setData(next, 3);
+      pipeline.polyData.getPoints().modified();
+      pipeline.polyData.modified();
+      const edges = this.#elementEdges.get(chunkId);
+      if (edges) edges.polyData.modified();
+    }
+
+    const vec = modes.map((m) => (Number.isFinite(m.deltaT) ? m.deltaT : 0));
+    this.#morphPreviewDeltaT = vec[0] ?? 0;
+    this.#morphPreviewDeltaTVec = vec;
+    this.#morphPreviewMovedPoints = movedPoints;
+    this.#rebuildSelectionOverlays();
+    this.#rebuildHighlightOverlays();
+    this.render();
+    return movedPoints;
+  }
+
+  public clearMorphPreview(): void {
+    if (
+      this.#morphPreviewBasePositions.size === 0 &&
+      this.#morphPreviewDeltaT === 0 &&
+      this.#morphPreviewDeltaTVec.length === 0
+    ) {
+      return;
+    }
+    for (const [chunkId, base] of this.#morphPreviewBasePositions) {
+      const pipeline = this.#chunks.get(chunkId);
+      if (!pipeline || pipeline.positions.length !== base.length) continue;
+      const restored = new Float32Array(base);
+      pipeline.positions.set(restored);
+      pipeline.polyData.getPoints().setData(restored, 3);
+      pipeline.polyData.getPoints().modified();
+      pipeline.polyData.modified();
+      const edges = this.#elementEdges.get(chunkId);
+      if (edges) edges.polyData.modified();
+    }
+    this.#morphPreviewBasePositions.clear();
+    this.#morphPreviewDeltaT = 0;
+    this.#morphPreviewDeltaTVec = [];
+    this.#morphPreviewMovedPoints = 0;
+    this.#rebuildSelectionOverlays();
+    this.#rebuildHighlightOverlays();
+    this.render();
   }
 
   public setTransformations(matrices: readonly (readonly number[])[], visible: boolean): void {
@@ -1713,10 +1865,72 @@ export class VtkSceneView {
     this.#notifyCameraChanged();
   }
 
+  public isParallelProjection(): boolean {
+    return this.#window.getRenderer().getActiveCamera().getParallelProjection();
+  }
+
   public setParallelProjection(enabled: boolean): void {
     this.#window.getRenderer().getActiveCamera().setParallelProjection(enabled);
     this.#window.getRenderer().resetCameraClippingRange();
     this.render();
+    this.#notifyCameraChanged();
+  }
+
+  public panByPixels(dx: number, dy: number): void {
+    const canvas = this.#window.getContainer().querySelector('canvas');
+    if (!canvas || canvas.clientHeight <= 0 || this.#contextLost) return;
+    const renderer = this.#window.getRenderer();
+    const camera = renderer.getActiveCamera();
+    const focalPoint = camera.getFocalPoint();
+    const position = camera.getPosition();
+    const viewUp = normalize(camera.getViewUp());
+    const direction = normalize(camera.getDirectionOfProjection());
+    if (!viewUp || !direction) return;
+    const right = normalize(cross(direction, viewUp));
+    if (!right) return;
+    const trueUp = cross(right, direction);
+    const scalePerPixel = worldPerPixelAt(camera, canvas.clientHeight, focalPoint);
+    const shiftX = -dx * scalePerPixel;
+    const shiftY = dy * scalePerPixel;
+    const motion: [number, number, number] = [
+      right[0] * shiftX + trueUp[0] * shiftY,
+      right[1] * shiftX + trueUp[1] * shiftY,
+      right[2] * shiftX + trueUp[2] * shiftY,
+    ];
+    camera.setPosition(position[0] + motion[0], position[1] + motion[1], position[2] + motion[2]);
+    camera.setFocalPoint(focalPoint[0] + motion[0], focalPoint[1] + motion[1], focalPoint[2] + motion[2]);
+    renderer.resetCameraClippingRange();
+    this.render();
+    this.#notifyCameraChanged();
+  }
+
+  public rotateByPixels(dx: number, dy: number): void {
+    const canvas = this.#window.getContainer().querySelector('canvas');
+    if (!canvas || canvas.clientHeight <= 0 || this.#contextLost) return;
+    const renderer = this.#window.getRenderer();
+    const camera = renderer.getActiveCamera();
+    const deltaAzimuth = -dx * (360 / Math.max(canvas.clientWidth, 1)) * 0.85;
+    const deltaElevation = dy * (360 / Math.max(canvas.clientHeight, 1)) * 0.85;
+    camera.azimuth(deltaAzimuth);
+    camera.elevation(deltaElevation);
+    camera.orthogonalizeViewUp();
+    renderer.resetCameraClippingRange();
+    this.render();
+    this.#notifyCameraChanged();
+  }
+
+  public zoomByFactor(factor: number): void {
+    if (!Number.isFinite(factor) || factor <= 0 || this.#contextLost) return;
+    const renderer = this.#window.getRenderer();
+    const camera = renderer.getActiveCamera();
+    if (camera.getParallelProjection()) {
+      camera.setParallelScale(Math.max(1e-9, camera.getParallelScale() / factor));
+    } else {
+      camera.dolly(factor);
+    }
+    renderer.resetCameraClippingRange();
+    this.render();
+    this.#notifyCameraChanged();
   }
 
   public setCameraView(view: CameraView): void {
@@ -1858,9 +2072,10 @@ export class VtkSceneView {
     const motion = [selectionCenter[0] - windowCenter[0], selectionCenter[1] - windowCenter[1],
       selectionCenter[2] - windowCenter[2]] as const;
     const position = camera.getPosition();
-    camera.setParallelScale(camera.getParallelScale() / zoomFactor);
     camera.setPosition(position[0] + motion[0], position[1] + motion[1], position[2] + motion[2]);
     camera.setFocalPoint(focalPoint[0] + motion[0], focalPoint[1] + motion[1], focalPoint[2] + motion[2]);
+    if (camera.getParallelProjection()) camera.setParallelScale(camera.getParallelScale() / zoomFactor);
+    else camera.dolly(zoomFactor);
     renderer.resetCameraClippingRange();
     this.render();
     this.#notifyCameraChanged();
@@ -2244,6 +2459,12 @@ export class VtkSceneView {
         drawBackground: this.#statusBlock.classList.contains('with-background'),
         drawBorder: this.#statusBlock.classList.contains('with-border'),
       },
+      morphPreview: {
+        active: this.#morphPreviewBasePositions.size > 0,
+        deltaT: this.#morphPreviewDeltaT,
+        deltaTVec: [...this.#morphPreviewDeltaTVec],
+        movedPoints: this.#morphPreviewMovedPoints,
+      },
       resultWidgetLayout: this.#hostResultWidgetLayout ?? {
         scalarLegend: { top: 20, left: 20 }, colorBar: { top: 20, left: 20 },
         statusBlock: { top: 20, right: 20 },
@@ -2253,6 +2474,7 @@ export class VtkSceneView {
       cameraPosition: [...camera.getPosition()],
       cameraFocalPoint: [...camera.getFocalPoint()],
       cameraParallelScale: camera.getParallelScale(),
+      parallelProjection: camera.getParallelProjection(),
       cameraClippingRange: [...camera.getClippingRange()],
       actorColors: pipelines.map((pipeline) => ({
         actorId: pipeline.actorId,
@@ -2275,6 +2497,10 @@ export class VtkSceneView {
         overlayActors: this.#selectionOverlays.length,
         overlayPointTuples: this.#selectionOverlays.reduce((sum, overlay) =>
           sum + (overlay.polyData?.getNumberOfPoints() ?? 0), 0),
+        overlayPolyTuples: this.#selectionOverlays.reduce((sum, overlay) =>
+          sum + (overlay.polyData?.getNumberOfPolys() ?? 0), 0),
+        overlayLineTuples: this.#selectionOverlays.reduce((sum, overlay) =>
+          sum + (overlay.polyData?.getNumberOfLines() ?? 0), 0),
         overlayPositions: this.#selectionOverlays.map((overlay) => [...overlay.actor.getPosition()]),
         overflow: this.#selectionOverlayOverflow,
       },
@@ -2393,6 +2619,10 @@ export class VtkSceneView {
     this.#clearCoordinateOverlays();
     this.#clearDirectionalGlyphs();
     this.#clearTransformedActors();
+    this.#morphPreviewBasePositions.clear();
+    this.#morphPreviewDeltaT = 0;
+    this.#morphPreviewDeltaTVec = [];
+    this.#morphPreviewMovedPoints = 0;
     for (const pipeline of this.#chunks.values()) {
       renderer.removeActor(pipeline.actor);
       this.#chunksByProp.delete(pipeline.actor);
@@ -2679,7 +2909,7 @@ export class VtkSceneView {
         }
         if (indices.length > 0) selectedTriangles.push({ pipeline, indices });
       }
-      for (const selection of selectedTriangles) this.#addElementOverlay(selection.pipeline, selection.indices);
+      for (const selection of selectedTriangles) this.#addElementOverlay(selection.pipeline, selection.indices, true);
       return;
     }
 
@@ -2719,7 +2949,7 @@ export class VtkSceneView {
         }
         if (indices.length > 0) selectedTriangles.push({ pipeline, indices });
       }
-      for (const selection of selectedTriangles) this.#addElementOverlay(selection.pipeline, selection.indices);
+      for (const selection of selectedTriangles) this.#addElementOverlay(selection.pipeline, selection.indices, false);
       if (this.#selectionItem === 'surface') return;
     }
 
@@ -2810,25 +3040,28 @@ export class VtkSceneView {
     }
   }
 
-  #addElementOverlay(pipeline: ChunkPipeline, triangleIndices: readonly number[]): void {
-    const positions = new Float32Array(triangleIndices.length * 9);
-    const lines = new Uint32Array(triangleIndices.length * 5);
-    for (let selectionIndex = 0; selectionIndex < triangleIndices.length; selectionIndex += 1) {
-      const triangleIndex = triangleIndices[selectionIndex]!;
-      for (let vertex = 0; vertex < 3; vertex += 1) {
-        const sourcePoint = pipeline.connectivity[triangleIndex * 3 + vertex]!;
-        positions.set(pipeline.positions.subarray(sourcePoint * 3, sourcePoint * 3 + 3), selectionIndex * 9 + vertex * 3);
-      }
-      const pointOffset = selectionIndex * 3;
-      lines.set([4, pointOffset, pointOffset + 1, pointOffset + 2, pointOffset], selectionIndex * 5);
-    }
+  #addElementOverlay(pipeline: ChunkPipeline, triangleIndices: readonly number[], keepElementEdges: boolean): void {
+    const geometry = buildFilledFaceOverlay(pipeline.connectivity, pipeline.positions, triangleIndices, {
+      sourceElementIds: pipeline.sourceElementIds,
+      keepElementEdges,
+    });
     const polyData = vtkPolyData.newInstance();
-    polyData.getPoints().setData(positions, 3);
-    polyData.getLines().setData(lines);
+    polyData.getPoints().setData(geometry.positions, 3);
+    polyData.getPolys().setData(geometry.polys);
+    if (geometry.borderLines.length > 0) polyData.getLines().setData(geometry.borderLines);
     this.#addSelectionActor(pipeline, polyData, (actor) => {
       actor.getProperty().setColor(...this.#graphicsInteraction.primaryHighlightRgb);
-      actor.getProperty().setLineWidth(4);
-      actor.getProperty().setLighting(false);
+      actor.getProperty().setOpacity(0.76);
+      actor.getProperty().setAmbient(0.55);
+      actor.getProperty().setDiffuse(0.45);
+      actor.getProperty().setLineWidth(2.5);
+      actor.getProperty().setLighting(true);
+    }, true, (mapper) => {
+      // Pull filled faces ahead of the base mesh (0,0) while keeping mesh element edges (-1,-4) crisp
+      // and framing perimeter/crease borders (-2,-6) cleanly in front of the fill.
+      mapper.setResolveCoincidentTopologyToPolygonOffset();
+      mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(-1, -2);
+      mapper.setRelativeCoincidentTopologyLineOffsetParameters(-2, -6);
     });
   }
 
@@ -2858,16 +3091,23 @@ export class VtkSceneView {
       actor.getProperty().setColor(...this.#graphicsInteraction.primaryHighlightRgb);
       actor.getProperty().setLineWidth(5);
       actor.getProperty().setLighting(false);
+    }, true, (mapper) => {
+      mapper.setResolveCoincidentTopologyToPolygonOffset();
+      mapper.setRelativeCoincidentTopologyLineOffsetParameters(-2, -6);
     });
   }
 
   #addPartOverlay(pipeline: ChunkPipeline): void {
     this.#addSelectionActor(pipeline, pipeline.polyData, (actor) => {
-      actor.getProperty().setColor(...scaleRgb(this.#graphicsInteraction.primaryHighlightRgb, 0.7));
-      actor.getProperty().setLineWidth(3);
-      actor.getProperty().setRepresentationToWireframe();
-      actor.getProperty().setLighting(false);
-    }, false);
+      actor.getProperty().setColor(...scaleRgb(this.#graphicsInteraction.primaryHighlightRgb, 0.85));
+      actor.getProperty().setOpacity(0.42);
+      actor.getProperty().setAmbient(0.5);
+      actor.getProperty().setDiffuse(0.5);
+      actor.getProperty().setLighting(true);
+    }, false, (mapper) => {
+      mapper.setResolveCoincidentTopologyToPolygonOffset();
+      mapper.setRelativeCoincidentTopologyPolygonOffsetParameters(-1, -2);
+    });
   }
 
   #addSelectionActor(
@@ -2875,9 +3115,11 @@ export class VtkSceneView {
     polyData: VtkPolyData,
     configure: (actor: VtkActor) => void,
     ownsPolyData = true,
+    configureMapper?: (mapper: VtkMapper) => void,
   ): void {
     const mapper = vtkMapper.newInstance({ scalarVisibility: false });
     mapper.setInputData(polyData);
+    configureMapper?.(mapper);
     if (this.#sectionPlane) mapper.addClippingPlane(this.#sectionPlane);
     const actor = vtkActor.newInstance();
     actor.setMapper(mapper);

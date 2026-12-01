@@ -35,13 +35,32 @@ export const ACTION_TITLES: Record<string, string> = {
   'section-remove': 'Remove section',
   'nodeset-add': 'Create node set',
   'nodeset-save': 'Edit node set',
+  'nodeset-duplicate': 'Duplicate node set',
   'nodeset-remove': 'Remove unused node set',
   'elementset-add': 'Create element set',
   'elementset-save': 'Edit element set',
+  'elementset-duplicate': 'Duplicate element set',
   'elementset-remove': 'Remove unused element set',
   'surface-add': 'Create surface',
   'surface-save': 'Edit surface',
+  'surface-duplicate': 'Duplicate surface',
   'surface-remove': 'Remove unused surface',
+  'part-rename': 'Rename part',
+  'part-active': 'Activate / deactivate part',
+  'cs-add': 'Create coordinate system',
+  'cs-save': 'Edit coordinate system',
+  'cs-rename': 'Rename coordinate system',
+  'cs-active': 'Activate / deactivate coordinate system',
+  'cs-remove': 'Remove coordinate system',
+  'mesh-append': 'Append mesh into model',
+  'mesh-transform': 'Transform / copy mesh parts',
+  'mesh-quality': 'Mesh quality & inverted elements',
+  'mesh-delete-elements': 'Delete elements',
+  'geometry-info': 'Geometry metadata & measurements',
+  'geometry-remesh': 'Mesh setup & remesh (Gmsh)',
+  'geometry-transform': 'Transform / copy CAD geometry',
+  'geometry-edit': 'Split, boolean, repair & extrude CAD',
+  'geometry-export': 'Export CAD geometry',
   'rp-add': 'Create reference point',
   'rp-save': 'Edit reference point',
   'rp-rename': 'Rename reference point',
@@ -112,6 +131,31 @@ export const ACTION_TITLES: Record<string, string> = {
   'step-active': 'Activate / deactivate step',
   'step-copy-conditions': 'Replace step supports / loads',
   'step-remove': 'Remove static step',
+  'material-properties-save': 'Thermal & temperature-dependent properties',
+  'model-properties-save': 'Physical constants (Absolute zero / Stefan-Boltzmann)',
+  'analysis-step-add': 'Create analysis step (Thermal / Frequency / Buckle)',
+  'analysis-step-save': 'Edit analysis step',
+  'analysis-step-duplicate': 'Duplicate analysis step',
+  'analysis-step-active': 'Activate / deactivate analysis step',
+  'analysis-step-remove': 'Remove analysis step',
+  'initial-temp-add': 'Create initial temperature',
+  'initial-temp-save': 'Edit initial temperature',
+  'initial-temp-active': 'Activate / deactivate initial temperature',
+  'initial-temp-remove': 'Remove initial temperature',
+  'defined-temp-add': 'Create defined temperature',
+  'defined-temp-save': 'Edit defined temperature',
+  'defined-temp-active': 'Activate / deactivate defined temperature',
+  'defined-temp-remove': 'Remove defined temperature',
+  'temp-bc-add': 'Create temperature boundary condition',
+  'temp-bc-save': 'Edit temperature boundary condition',
+  'temp-bc-active': 'Activate / deactivate temperature BC',
+  'temp-bc-remove': 'Remove temperature BC',
+  'thermal-load-add': 'Create thermal load (Film / Radiation / Flux)',
+  'thermal-load-save': 'Edit thermal load',
+  'thermal-load-active': 'Activate / deactivate thermal load',
+  'thermal-load-remove': 'Remove thermal load',
+  'analysis-job-run': 'Run controlled CalculiX analysis & solver status',
+  'analysis-job-inspect': 'Inspect analysis job & logs',
 };
 
 export function actionTitle(action: string, targetName?: string | null): string {
@@ -122,7 +166,40 @@ export function actionTitle(action: string, targetName?: string | null): string 
 
 /** Actions offered when creating under a collection node (inline "+" button or right-click menu). */
 export function collectionActions(node: ActionTreeNode): ContextualAction[] {
+  if (node.kind === 'model') {
+    return [
+      { action: 'model-properties-save', label: 'Physical constants (Absolute zero / Stefan-Boltzmann)…', shortLabel: 'Physical constants', primary: true },
+      { action: 'analysis-job-run', label: 'Run hosted CalculiX analysis…', shortLabel: 'Run analysis' },
+    ];
+  }
   switch (node.creator) {
+    case 'geometry':
+      return [
+        { action: 'geometry-remesh', label: 'Mesh setup & remesh (Gmsh)…', shortLabel: 'Remesh', primary: true },
+        { action: 'geometry-info', label: 'Geometry metadata & mesher status', shortLabel: 'Metadata' },
+        { action: 'geometry-transform', label: 'Transform / copy CAD…', shortLabel: 'Transform CAD' },
+        { action: 'geometry-edit', label: 'Split, boolean, repair & extrude CAD…', shortLabel: 'Split / Edit CAD' },
+        { action: 'geometry-export', label: 'Export CAD (.step / .brep / .stl)…', shortLabel: 'Export CAD' },
+      ];
+    case 'mesh-setup':
+      return [
+        { action: 'geometry-remesh', label: 'Edit mesh setup & remesh…', shortLabel: 'Remesh', primary: true },
+        { action: 'geometry-info', label: 'Mesher & kernel status', shortLabel: 'Status' },
+      ];
+    case 'mesh':
+      return [
+        { action: 'mesh-append', label: 'Append mesh (.inp / .msh / .mesh)…', shortLabel: 'Append mesh', primary: true },
+        { action: 'mesh-transform', label: 'Transform / copy parts…', shortLabel: 'Transform' },
+        { action: 'mesh-quality', label: 'Inspect mesh quality & inverted elements', shortLabel: 'Quality' },
+        { action: 'geometry-info', label: 'Measurements & mesher capabilities', shortLabel: 'Capabilities' },
+        { action: 'mesh-delete-elements', label: 'Delete elements…', shortLabel: 'Delete elements', danger: true },
+      ];
+    case 'part':
+      return [
+        { action: 'mesh-append', label: 'Append mesh (.inp / .msh / .mesh)…', shortLabel: 'Append mesh', primary: true },
+        { action: 'mesh-transform', label: 'Transform / copy parts…', shortLabel: 'Transform' },
+        { action: 'mesh-quality', label: 'Inspect mesh quality', shortLabel: 'Quality' },
+      ];
     case 'node-set':
       return [{ action: 'nodeset-add', label: 'Create node set', shortLabel: 'New node set', primary: true }];
     case 'element-set':
@@ -131,6 +208,8 @@ export function collectionActions(node: ActionTreeNode): ContextualAction[] {
       return [{ action: 'surface-add', label: 'Create surface', shortLabel: 'New surface', primary: true }];
     case 'reference-point':
       return [{ action: 'rp-add', label: 'Create reference point', shortLabel: 'New reference point', primary: true }];
+    case 'coordinate-system':
+      return [{ action: 'cs-add', label: 'Create coordinate system', shortLabel: 'New coordinate system', primary: true }];
     case 'material':
       return [{ action: 'material-add', label: 'Create elastic material', shortLabel: 'New material', primary: true }];
     case 'section':
@@ -150,13 +229,23 @@ export function collectionActions(node: ActionTreeNode): ContextualAction[] {
         { action: 'amplitude-add', label: 'Create tabular amplitude', shortLabel: 'New amplitude', primary: true },
         { action: 'amplitude-assign', label: 'Assign amplitude to condition', shortLabel: 'Assign…' },
       ];
+    case 'initial-temperature':
+      return [{ action: 'initial-temp-add', label: 'Create initial temperature', shortLabel: 'Initial temperature', primary: true }];
+    case 'defined-temperature':
+      return [{ action: 'defined-temp-add', label: 'Create defined temperature', shortLabel: 'Defined temperature', primary: true }];
     case 'step':
-      return [{ action: 'step-add', label: 'Create static step', shortLabel: 'New step', primary: true }];
+      return [
+        { action: 'step-add', label: 'Create static step', shortLabel: 'New static step', primary: true },
+        { action: 'analysis-step-add', label: 'Create Frequency / Buckle / Thermal step…', shortLabel: 'Thermal / Modal / Buckle' },
+      ];
     case 'boundary':
       return [
         { action: 'boundary-add', label: 'Create displacement / rotation support', shortLabel: 'Displacement / rotation', primary: true },
         { action: 'support-add', label: 'Create fixed support', shortLabel: 'Fixed support' },
+        { action: 'temp-bc-add', label: 'Create temperature BC', shortLabel: 'Temperature BC' },
       ];
+    case 'temperature-bc':
+      return [{ action: 'temp-bc-add', label: 'Create temperature BC', shortLabel: 'Temperature BC', primary: true }];
     case 'force':
       return [
         { action: 'force-add', label: 'Create nodal force (per node)', shortLabel: 'Nodal force', primary: true },
@@ -165,7 +254,12 @@ export function collectionActions(node: ActionTreeNode): ContextualAction[] {
         { action: 'pressure-add', label: 'Create uniform pressure', shortLabel: 'Pressure' },
         { action: 'gravity-add', label: 'Create gravity load', shortLabel: 'Gravity' },
         { action: 'centrifugal-add', label: 'Create centrifugal load', shortLabel: 'Centrifugal' },
+        { action: 'thermal-load-add', label: 'Create thermal load (Film / Radiation / Flux)', shortLabel: 'Thermal load' },
       ];
+    case 'thermal-load':
+      return [{ action: 'thermal-load-add', label: 'Create thermal load (Film / Radiation / Flux)', shortLabel: 'Thermal load', primary: true }];
+    case 'analysis-job':
+      return [{ action: 'analysis-job-run', label: 'Run hosted CalculiX analysis…', shortLabel: 'Run analysis', primary: true }];
     case 'field-output':
       return [{ action: 'field-output-add', label: 'Create field output', shortLabel: 'New field output', primary: true }];
     case 'history-output':
@@ -179,13 +273,16 @@ export function collectionActions(node: ActionTreeNode): ContextualAction[] {
 export function itemActions(node: ActionTreeNode): ContextualAction[] {
   if (node.kind === 'collection' || node.kind === 'model') return collectionActions(node);
   const toggleLabel = node.active === false ? 'Activate' : 'Deactivate';
-  if (node.editor === 'material') {
-    const actions: ContextualAction[] = [
-      { action: 'material-save', label: 'Edit elastic properties', shortLabel: 'Edit', primary: true },
-      { action: 'material-density-save', label: 'Edit elastic & density', shortLabel: 'Density' },
-      { action: 'material-plastic-save', label: 'Edit plasticity curve', shortLabel: 'Plasticity' },
-    ];
-    if (node.details.includes('Plastic')) {
+  if (node.editor === 'material' || node.editor === 'material-thermal') {
+    const actions: ContextualAction[] = node.editor === 'material-thermal'
+      ? [{ action: 'material-properties-save', label: 'Edit thermal & T-dependent tables', shortLabel: 'Thermal / T-tables', primary: true }]
+      : [
+          { action: 'material-save', label: 'Edit elastic properties', shortLabel: 'Edit', primary: true },
+          { action: 'material-density-save', label: 'Edit elastic & density', shortLabel: 'Density' },
+          { action: 'material-properties-save', label: 'Thermal & temperature tables…', shortLabel: 'Thermal / T-tables' },
+          { action: 'material-plastic-save', label: 'Edit plasticity curve', shortLabel: 'Plasticity' },
+        ];
+    if (node.editor === 'material' && node.details.includes('Plastic')) {
       actions.push({ action: 'material-plastic-remove', label: 'Remove plasticity', shortLabel: 'Clear plasticity', danger: true });
     }
     actions.push(
@@ -202,21 +299,70 @@ export function itemActions(node: ActionTreeNode): ContextualAction[] {
       { action: 'section-remove', label: 'Remove section', shortLabel: 'Remove', danger: true },
     ];
   }
+  if (node.editor === 'cad-source') {
+    return [
+      { action: 'geometry-info', label: 'Geometry metadata & measurements', shortLabel: 'Metadata', primary: true },
+      { action: 'geometry-remesh', label: 'Mesh setup & remesh…', shortLabel: 'Remesh' },
+      { action: 'geometry-transform', label: 'Transform / copy CAD…', shortLabel: 'Transform' },
+      { action: 'geometry-edit', label: 'Split / boolean / repair CAD…', shortLabel: 'Split / Edit' },
+      { action: 'geometry-export', label: 'Export CAD…', shortLabel: 'Export' },
+    ];
+  }
+  if (node.editor === 'cad-volume') {
+    return [
+      { action: 'geometry-transform', label: 'Transform / copy CAD volume…', shortLabel: 'Transform', primary: true },
+      { action: 'geometry-edit', label: 'Split / boolean / repair CAD…', shortLabel: 'Split / Edit' },
+      { action: 'geometry-export', label: 'Export volume CAD…', shortLabel: 'Export' },
+      { action: 'geometry-info', label: 'Geometry metadata', shortLabel: 'Metadata' },
+    ];
+  }
+  if (node.editor === 'cad-face') {
+    return [
+      { action: 'geometry-remesh', label: 'Refine face mesh size…', shortLabel: 'Face size', primary: true },
+      { action: 'geometry-edit', label: 'Sweep / revolve face…', shortLabel: 'Sweep / Revolve' },
+      { action: 'geometry-info', label: 'Geometry metadata', shortLabel: 'Metadata' },
+    ];
+  }
+  if (node.editor === 'mesh-setup') {
+    return [
+      { action: 'geometry-remesh', label: 'Edit mesh setup & remesh…', shortLabel: 'Remesh', primary: true },
+      { action: 'geometry-info', label: 'Mesher & kernel status', shortLabel: 'Status' },
+    ];
+  }
+  if (node.editor === 'part') {
+    return [
+      { action: 'mesh-transform', label: 'Transform / copy part', shortLabel: 'Transform', primary: true },
+      { action: 'part-rename', label: 'Rename part', shortLabel: 'Rename' },
+      { action: 'part-active', label: `${toggleLabel} part`, shortLabel: toggleLabel },
+      { action: 'mesh-quality', label: 'Inspect mesh quality', shortLabel: 'Quality' },
+    ];
+  }
+  if (node.editor === 'coordinate-system') {
+    return [
+      { action: 'cs-save', label: 'Edit coordinate system', shortLabel: 'Edit', primary: true },
+      { action: 'cs-rename', label: 'Rename coordinate system', shortLabel: 'Rename' },
+      { action: 'cs-active', label: `${toggleLabel} coordinate system`, shortLabel: toggleLabel },
+      { action: 'cs-remove', label: 'Remove coordinate system', shortLabel: 'Remove', danger: true },
+    ];
+  }
   if (node.editor === 'node-set') {
     return [
       { action: 'nodeset-save', label: 'Edit node set', shortLabel: 'Edit', primary: true },
+      { action: 'nodeset-duplicate', label: 'Duplicate node set', shortLabel: 'Duplicate' },
       { action: 'nodeset-remove', label: 'Remove unused node set', shortLabel: 'Remove', danger: true },
     ];
   }
   if (node.editor === 'element-set') {
     return [
       { action: 'elementset-save', label: 'Edit element set', shortLabel: 'Edit', primary: true },
+      { action: 'elementset-duplicate', label: 'Duplicate element set', shortLabel: 'Duplicate' },
       { action: 'elementset-remove', label: 'Remove unused element set', shortLabel: 'Remove', danger: true },
     ];
   }
   if (node.editor === 'surface') {
     return [
       { action: 'surface-save', label: 'Edit surface', shortLabel: 'Edit', primary: true },
+      { action: 'surface-duplicate', label: 'Duplicate surface', shortLabel: 'Duplicate' },
       { action: 'surface-remove', label: 'Remove unused surface', shortLabel: 'Remove', danger: true },
     ];
   }
@@ -318,6 +464,48 @@ export function itemActions(node: ActionTreeNode): ContextualAction[] {
       { action: 'field-output-active', label: `${toggleLabel} field output`, shortLabel: toggleLabel },
       { action: 'field-output-propagate', label: 'Propagate to following steps', shortLabel: 'Propagate' },
       { action: 'field-output-remove', label: 'Remove field output', shortLabel: 'Remove', danger: true },
+    ];
+  }
+  if (node.editor === 'analysis-step') {
+    return [
+      { action: 'analysis-step-save', label: 'Edit analysis step', shortLabel: 'Edit', primary: true },
+      { action: 'analysis-step-duplicate', label: 'Duplicate step', shortLabel: 'Duplicate' },
+      { action: 'analysis-step-active', label: `${toggleLabel} step`, shortLabel: toggleLabel },
+      { action: 'analysis-step-remove', label: 'Remove step', shortLabel: 'Remove', danger: true },
+    ];
+  }
+  if (node.editor === 'initial-temperature') {
+    return [
+      { action: 'initial-temp-save', label: 'Edit initial temperature', shortLabel: 'Edit', primary: true },
+      { action: 'initial-temp-active', label: `${toggleLabel} initial temperature`, shortLabel: toggleLabel },
+      { action: 'initial-temp-remove', label: 'Remove initial temperature', shortLabel: 'Remove', danger: true },
+    ];
+  }
+  if (node.editor === 'defined-temperature') {
+    return [
+      { action: 'defined-temp-save', label: 'Edit defined temperature', shortLabel: 'Edit', primary: true },
+      { action: 'defined-temp-active', label: `${toggleLabel} defined temperature`, shortLabel: toggleLabel },
+      { action: 'defined-temp-remove', label: 'Remove defined temperature', shortLabel: 'Remove', danger: true },
+    ];
+  }
+  if (node.editor === 'temperature-bc') {
+    return [
+      { action: 'temp-bc-save', label: 'Edit temperature BC', shortLabel: 'Edit', primary: true },
+      { action: 'temp-bc-active', label: `${toggleLabel} temperature BC`, shortLabel: toggleLabel },
+      { action: 'temp-bc-remove', label: 'Remove temperature BC', shortLabel: 'Remove', danger: true },
+    ];
+  }
+  if (node.editor === 'thermal-load') {
+    return [
+      { action: 'thermal-load-save', label: 'Edit thermal load', shortLabel: 'Edit', primary: true },
+      { action: 'thermal-load-active', label: `${toggleLabel} thermal load`, shortLabel: toggleLabel },
+      { action: 'thermal-load-remove', label: 'Remove thermal load', shortLabel: 'Remove', danger: true },
+    ];
+  }
+  if (node.editor === 'analysis-job') {
+    return [
+      { action: 'analysis-job-inspect', label: 'Inspect job status, logs & results', shortLabel: 'Inspect / Open', primary: true },
+      { action: 'analysis-job-run', label: 'Run new CalculiX analysis…', shortLabel: 'New run' },
     ];
   }
   if (node.editor === 'history-output') {
