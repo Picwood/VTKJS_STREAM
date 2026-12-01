@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-30",
+  "milestones": ["M08"],
+  "cases": ["M08-T01", "M08-T02", "M08-T03", "M08-T04"],
+  "status": "in_progress",
+  "reason_not_passed": "Desktop-oracle differential runs against native PrePoMax have not yet been executed; Code_Aster binary is unavailable on this host (blocked_unavailable, unqualified handoff preview only); shell/membrane/mass sections, symbolic equation readback, custom step controls, and dynamic/harmonic step families remain open.",
+  "tool_versions": {
+    "calculix": "2.21",
+    "code_aster": "blocked_unavailable"
+  },
+  "numerical_fixtures_verified": {
+    "steady_state_heat_conduction": { "midplane_T_actual": 50.0, "expected": 50.0, "passed": true },
+    "convective_film_heat_transfer": { "tip_T_actual": 46.667, "expected": 46.667, "biot": 2.0, "passed": true },
+    "thermal_expansion_static": { "tip_U1_actual": 0.0048, "expected": 0.0048, "passed": true },
+    "coupled_temp_disp": { "fields": ["NDTEMP", "DISP"], "passed": true },
+    "frequency_modal_cantilever": { "modes": 4, "first_hz": 62575.465, "ascending": true, "passed": true },
+    "linear_buckling_column": { "positive_load_factor": true, "passed": true }
+  },
+  "verified_suites": {
+    "dotnet_build": { "status": "passed", "warnings": 0, "errors": 0 },
+    "meshio_characterization_en_US_and_it_IT": { "status": "passed", "checks": 4512 },
+    "client_vitest": { "status": "passed", "files": 35, "tests": 134 },
+    "client_build": { "status": "passed" },
+    "python_m08_hosted_solver_and_isolation": { "status": "passed", "checks": 25, "restart_durable": true },
+    "python_regressions": {
+      "status": "passed",
+      "suites": [
+        "test-web-workspace.py",
+        "test-m02-durable-workspaces.py",
+        "test-m03-m04-r1.py",
+        "test-m05-m06-r1.py",
+        "test-m07-geometry-meshing.py"
+      ]
+    },
+    "playwright_web_workspace": { "status": "passed", "passed": 16, "skipped": 1, "failed": 0 }
+  },
+  "visual_checks": {
+    "thermal_material_tables_editor": "verified_in_chromium",
+    "hosted_solver_capability_and_runner_card": "verified_in_chromium",
+    "thermal_ndtemp_3d_contour": "verified_in_chromium_webgl2",
+    "clamped_cantilever_frequency_mode_3d": "verified_in_chromium_webgl2"
+  }
+}

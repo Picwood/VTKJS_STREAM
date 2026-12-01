@@ -25,6 +25,22 @@ project storage and an online deployment remain delivery gates. Download PMA
 projects to retain pilot work. The existing Linux/GTK evidence below remains
 the engineering baseline.
 
+## Vertex-morphing thickness optimization (`03 Optimize` tab)
+
+The browser workspace includes a single-step **3D vertex-morphing thickness optimization** tab (`03 Optimize`) backed by an isolated CalculiX overlay supporting both **Intel MKL PARDISO** and **PaStiX** with resident geometry continuation (cached-factor FGMRES + nonlinear equilibrium continuation without restarting from scratch):
+
+- **Supported physics & design variables:** Single `*STATIC` step — linear static or nonlinear (`NLGEOM`, surface-to-surface contact with optional `CCX_SYMMETRIC_FRICTION=1`, large deformations; plasticity and multi-step deferred to v2). Supports **two-way thickening & thinning** ($\Delta t \in [\Delta t_{\min} \le 0, \Delta t_{\max} \ge 0]$) and **multi-surface optimization** (up to 16 surfaces, either **Independent** via Trust-Region SLP minimizing total added volume $\Delta V(\mathbf{t})$ or **Coupled** sharing a single $\Delta t$ with smooth seam deformation). 3D solid elements (`C3D4`/`C3D6`/`C3D8*`/`C3D10`/`C3D15`/`C3D20*`) are morphable; companion beam elements (`B31`/`B32`), contact/`*TIE` surfaces, and each morph surface perimeter $\partial\Gamma$ are automatically pinned.
+- **Interactive workflow:** Upload any single-step CalculiX `.inp` (preserved verbatim except patched `*NODE` lines on export), select one or more `*SURFACE`s or pick faces directly on the 3D mesh, inspect two-way Jacobian safety bounds and **live 3D multi-mode morph preview sliders**, configure scoped criteria (von Mises IP/nodal, displacement magnitude/components, strain energy / `%` stiffness gain, added volume $\Delta V$), view morphed per-iteration `.frd` results in VTK.js, verify against a full-history fresh solve, and export the coordinate-patched `.inp`.
+- **Build & test commands:**
+  - Build optimization solver overlay (leaves `ccx_2.21_MT_pardiso_pastix_patched` untouched):
+    `NPROCS=2 bash CalculiX/ccx_2.23_Optim/CalculiX-Builder/build-pastix-optim.sh`
+  - Differential solver verification (PARDISO + PaStiX, linear + nonlinear contact/friction/beams):
+    `python3 scripts/test-calculix-morph-optim.py`
+  - End-to-end web API acceptance test:
+    `python3 scripts/test-web-optimize.py`
+  - Browser Playwright E2E test:
+    `npx --prefix prototypes/VtkJsStreaming/src/client playwright test --config prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts optimize-morph.spec.mts`
+
 # Linux development and migration
 
 The native Linux port is in progress. Start with the [migration status and next gates](docs/LINUX_PORT_PROGRESS.md). The VTK.js server/client are portable; the complete PrePoMax desktop application still requires Windows.

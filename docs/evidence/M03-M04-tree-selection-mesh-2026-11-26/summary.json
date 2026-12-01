@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-26",
+  "milestones": ["M03", "M04"],
+  "cases": ["M03-T01", "M03-T02", "M03-T03", "M04-T01", "M04-T02", "M04-T03", "M04-T04"],
+  "status": "in_progress",
+  "reason_not_passed": "Desktop-oracle differential runs against native PrePoMax have not yet been executed on a desktop-capable host.",
+  "verified_suites": {
+    "dotnet_build": { "status": "passed", "warnings": 0, "errors": 0 },
+    "meshio_characterization_en_US": { "status": "passed", "checks": 4374 },
+    "meshio_characterization_it_IT": { "status": "passed", "checks": 4374 },
+    "client_vitest": { "status": "passed", "files": 33, "tests": 126 },
+    "client_build": { "status": "passed" },
+    "python_m03_m04_http_ccx": { "status": "passed", "checks": 16, "ccx_solved": true },
+    "python_regressions": { "status": "passed", "suites": ["test-web-workspace.py", "test-m02-durable-workspaces.py", "test-m05-m06-r1.py"] },
+    "playwright_web_workspace": { "status": "passed", "passed": 14, "skipped": 1, "failed": 0 }
+  },
+  "visual_checks": {
+    "filled_face_surface_selection": "verified_in_chromium_webgl2",
+    "coplanar_z_fighting": "none_observed",
+    "quad_diagonal_suppression": "verified",
+    "mesh_quality_bad_element_highlight": "verified"
+  }
+}

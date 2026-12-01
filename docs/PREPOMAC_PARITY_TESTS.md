@@ -2,7 +2,7 @@
 
 Generated from [parity/plan.json](parity/plan.json), updated 2026-11-26. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
 
-**53 acceptance cases** (13 in_progress, 4 passed, 36 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
+**53 acceptance cases** (26 in_progress, 4 passed, 23 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
 
 Implementation order, release gates, comparison rules, numerical thresholds and evidence requirements are in the [roadmap](PREPOMAC_IMPLEMENTATION_ROADMAP.md). Cases with `web_only` reference mode cover online behavior absent from desktop Prepomac. `mixed` cases retain desktop semantics and add an explicitly adapted hosted/native boundary.
 
@@ -164,11 +164,11 @@ Evidence: [REPORT.md](evidence/M02-durable-workspaces-2026-11-26/REPORT.md), [su
 
 ## M03 — Model tree, viewport selection and interaction
 
-Milestone prerequisites: M01. Status: **planned**.
+Milestone prerequisites: M01. Status: **in_progress**.
 
 ### M03-T01 — Model-tree identity and object actions
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Model_Keyword_Tree_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Model_Keyword_Tree_Coverage.py), [Test_Model_Parts.py](../../../../APIs/Python/Test_Scripts/Test_Model_Parts.py), [ProjectModelTreeChecks.cs](../portable/tests/MeshIO.Characterization/ProjectModelTreeChecks.cs).
 
@@ -178,15 +178,15 @@ Fixtures: Populated Model tree with empty collections, identical names in differ
 2. Create/edit/duplicate/rename/remove/activate/show/hide actions attach to the correct object/collection; unavailable actions are explicit.
 3. Selection and expansion survive edits, refresh, undo and reopen without selecting the wrong step-local object.
 
- Revision-scoped workspace reads and scene reuse measured on a 316930-node mesh. Functional HTTP/browser regression passes; full navigation and tree parity remain open.
+2026-11-26: Full Model Tree identity, part visibility eye toggles, part rename/active persistence (GetActiveInputText), inspectable read-only definitions, and persisted expansion/selection across edits/reloads verified in MeshIO.Characterization, HTTP and Playwright E2E (plus earlier 316930-node performance measurements). Desktop-oracle differential run remains open.
 
-Implementation: [WEB_WORKSPACE_PERFORMANCE.md](WEB_WORKSPACE_PERFORMANCE.md).
+Implementation: [WEB_WORKSPACE_PERFORMANCE.md](WEB_WORKSPACE_PERFORMANCE.md), [M03_M04_TREE_SELECTION_MESH.md](M03_M04_TREE_SELECTION_MESH.md), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [ProjectParts.cs](../portable/PrePoMax.Application/ProjectParts.cs), [treeActions.ts](../prototypes/VtkJsStreaming/src/client/src/treeActions.ts), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [M03M04Checks.cs](../portable/tests/MeshIO.Characterization/M03M04Checks.cs), [test-m03-m04-r1.py](../scripts/test-m03-m04-r1.py), [m03-m04.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts).
 
-Evidence: [summary.json](evidence/M03-workspace-performance-2026-11-17/summary.json), [summary.json](evidence/M03-editor-responsiveness-2026-11-17/summary.json).
+Evidence: [summary.json](evidence/M03-workspace-performance-2026-11-17/summary.json), [summary.json](evidence/M03-editor-responsiveness-2026-11-17/summary.json), [REPORT.md](evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md), [summary.json](evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json).
 
 ### M03-T02 — Source-ID picking and selection algebra
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Selection_Correctness.py](../../../../APIs/Python/Test_Scripts/Test_Selection_Correctness.py), [Test_Selection_Pick.py](../../../../APIs/Python/Test_Scripts/Test_Selection_Pick.py), [Test_Api_Topology.py](../../../../APIs/Python/Test_Scripts/Test_Api_Topology.py).
 
@@ -196,11 +196,15 @@ Fixtures: Sparse/large source IDs, coincident faces, hidden parts, transformed/l
 2. Add/subtract/intersect/invert/all/clear/undo and selection precision follow the reference semantics; hiding a part does not rewrite an already stored selection.
 3. Reject stale topology or client-supplied invalid memberships; preview limits never silently truncate saved region membership.
 
-Evidence: none recorded.
+2026-11-26: Server-validated node/element/edge/face/angle/part/rectangle selection, filled-face surface & element overlays with polygon offset & clean perimeter lines, high-capacity ProjectModelTree.Highlight with honest truncation reporting, and part-hide independence verified in Vitest, MeshIO.Characterization, HTTP and Playwright WebGL2 E2E. Desktop-oracle differential run remains open.
+
+Implementation: [M03_M04_TREE_SELECTION_MESH.md](M03_M04_TREE_SELECTION_MESH.md), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [ProjectMeshNodeSelection.cs](../portable/PrePoMax.Application/ProjectMeshNodeSelection.cs), [ProjectMeshNodeFrustum.cs](../portable/PrePoMax.Application/ProjectMeshNodeFrustum.cs), [selectionOverlay.ts](../prototypes/VtkJsStreaming/src/client/src/selectionOverlay.ts), [selectionOverlay.test.ts](../prototypes/VtkJsStreaming/src/client/src/selectionOverlay.test.ts), [vtkSceneView.ts](../prototypes/VtkJsStreaming/src/client/src/vtkSceneView.ts), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [m03-m04.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts).
+
+Evidence: [REPORT.md](evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md), [summary.json](evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json).
 
 ### M03-T03 — Navigation and graphics interaction
 
-Status: **planned**. Policy: `geometry-visual`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `geometry-visual`. Reference mode: `desktop`.
 
 References: [verify-navigation.py](../../../../macOS/verify-navigation.py).
 
@@ -210,7 +214,11 @@ Fixtures: Known camera poses; pointer release outside viewport; repeated/mixed m
 2. Camera orientation, projection, recenter/fit and selection coexist; page scrolling or context menus do not leave a stuck drag.
 3. Use geometric/camera assertions plus screenshots; report any browser/platform input adaptation explicitly.
 
-Evidence: none recorded.
+2026-11-26: All 7 camera presets, Ortho/Persp projection toggle, Box Zoom, Standard/PrePoMax mouse-chord navigation controller, leak-free pointer-capture release outside viewport, and clean right-click viewport context menu verified in Vitest (viewportNavigation.test.ts) and Playwright Chromium E2E (m03-m04.spec.mts). Desktop-oracle differential run remains open.
+
+Implementation: [M03_M04_TREE_SELECTION_MESH.md](M03_M04_TREE_SELECTION_MESH.md), [viewportNavigation.ts](../prototypes/VtkJsStreaming/src/client/src/viewportNavigation.ts), [viewportNavigation.test.ts](../prototypes/VtkJsStreaming/src/client/src/viewportNavigation.test.ts), [vtkSceneView.ts](../prototypes/VtkJsStreaming/src/client/src/vtkSceneView.ts), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [m03-m04.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts).
+
+Evidence: [REPORT.md](evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md), [summary.json](evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json).
 
 ## M04 — Mesh import/append, regions and mesh maintenance
 
@@ -230,13 +238,13 @@ Fixtures: Mesh fixtures with sparse IDs, same-name parts/sets, duplicate node/el
 
 Tolerant flat-deck mesh extraction, a single untransformed instance, isotropic elastic/density tables and solid-section assignments are implemented with explicit skip reports. First static-step/settings/support/CLOAD definitions and their exports were qualified against two desktop formatting fixtures; the linear cube matches externally solved displacement fingerprints. Bounded multi-step inheritance, replacement/addition and explicit CalculiX/Abaqus OP rules now match the desktop public editing API and source/editor/browser external CalculiX results across all four steps. Raw desktop INP-reader inheritance/reset differences are retained as known mismatches; this is not raw importer equivalence or Abaqus solver qualification. Relative tabular model-level amplitudes and support/CLOAD links now import with step-time endpoint holds and total-time continuation; tables/links/controls match the desktop editing oracle, and all 12 emitted U1 frames per three-step case match source/editor/browser external CalculiX solves. General alias remapping, other amplitude forms, pressure import, broader definitions/assemblies, append and the full gate remain open. User priority update (2026-11-18): defer pressure import for now; keep it outside current implementation priorities.
 
-Implementation: [WEB_INP_IMPORT.md](WEB_INP_IMPORT.md), [InpAnalysisImport.cs](../portable/PrePoMax.Application/InpAnalysisImport.cs), [InpAnalysisImportChecks.cs](../portable/tests/MeshIO.Characterization/InpAnalysisImportChecks.cs), [run-inp-analysis-parity.py](../scripts/run-inp-analysis-parity.py), [reference_inp_analysis.py](../tests/parity/reference_inp_analysis.py), [material-sections-calculix.inp](../tests/parity/fixtures/material-sections-calculix.inp), [material-sections-abaqus.inp](../tests/parity/fixtures/material-sections-abaqus.inp), [M04_INP_MATERIALS_SECTIONS.md](M04_INP_MATERIALS_SECTIONS.md), [InpStaticImport.cs](../portable/PrePoMax.Application/InpStaticImport.cs), [InpStaticImportChecks.cs](../portable/tests/MeshIO.Characterization/InpStaticImportChecks.cs), [run-inp-static-parity.py](../scripts/run-inp-static-parity.py), [reference_inp_static.py](../tests/parity/reference_inp_static.py), [static-step-calculix.inp](../tests/parity/fixtures/static-step-calculix.inp), [static-step-abaqus.inp](../tests/parity/fixtures/static-step-abaqus.inp), [M04_INP_STATIC_STEPS.md](M04_INP_STATIC_STEPS.md), [M04_INP_STATIC_HISTORIES.md](M04_INP_STATIC_HISTORIES.md), [InpHistoryImportChecks.cs](../portable/tests/MeshIO.Characterization/InpHistoryImportChecks.cs), [run-inp-history-parity.py](../scripts/run-inp-history-parity.py), [reference_inp_history.py](../tests/parity/reference_inp_history.py), [static-history-first.inp](../tests/parity/fixtures/static-history-first.inp), [static-history-calculix.inp](../tests/parity/fixtures/static-history-calculix.inp), [static-history-abaqus.inp](../tests/parity/fixtures/static-history-abaqus.inp), [M04_INP_AMPLITUDES.md](M04_INP_AMPLITUDES.md), [InpAmplitudeImport.cs](../portable/PrePoMax.Application/InpAmplitudeImport.cs), [InpAmplitudeImportChecks.cs](../portable/tests/MeshIO.Characterization/InpAmplitudeImportChecks.cs), [run-inp-amplitude-parity.py](../scripts/run-inp-amplitude-parity.py), [reference_inp_amplitudes.py](../tests/parity/reference_inp_amplitudes.py), [amplitude-step.inp](../tests/parity/fixtures/amplitude-step.inp), [amplitude-step-first.inp](../tests/parity/fixtures/amplitude-step-first.inp), [amplitude-total.inp](../tests/parity/fixtures/amplitude-total.inp), [amplitude-total-first.inp](../tests/parity/fixtures/amplitude-total-first.inp).
+Implementation: [WEB_INP_IMPORT.md](WEB_INP_IMPORT.md), [InpAnalysisImport.cs](../portable/PrePoMax.Application/InpAnalysisImport.cs), [InpAnalysisImportChecks.cs](../portable/tests/MeshIO.Characterization/InpAnalysisImportChecks.cs), [run-inp-analysis-parity.py](../scripts/run-inp-analysis-parity.py), [reference_inp_analysis.py](../tests/parity/reference_inp_analysis.py), [material-sections-calculix.inp](../tests/parity/fixtures/material-sections-calculix.inp), [material-sections-abaqus.inp](../tests/parity/fixtures/material-sections-abaqus.inp), [M04_INP_MATERIALS_SECTIONS.md](M04_INP_MATERIALS_SECTIONS.md), [InpStaticImport.cs](../portable/PrePoMax.Application/InpStaticImport.cs), [InpStaticImportChecks.cs](../portable/tests/MeshIO.Characterization/InpStaticImportChecks.cs), [run-inp-static-parity.py](../scripts/run-inp-static-parity.py), [reference_inp_static.py](../tests/parity/reference_inp_static.py), [static-step-calculix.inp](../tests/parity/fixtures/static-step-calculix.inp), [static-step-abaqus.inp](../tests/parity/fixtures/static-step-abaqus.inp), [M04_INP_STATIC_STEPS.md](M04_INP_STATIC_STEPS.md), [M04_INP_STATIC_HISTORIES.md](M04_INP_STATIC_HISTORIES.md), [InpHistoryImportChecks.cs](../portable/tests/MeshIO.Characterization/InpHistoryImportChecks.cs), [run-inp-history-parity.py](../scripts/run-inp-history-parity.py), [reference_inp_history.py](../tests/parity/reference_inp_history.py), [static-history-first.inp](../tests/parity/fixtures/static-history-first.inp), [static-history-calculix.inp](../tests/parity/fixtures/static-history-calculix.inp), [static-history-abaqus.inp](../tests/parity/fixtures/static-history-abaqus.inp), [M04_INP_AMPLITUDES.md](M04_INP_AMPLITUDES.md), [InpAmplitudeImport.cs](../portable/PrePoMax.Application/InpAmplitudeImport.cs), [InpAmplitudeImportChecks.cs](../portable/tests/MeshIO.Characterization/InpAmplitudeImportChecks.cs), [run-inp-amplitude-parity.py](../scripts/run-inp-amplitude-parity.py), [reference_inp_amplitudes.py](../tests/parity/reference_inp_amplitudes.py), [amplitude-step.inp](../tests/parity/fixtures/amplitude-step.inp), [amplitude-step-first.inp](../tests/parity/fixtures/amplitude-step-first.inp), [amplitude-total.inp](../tests/parity/fixtures/amplitude-total.inp), [amplitude-total-first.inp](../tests/parity/fixtures/amplitude-total-first.inp), [ProjectMeshAppend.cs](../portable/PrePoMax.Application/ProjectMeshAppend.cs), [M03M04Checks.cs](../portable/tests/MeshIO.Characterization/M03M04Checks.cs), [test-m03-m04-r1.py](../scripts/test-m03-m04-r1.py), [m03-m04.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts), [M03_M04_TREE_SELECTION_MESH.md](M03_M04_TREE_SELECTION_MESH.md).
 
-Evidence: [REPORT.md](evidence/M04-inp-2026-11-17/REPORT.md), [summary.json](evidence/M04-inp-2026-11-17/summary.json), [REPORT.md](evidence/M04-crown-import-2026-11-17/REPORT.md), [summary.json](evidence/M04-crown-import-2026-11-17/summary.json), [REPORT.md](evidence/M04-inp-analysis-2026-11-17/REPORT.md), [summary.json](evidence/M04-inp-analysis-2026-11-17/summary.json), [REPORT.md](evidence/M04-inp-static-2026-11-18/REPORT.md), [summary.json](evidence/M04-inp-static-2026-11-18/summary.json), [REPORT.md](evidence/M04-inp-history-2026-11-18/REPORT.md), [summary.json](evidence/M04-inp-history-2026-11-18/summary.json), [REPORT.md](evidence/M04-inp-amplitudes-2026-11-18/REPORT.md), [summary.json](evidence/M04-inp-amplitudes-2026-11-18/summary.json).
+Evidence: [REPORT.md](evidence/M04-inp-2026-11-17/REPORT.md), [summary.json](evidence/M04-inp-2026-11-17/summary.json), [REPORT.md](evidence/M04-crown-import-2026-11-17/REPORT.md), [summary.json](evidence/M04-crown-import-2026-11-17/summary.json), [REPORT.md](evidence/M04-inp-analysis-2026-11-17/REPORT.md), [summary.json](evidence/M04-inp-analysis-2026-11-17/summary.json), [REPORT.md](evidence/M04-inp-static-2026-11-18/REPORT.md), [summary.json](evidence/M04-inp-static-2026-11-18/summary.json), [REPORT.md](evidence/M04-inp-history-2026-11-18/REPORT.md), [summary.json](evidence/M04-inp-history-2026-11-18/summary.json), [REPORT.md](evidence/M04-inp-amplitudes-2026-11-18/REPORT.md), [summary.json](evidence/M04-inp-amplitudes-2026-11-18/summary.json), [REPORT.md](evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md), [summary.json](evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json).
 
 ### M04-T02 — Node/element set lifecycle
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Model_Node_Sets.py](../../../../APIs/Python/Test_Scripts/Test_Model_Node_Sets.py), [Test_Model_Regions.py](../../../../APIs/Python/Test_Scripts/Test_Model_Regions.py), [Test_Model_Region_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Model_Region_Coverage.py).
 
@@ -246,11 +254,15 @@ Fixtures: Overlapping sets, part-derived sets, picked/ID/range selections and de
 2. Renames update typed references; duplicates are independent; removal handles dependents as the reference does.
 3. Unrelated edits, undo/redo, save/reopen and exported region references remain equivalent.
 
-Evidence: none recorded.
+2026-11-26: Complete node-set and element-set create/edit/rename/duplicate/remove lifecycle wired through Model Tree context menus, floating editors, typed commands, and HTTP/Playwright verification. Full desktop-oracle differential run remains open.
+
+Implementation: [M03_M04_TREE_SELECTION_MESH.md](M03_M04_TREE_SELECTION_MESH.md), [ProjectNodeSetEditing.cs](../portable/PrePoMax.Application/ProjectNodeSetEditing.cs), [ProjectElementSets.cs](../portable/PrePoMax.Application/ProjectElementSets.cs), [meshToolsEditor.ts](../prototypes/VtkJsStreaming/src/client/src/meshToolsEditor.ts), [M03M04Checks.cs](../portable/tests/MeshIO.Characterization/M03M04Checks.cs), [test-m03-m04-r1.py](../scripts/test-m03-m04-r1.py).
+
+Evidence: [REPORT.md](evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md), [summary.json](evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json).
 
 ### M04-T03 — Surfaces, reference points and coordinate systems
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Model_Regions.py](../../../../APIs/Python/Test_Scripts/Test_Model_Regions.py), [Test_Model_Region_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Model_Region_Coverage.py), [Test_Api_Topology.py](../../../../APIs/Python/Test_Scripts/Test_Api_Topology.py).
 
@@ -260,11 +272,15 @@ Fixtures: Element/node surfaces, internal backing regions, coordinates and refer
 2. Create/edit/rename/duplicate/remove maintains backing-set ownership, local axes and dependent definitions.
 3. Picking plus serialization/export matches the reference; invalid or stale source faces cannot create partial regions.
 
-Evidence: none recorded.
+2026-11-26: Surface create/edit/rename/duplicate/remove, filled-face rendering, Reference Points, and Cartesian/Cylindrical Coordinate Systems (with BC assignment, rename reference repair, removal guard, PMA persistence, and CalculiX *Transform export + solve) verified across .NET, HTTP and Playwright E2E. Desktop-oracle differential run remains open.
+
+Implementation: [M03_M04_TREE_SELECTION_MESH.md](M03_M04_TREE_SELECTION_MESH.md), [ProjectSurfaceEditing.cs](../portable/PrePoMax.Application/ProjectSurfaceEditing.cs), [ProjectReferencePoints.cs](../portable/PrePoMax.Application/ProjectReferencePoints.cs), [ProjectCoordinateSystems.cs](../portable/PrePoMax.Application/ProjectCoordinateSystems.cs), [ProjectSupportEditing.cs](../portable/PrePoMax.Application/ProjectSupportEditing.cs), [meshToolsEditor.ts](../prototypes/VtkJsStreaming/src/client/src/meshToolsEditor.ts), [M03M04Checks.cs](../portable/tests/MeshIO.Characterization/M03M04Checks.cs), [test-m03-m04-r1.py](../scripts/test-m03-m04-r1.py), [m03-m04.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts).
+
+Evidence: [REPORT.md](evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md), [summary.json](evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json).
 
 ### M04-T04 — Mesh transforms, quality and command-backed recovery
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Model_Mesh_Tools.py](../../../../APIs/Python/Test_Scripts/Test_Model_Mesh_Tools.py), [Test_Model_Inverted_Elements.py](../../../../APIs/Python/Test_Scripts/Test_Model_Inverted_Elements.py), [Test_Custom_Feature_API.py](../../../../APIs/Python/Test_Scripts/Test_Custom_Feature_API.py), [verify-custom-features.py](../../../../macOS/verify-custom-features.py).
 
@@ -274,7 +290,11 @@ Fixtures: Inverted/degenerate elements; diagnostic sets; transformed copied part
 2. Element deletion updates parts, sets, surfaces and dependent validity; undo/redo restores/reapplies exactly.
 3. Transforms/copies retain intended connectivity and region relationships; source parts remain unchanged when copy is requested.
 
-Evidence: none recorded.
+2026-11-26: Part transforms (Translate/Rotate/Scale/Mirror with in-place & copy modes and automatic mirrored element re-orientation), corner-Jacobian inverted/degenerate quality diagnostics, diagnostic element-set creation, filled-red bad-element highlighting, and command-backed element deletion with exact Undo/Redo + real CalculiX solve verified in .NET, HTTP and Playwright E2E. Desktop-oracle differential run remains open.
+
+Implementation: [M03_M04_TREE_SELECTION_MESH.md](M03_M04_TREE_SELECTION_MESH.md), [ProjectMeshMaintenance.cs](../portable/PrePoMax.Application/ProjectMeshMaintenance.cs), [meshToolsEditor.ts](../prototypes/VtkJsStreaming/src/client/src/meshToolsEditor.ts), [M03M04Checks.cs](../portable/tests/MeshIO.Characterization/M03M04Checks.cs), [test-m03-m04-r1.py](../scripts/test-m03-m04-r1.py), [m03-m04.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts).
+
+Evidence: [REPORT.md](evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md), [summary.json](evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json).
 
 ## M05 — Complete static-solid model authoring
 
@@ -434,11 +454,11 @@ Evidence: [REPORT.md](evidence/M05-M06-static-post-2026-11-26/REPORT.md), [summa
 
 ## M07 — Geometry and meshing parity
 
-Milestone prerequisites: M04. Status: **planned**.
+Milestone prerequisites: M04. Status: **in_progress**.
 
 ### M07-T01 — Geometry import, metadata, transforms and assembly exports
 
-Status: **planned**. Policy: `geometry-visual`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `geometry-visual`. Reference mode: `desktop`.
 
 References: [Test_Model_Geometry_Metadata.py](../../../../APIs/Python/Test_Scripts/Test_Model_Geometry_Metadata.py), [Test_Model_Geometry_Transform.py](../../../../APIs/Python/Test_Scripts/Test_Model_Geometry_Transform.py), [Test_Model_Export_Geometry_Assembly.py](../../../../APIs/Python/Test_Scripts/Test_Model_Export_Geometry_Assembly.py), [Test_Model_Export_Sources.py](../../../../APIs/Python/Test_Scripts/Test_Model_Export_Sources.py).
 
@@ -448,11 +468,15 @@ Fixtures: Actual CAD/STL fixtures declared in reference headers; multi-part asse
 2. Move/rotate/mirror/scale preserves expected IDs/names and copied/moved source semantics.
 3. Check joined/per-part assembly exports by semantic geometry, not raw file byte order.
 
-Evidence: none recorded.
+Portable STEP/IGES/BREP/GEO/STL import, topology/measurements inspection, Geometry tree + filled-face CAD highlight, OpenCASCADE Translate/Rotate/Scale/Mirror (move & copy), and assembly/per-volume STEP/BREP/IGES/STL exports are implemented and verified with Gmsh 4.14.0-git / OCC 7.9.2. Remains in_progress pending desktop-oracle differential runs and supplemental analytic CAD metadata (surface radius/axis/inertia).
+
+Implementation: [ProjectGeometry.cs](../portable/PrePoMax.Application/ProjectGeometry.cs), [ProjectGmshImport.cs](../portable/PrePoMax.Application/ProjectGmshImport.cs), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [geometryMeshingEditor.ts](../prototypes/VtkJsStreaming/src/client/src/geometryMeshingEditor.ts), [M07GeometryMeshingChecks.cs](../portable/tests/MeshIO.Characterization/M07GeometryMeshingChecks.cs), [test-m07-geometry-meshing.py](../scripts/test-m07-geometry-meshing.py), [m07-geometry-meshing.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m07-geometry-meshing.spec.mts), [M07_GEOMETRY_MESHING.md](M07_GEOMETRY_MESHING.md).
+
+Evidence: [REPORT.md](evidence/M07-geometry-meshing-2026-11-30/REPORT.md), [summary.json](evidence/M07-geometry-meshing-2026-11-30/summary.json).
 
 ### M07-T02 — Geometry editing, splitting and repair
 
-Status: **planned**. Policy: `geometry-visual`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `geometry-visual`. Reference mode: `desktop`.
 
 References: [Test_Model_Split_Geometry.py](../../../../APIs/Python/Test_Scripts/Test_Model_Split_Geometry.py), [Test_Model_Split_Periodic_Faces.py](../../../../APIs/Python/Test_Scripts/Test_Model_Split_Periodic_Faces.py), [Test_Model_Split_Cells_Compound.py](../../../../APIs/Python/Test_Scripts/Test_Model_Split_Cells_Compound.py), [Test_Model_Split_Cells_Fuse.py](../../../../APIs/Python/Test_Scripts/Test_Model_Split_Cells_Fuse.py), [Test_Model_Split_Cells_Group.py](../../../../APIs/Python/Test_Scripts/Test_Model_Split_Cells_Group.py), [Test_Model_Group_Cells_Plain_Compound.py](../../../../APIs/Python/Test_Scripts/Test_Model_Group_Cells_Plain_Compound.py), [Test_Model_Offset_Face.py](../../../../APIs/Python/Test_Scripts/Test_Model_Offset_Face.py), [Test_Model_Delete_Cad_Faces.py](../../../../APIs/Python/Test_Scripts/Test_Model_Delete_Cad_Faces.py), [Test_Model_Defeature.py](../../../../APIs/Python/Test_Scripts/Test_Model_Defeature.py), [Test_Model_Fuse_Faces_Repair.py](../../../../APIs/Python/Test_Scripts/Test_Model_Fuse_Faces_Repair.py).
 
@@ -462,11 +486,15 @@ Fixtures: Exact BREP split/periodic/compound/hole/offset fixtures declared in th
 2. Preserve semantic selection binding or fail stale topology; do not assert CAD repair succeeded when the reference only reports a warning.
 3. Cancel/failure preserves source geometry; changed native kernel versions require explicit baseline review.
 
-Evidence: none recorded.
+OpenCASCADE SplitByPlane (conformal multi-volume fragments), BooleanFuse, BooleanFragment, BooleanCut, RepairHeal (honest warning/delta reporting), DeleteVolume, explicit stale CadFaceMeshSize invalidation, and atomic failure/cancellation rollback are implemented and verified. Remains in_progress pending desktop-oracle differential runs plus OCC face-offset, defeature, face-delete, periodic-face split, and plain-compound cell grouping.
+
+Implementation: [ProjectGeometry.cs](../portable/PrePoMax.Application/ProjectGeometry.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [geometryMeshingEditor.ts](../prototypes/VtkJsStreaming/src/client/src/geometryMeshingEditor.ts), [M07GeometryMeshingChecks.cs](../portable/tests/MeshIO.Characterization/M07GeometryMeshingChecks.cs), [test-m07-geometry-meshing.py](../scripts/test-m07-geometry-meshing.py), [m07-geometry-meshing.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m07-geometry-meshing.spec.mts), [M07_GEOMETRY_MESHING.md](M07_GEOMETRY_MESHING.md).
+
+Evidence: [REPORT.md](evidence/M07-geometry-meshing-2026-11-30/REPORT.md), [summary.json](evidence/M07-geometry-meshing-2026-11-30/summary.json).
 
 ### M07-T03 — Mesher settings, shells and native job lifecycle
 
-Status: **planned**. Policy: `meshing-semantic`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `meshing-semantic`. Reference mode: `desktop`.
 
 References: [Test_Model_Meshing.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing.py), [Test_Model_Meshing_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Coverage.py), [Test_Model_Meshing_Validity.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Validity.py), [Test_Model_Meshing_Mmg.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Mmg.py), [Test_Model_Meshing_Shell_Types.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Shell_Types.py).
 
@@ -476,11 +504,15 @@ Fixtures: Reference geometry/STL fixtures and each supported mesher with recorde
 2. Compare documented topology/quality/coverage invariants, boundary mapping and exported engineering response; use exact connectivity only when deterministic.
 3. Cancel/timeout/failure cleans owned native processes and preserves previous mesh; unavailable tools are blocked, not passed.
 
-Evidence: none recorded.
+Persistent Gmsh setup (global min/max, Delaunay/Frontal/HXT, 1st/2nd order, Optimize, BoxMeshSize, source-bound CadFaceMeshSize), managed NativeJob timeout/cancellation cleanup, and explicit blocked_unavailable reporting/refusal for absent Netgen, MMG, and QuadWild are implemented and verified. Remains in_progress pending MMG/Netgen host availability, 2D shell element family support, and desktop-oracle differential runs.
+
+Implementation: [ProjectGeometry.cs](../portable/PrePoMax.Application/ProjectGeometry.cs), [ProjectGmshImport.cs](../portable/PrePoMax.Application/ProjectGmshImport.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [geometryMeshingEditor.ts](../prototypes/VtkJsStreaming/src/client/src/geometryMeshingEditor.ts), [M07GeometryMeshingChecks.cs](../portable/tests/MeshIO.Characterization/M07GeometryMeshingChecks.cs), [test-m07-geometry-meshing.py](../scripts/test-m07-geometry-meshing.py), [m07-geometry-meshing.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m07-geometry-meshing.spec.mts), [M07_GEOMETRY_MESHING.md](M07_GEOMETRY_MESHING.md).
+
+Evidence: [REPORT.md](evidence/M07-geometry-meshing-2026-11-30/REPORT.md), [summary.json](evidence/M07-geometry-meshing-2026-11-30/summary.json).
 
 ### M07-T04 — Sweep, revolve, transfinite and mixed-cell mapping
 
-Status: **planned**. Policy: `meshing-semantic`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `meshing-semantic`. Reference mode: `desktop`.
 
 References: [Test_Model_Meshing_Revolve.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Revolve.py), [Test_Model_Meshing_Split_Cells.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Split_Cells.py), [Test_Model_Meshing_Sweep_Compound.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Sweep_Compound.py), [Test_Model_Meshing_Sweep_Transfinite.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Sweep_Transfinite.py), [Test_Model_Meshing_Three_Block_Mapping.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Three_Block_Mapping.py), [Test_Model_Meshing_Transfinite_Frame.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Transfinite_Frame.py), [Test_Model_Meshing_Transfinite_Prism.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Transfinite_Prism.py), [Test_Model_Meshing_Netgen_Transfinite.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_Netgen_Transfinite.py), [Test_Model_Meshing_QuadWild_Transfinite.py](../../../../APIs/Python/Test_Scripts/Test_Model_Meshing_QuadWild_Transfinite.py), [Test_Workflow_Geometry_To_Result.py](../../../../APIs/Python/Test_Scripts/Test_Workflow_Geometry_To_Result.py).
 
@@ -490,7 +522,11 @@ Fixtures: Sweep/revolve/prism/frame/compound BREP fixtures; reference cube.stl w
 2. Compare per-mesher expected semantic outputs and numerical response; do not demand identical numbering across different mesher builds.
 3. Complete geometry-to-model/export/external solve/results/save/reopen and preserve geometry metadata.
 
-Evidence: none recorded.
+Extended MSH2 solid reader (C3D8/C3D20/C3D15 + quad/tri boundary mapping), structured transfinite hex meshing (verified on 4-block sweep_grid4.brep C3D20 and curved revolve_ring.brep C3D8), SweepFace/RevolveFace conformal mixed C3D10+C3D15 extrusion, and full cube.stl -> Gmsh -> CAD-face authoring -> real CalculiX /usr/bin/ccx solve -> FRD upload -> durable restart workflow are implemented and verified. Remains in_progress pending Netgen/QuadWild availability, compound sweep cell-group mapping, and desktop-oracle differential runs.
+
+Implementation: [GmshMsh2Reader.cs](../portable/PrePoMax.Application/GmshMsh2Reader.cs), [ProjectGeometry.cs](../portable/PrePoMax.Application/ProjectGeometry.cs), [ProjectGmshImport.cs](../portable/PrePoMax.Application/ProjectGmshImport.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [geometryMeshingEditor.ts](../prototypes/VtkJsStreaming/src/client/src/geometryMeshingEditor.ts), [M07GeometryMeshingChecks.cs](../portable/tests/MeshIO.Characterization/M07GeometryMeshingChecks.cs), [test-m07-geometry-meshing.py](../scripts/test-m07-geometry-meshing.py), [m07-geometry-meshing.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m07-geometry-meshing.spec.mts), [M07_GEOMETRY_MESHING.md](M07_GEOMETRY_MESHING.md).
+
+Evidence: [REPORT.md](evidence/M07-geometry-meshing-2026-11-30/REPORT.md), [summary.json](evidence/M07-geometry-meshing-2026-11-30/summary.json).
 
 ## M08 — Broader definitions, analysis types and solver settings
 
@@ -508,15 +544,15 @@ Fixtures: All non-composite source branches: temperature tables, shells/membrane
 2. Preserve units, table order, equations, coordinate systems and reference-dependent semantics.
 3. Compare model snapshots and keyword output before/after replace/rename/reopen; run reference numerical fixtures where defined.
 
- Relative tabular amplitude authoring/preview and static displacement-support/nodal-force assignment qualified Nov 18. Ten desktop command-oracle snapshots, exact exported curves and materialized mechanical states match; twelve all-node U1 frames match in external CalculiX. Raw desktop rename needs explicit public-command reference repair; raw reset/patch export differences are retained separately. Used removal is guarded; PMA/Undo/Redo, lazy revision-tagged detail reads, result invalidation and browser workflows pass. Broader curve/assignment/analysis families, full activation, typed IDs/replay and full gates remain open.
+Relative tabular amplitude authoring/preview and static displacement-support/nodal-force assignment qualified Nov 18. Extended Nov 30 with temperature-dependent elastic/density/plastic/thermal-expansion/thermal-conductivity/specific-heat material property tables, ModelProperties physical constants (AbsoluteZero, StefanBoltzmann, NewtonGravity), InitialTemperature initial conditions, and DefinedTemperature step fields persisted in backward-compatible schema v35/v36 with full browser editors and live CalculiX thermal-expansion numerical verification. Shell/membrane/mass sections, mapped distributions, symbolic equation readback and full desktop-oracle runs remain open.
 
-Implementation: [M05_AMPLITUDE_EDITING.md](M05_AMPLITUDE_EDITING.md), [ProjectAmplitudes.cs](../portable/PrePoMax.Application/ProjectAmplitudes.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [ProjectAmplitudeEditingChecks.cs](../portable/tests/MeshIO.Characterization/ProjectAmplitudeEditingChecks.cs), [amplitudeEditor.ts](../prototypes/VtkJsStreaming/src/client/src/amplitudeEditor.ts), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workflow.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts), [playwright.config.mts](../prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts), [run-amplitude-editing-parity.py](../scripts/run-amplitude-editing-parity.py), [reference_amplitude_editing.py](../tests/parity/reference_amplitude_editing.py), [amplitude-edit.inp](../tests/parity/fixtures/amplitude-edit.inp).
+Implementation: [M05_AMPLITUDE_EDITING.md](M05_AMPLITUDE_EDITING.md), [M08_ANALYSIS_TYPES_SOLVERS.md](M08_ANALYSIS_TYPES_SOLVERS.md), [StaticModelMetadata.cs](../portable/PrePoMax.Persistence/StaticModelMetadata.cs), [ProjectAmplitudes.cs](../portable/PrePoMax.Application/ProjectAmplitudes.cs), [ProjectMaterialProperties.cs](../portable/PrePoMax.Application/ProjectMaterialProperties.cs), [ProjectAnalysisDefinitions.cs](../portable/PrePoMax.Application/ProjectAnalysisDefinitions.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [ProjectAmplitudeEditingChecks.cs](../portable/tests/MeshIO.Characterization/ProjectAmplitudeEditingChecks.cs), [M08AnalysisTypesChecks.cs](../portable/tests/MeshIO.Characterization/M08AnalysisTypesChecks.cs), [amplitudeEditor.ts](../prototypes/VtkJsStreaming/src/client/src/amplitudeEditor.ts), [analysisTypesEditor.ts](../prototypes/VtkJsStreaming/src/client/src/analysisTypesEditor.ts), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [workflow.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts), [m08-analysis-solvers.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m08-analysis-solvers.spec.mts), [playwright.config.mts](../prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts), [run-amplitude-editing-parity.py](../scripts/run-amplitude-editing-parity.py), [test-m08-analysis-solvers.py](../scripts/test-m08-analysis-solvers.py), [reference_amplitude_editing.py](../tests/parity/reference_amplitude_editing.py), [amplitude-edit.inp](../tests/parity/fixtures/amplitude-edit.inp).
 
-Evidence: [REPORT.md](evidence/M05-amplitude-editing-2026-11-18/REPORT.md), [summary.json](evidence/M05-amplitude-editing-2026-11-18/summary.json).
+Evidence: [REPORT.md](evidence/M05-amplitude-editing-2026-11-18/REPORT.md), [summary.json](evidence/M05-amplitude-editing-2026-11-18/summary.json), [REPORT.md](evidence/M08-analysis-solvers-2026-11-30/REPORT.md), [summary.json](evidence/M08-analysis-solvers-2026-11-30/summary.json).
 
 ### M08-T02 — Non-static steps, thermal and remaining loads/supports
 
-Status: **planned**. Policy: `native-numerical`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `native-numerical`. Reference mode: `desktop`.
 
 References: [Test_Model_Steps.py](../../../../APIs/Python/Test_Scripts/Test_Model_Steps.py), [Test_Model_BCs.py](../../../../APIs/Python/Test_Scripts/Test_Model_BCs.py), [Test_Model_Loads.py](../../../../APIs/Python/Test_Scripts/Test_Model_Loads.py), [Test_Model_Outputs.py](../../../../APIs/Python/Test_Scripts/Test_Model_Outputs.py), [Test_Journal_Mesh_Setup.py](../../../../APIs/Python/Test_Scripts/Test_Journal_Mesh_Setup.py).
 
@@ -526,11 +562,15 @@ Fixtures: Each source-defined step/control/load/support/defined-field branch and
 2. Match physical/mechanical/thermal units and expressions, activation/order and request compatibility.
 3. Require a numerical fixture for each claimed analysis family before marking family parity; missing reference fixtures are tracked gaps.
 
-Evidence: none recorded.
+Implemented and numerically verified with real CalculiX 2.21 solves on 2026-11-30: HeatTransferStep (steady-state conduction T(2)=50.00 and convective film Bi=2 tip T(4)=46.667), thermal-expansion StaticStep + InitialTemperature + DefinedTemperature (U1=0.0048), CoupledTempDispStep (NDTEMP+DISP), UncoupledTempDispStep, FrequencyStep (4 ascending cantilever eigenmodes in ProjectResults & 3D WebGL2), BuckleStep (positive buckling factor), TemperatureBC, CFlux, DFlux, BodyFlux, FilmHeatTransfer, RadiationHeatTransfer, and step-compatibility refusals. Desktop-oracle differential runs, custom step controls, and modal-dynamic/steady-state-dynamic/transient-dynamic step families remain open.
+
+Implementation: [M08_ANALYSIS_TYPES_SOLVERS.md](M08_ANALYSIS_TYPES_SOLVERS.md), [StaticModelMetadata.cs](../portable/PrePoMax.Persistence/StaticModelMetadata.cs), [ProjectAnalysisDefinitions.cs](../portable/PrePoMax.Application/ProjectAnalysisDefinitions.cs), [ProjectResults.cs](../portable/PrePoMax.Application/ProjectResults.cs), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [M08AnalysisTypesChecks.cs](../portable/tests/MeshIO.Characterization/M08AnalysisTypesChecks.cs), [analysisTypesEditor.ts](../prototypes/VtkJsStreaming/src/client/src/analysisTypesEditor.ts), [m08-analysis-solvers.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m08-analysis-solvers.spec.mts), [test-m08-analysis-solvers.py](../scripts/test-m08-analysis-solvers.py).
+
+Evidence: [REPORT.md](evidence/M08-analysis-solvers-2026-11-30/REPORT.md), [summary.json](evidence/M08-analysis-solvers-2026-11-30/summary.json).
 
 ### M08-T03 — Analysis settings and additional solver handoffs
 
-Status: **planned**. Policy: `native-numerical`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `native-numerical`. Reference mode: `desktop`.
 
 References: [Test_Job_Correctness.py](../../../../APIs/Python/Test_Scripts/Test_Job_Correctness.py), [Test_Analysis.py](../../../../APIs/Python/Test_Scripts/Test_Analysis.py), [verify-calculix.py](../../../../macOS/verify-calculix.py), [verify-calculix.sh](../../../../macOS/verify-calculix.sh), [Dockerfile](../../../../macOS/Native/CodeAster/Dockerfile), [build.sh](../../../../macOS/Native/CodeAster/build.sh).
 
@@ -541,13 +581,15 @@ Fixtures: Recorded CalculiX variants and source-supported Code_Aster solid/plain
 3. Code_Aster numerical comparison needs explicit fixtures; the Dockerfile is source evidence, not an existing parity test.
 4. An unavailable solver/backend remains unqualified; preserve the documented supported subset.
 
-The Code_Aster test gap must be closed with a new differential fixture before claiming parity for that handoff.
+Implemented solver capability probing (/api/workspace/solvers reporting CalculiX 2.21 available and Code_Aster blocked_unavailable), bounded Code_Aster linear-static 3D solid .comm handoff export (/api/workspace/download/code-aster, explicitly flagged unqualified_handoff_only and refusing out-of-subset thermal/modal/nonlinear models), and preserved R1 external CalculiX .inp/.zip handoff intact. Code_Aster remains blocked_unavailable on this host and requires a live differential fixture before claiming parity.
 
-Evidence: none recorded.
+Implementation: [M08_ANALYSIS_TYPES_SOLVERS.md](M08_ANALYSIS_TYPES_SOLVERS.md), [ProjectSolverAdapters.cs](../portable/PrePoMax.Application/ProjectSolverAdapters.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [M08AnalysisTypesChecks.cs](../portable/tests/MeshIO.Characterization/M08AnalysisTypesChecks.cs), [analysisTypesEditor.ts](../prototypes/VtkJsStreaming/src/client/src/analysisTypesEditor.ts), [test-m08-analysis-solvers.py](../scripts/test-m08-analysis-solvers.py).
+
+Evidence: [REPORT.md](evidence/M08-analysis-solvers-2026-11-30/REPORT.md), [summary.json](evidence/M08-analysis-solvers-2026-11-30/summary.json).
 
 ### M08-T04 — Later controlled solver-job execution
 
-Status: **planned**. Policy: `native-numerical`. Reference mode: `mixed`.
+Status: **in_progress**. Policy: `native-numerical`. Reference mode: `mixed`.
 
 References: [Test_Job_Correctness.py](../../../../APIs/Python/Test_Scripts/Test_Job_Correctness.py), [Test_Analysis.py](../../../../APIs/Python/Test_Scripts/Test_Analysis.py), [verify-calculix.sh](../../../../macOS/verify-calculix.sh).
 
@@ -560,9 +602,11 @@ Additional completion prerequisites: M02.
 3. A failed/zero-exit-missing-output/cancelled job cannot publish valid results or mutate the source revision; retain diagnostic/artifact associations.
 4. External solving remains the R1 path; hosted solving is accepted separately after ownership, quotas and durable job recovery.
 
-This is post-R1 work. A reference backend without qualified hardware/fixtures remains unqualified, not passed.
+Implemented server-controlled hosted CalculiX 2.21 execution (AnalysisJobManager.cs, durable <projectDir>/jobs/ persistence, /api/workspace/jobs/* start/status/cancel/open-results, Analyses tree nodes, and browser runner UI). Verified with two isolated owners (HTTP 404 cross-owner boundary), HTTP 400 refusal of client-supplied solverPath / code_aster / out-of-bounds threads & timeout, path-neutral live diagnostic log tailing, strict FRD verification blocking failed/missing-FRD publication without mutating source revision, full server restart durability, and Chromium WebGL2 thermal & modal solve-to-3D workflows. Desktop-oracle differential runs remain open.
 
-Evidence: none recorded.
+Implementation: [M08_ANALYSIS_TYPES_SOLVERS.md](M08_ANALYSIS_TYPES_SOLVERS.md), [DurableProjectStore.cs](../portable/PrePoMax.Application/DurableProjectStore.cs), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [AnalysisJobManager.cs](../portable/PrePoMax.Web/AnalysisJobManager.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [WorkspaceStore.cs](../portable/PrePoMax.Web/WorkspaceStore.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [analysisTypesEditor.ts](../prototypes/VtkJsStreaming/src/client/src/analysisTypesEditor.ts), [m08-analysis-solvers.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m08-analysis-solvers.spec.mts), [test-m08-analysis-solvers.py](../scripts/test-m08-analysis-solvers.py).
+
+Evidence: [REPORT.md](evidence/M08-analysis-solvers-2026-11-30/REPORT.md), [summary.json](evidence/M08-analysis-solvers-2026-11-30/summary.json).
 
 ## M09 — Advanced results, histories and presentation
 

@@ -203,6 +203,8 @@ These online cases supplement Prepomac tests; they have no desktop equivalent.
 
 ### M03 — Tree, selection and navigation
 
+**Execution (2026-11-26):** M03 (`M03-T01`, `M03-T02`, `M03-T03`) is implemented and verified across `.NET`, Vitest, HTTP, and Playwright WebGL2 suites ([M03/M04 guide](M03_M04_TREE_SELECTION_MESH.md), [evidence](evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md)): full Model Tree actions, part visibility eye toggles and active-state persistence (`GetActiveInputText`), inspectable read-only definitions, preserved expansion/selection across edits/reloads, **filled-face surface & element selection rendering** with polygon-offset depth layering and suppressed coplanar diagonals, all 7 camera views, Ortho/Persp toggle, Box Zoom, Standard/PrePoMax mouse-chord navigation with leak-free pointer capture cleanup, and viewport right-click context menu. Desktop-oracle differential runs remain open.
+
 1. Preserve the required Model hierarchy and stable object keys. Connect real
    object actions, selected-object editors, visibility/activation and inspectable
    unsupported definitions. Add Geometry/Results contexts as their services land.
@@ -240,6 +242,8 @@ it is outside the current priorities. General alias
 remapping, other amplitude forms, broader conditions and durable hosted projects
 remain open.
 The milestone is not complete.
+
+**Execution (2026-11-26):** M04 (`M04-T01`, `M04-T02`, `M04-T03`, `M04-T04`) browser/application workflows are now implemented and verified ([M03/M04 guide](M03_M04_TREE_SELECTION_MESH.md), [evidence](evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md)): atomic mesh append (`.inp`/`.msh`/`.mesh`) with explicit ID/name/backing-set collision remapping and zero implicit node welding, complete region duplication (node sets, element sets, surfaces), Cartesian & Cylindrical 3D local coordinate systems with `*Transform` export and support assignment, part transforms (`Translate`, `Rotate`, `Scale`, `Mirror` with in-place/copy modes and automatic solid-element orientation repair), corner-Jacobian inverted/degenerate mesh quality diagnostics, and command-backed element deletion with exact Undo/Redo and real CalculiX solves. Full desktop-oracle differential runs, multi-instance INP assemblies, and deferred pressure INP import remain open.
 
 1. Extend import formats/element families by reference fixtures. Treat mesh-only
    and full analysis-deck import as different capabilities.
@@ -326,6 +330,18 @@ restart and reopen. Keep the analytic cube fixture distinct from Prepomac's
 otherwise retain its geometric/quality/boundary and numerical assertions. A
 different mesher output cannot silently change existing region/selection meaning.
 
+**Implementation update 2026-11-30 (`in_progress`):** Portable core (`ProjectGeometry.cs`,
+extended `GmshMsh2Reader.cs` for `C3D8`/`C3D20`/`C3D15` + quad boundary faces,
+`.stl` & structured transfinite support in `ProjectGmshImport.cs`, `Geometry` branch in
+`ProjectModelTree.cs`), web host (`/api/workspace/import` CAD/STL +
+`/api/workspace/geometry{,/remesh,/transform,/edit,/export}`), and browser floating cards
+(`geometryMeshingEditor.ts`) are implemented and verified with Gmsh `4.14.0-git` /
+OpenCASCADE `7.9.2` and real `/usr/bin/ccx` end-to-end (`docs/M07_GEOMETRY_MESHING.md`,
+`docs/evidence/M07-geometry-meshing-2026-11-30/`). Unavailable tools (Netgen, MMG,
+QuadWild) are explicitly reported and blocked (`blocked_unavailable`). Desktop-oracle
+differential runs, 2D shell families, and specialized OCC offset/defeature/periodic-face
+operations remain open before `M07` can move to `passed`.
+
 ### M08 — Broader definitions, analysis types and solver adapters
 
 1. Complete remaining material/section types, temperature tables, amplitudes,
@@ -343,6 +359,23 @@ different mesher output cannot silently change existing region/selection meaning
 
 **Gate:** M08-T01–T04. Native execution is a later acceptance target; it does not
 change R1's externally solved workflow. Composite Code_Aster results also need M10.
+
+**Implementation update 2026-11-30 (`in_progress`):** Portable persistence
+(`StaticModelMetadata.cs` schema v35/v36 backward-compatible with v1–v34 static projects),
+application services (`ProjectMaterialProperties.cs`, `ProjectAnalysisDefinitions.cs`,
+`ProjectSolverAdapters.cs`, extended `ProjectResults.cs` for `Frequency`/`Buckling` frames,
+`Analyses` tree nodes in `ProjectModelTree.cs`), server-controlled hosted CalculiX execution
+(`AnalysisJobManager.cs` backed by durable `<projectDir>/jobs/`, `/api/workspace/solvers`,
+`/api/workspace/jobs/*`, `/api/workspace/download/code-aster`), and browser floating editors
+(`analysisTypesEditor.ts`) are implemented and verified with real `/usr/bin/ccx` 2.21 solves
+across six numerical fixtures (steady-state conduction, convective film `Bi=2`, thermal expansion,
+coupled temp-disp, 4-mode cantilever frequency, linear buckling), multi-owner isolation, restart
+durability, and Chromium WebGL2 workflows (`docs/M08_ANALYSIS_TYPES_SOLVERS.md`,
+`docs/evidence/M08-analysis-solvers-2026-11-30/`). Code_Aster is honestly reported as
+`blocked_unavailable` (unqualified linear-static `.comm` handoff preview only), and R1 external
+handoff remains intact. Desktop-oracle differential runs, live Code_Aster qualification,
+shell/membrane/mass sections, symbolic equation readback, custom step controls, and
+dynamic/harmonic step families remain open before `M08` can move to `passed`.
 
 ### M09 — Advanced post-processing
 

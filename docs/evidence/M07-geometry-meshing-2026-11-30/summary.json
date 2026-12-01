@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-30",
+  "milestones": ["M07"],
+  "cases": ["M07-T01", "M07-T02", "M07-T03", "M07-T04"],
+  "status": "in_progress",
+  "reason_not_passed": "Desktop-oracle differential runs against native PrePoMax have not yet been executed on a desktop-capable host; Netgen, MMG and QuadWild binaries are unavailable in this environment (explicitly blocked); 2D shell families and specialized OCC defeature/offset/periodic-face operations remain open.",
+  "tool_versions": {
+    "gmsh": "4.14.0-git",
+    "opencascade": "7.9.2",
+    "netgen": "blocked_unavailable",
+    "mmg": "blocked_unavailable",
+    "quadwild": "blocked_unavailable"
+  },
+  "verified_suites": {
+    "dotnet_build": { "status": "passed", "warnings": 0, "errors": 0 },
+    "meshio_characterization_en_US_and_it_IT": { "status": "passed", "checks": 4444 },
+    "client_vitest": { "status": "passed", "files": 34, "tests": 129 },
+    "client_build": { "status": "passed" },
+    "python_m07_http_ccx": { "status": "passed", "checks": 22, "ccx_solved": true },
+    "python_regressions": {
+      "status": "passed",
+      "suites": [
+        "test-web-workspace.py",
+        "test-m02-durable-workspaces.py",
+        "test-m03-m04-r1.py",
+        "test-m05-m06-r1.py"
+      ]
+    },
+    "playwright_web_workspace": { "status": "passed", "passed": 15, "skipped": 1, "failed": 0 }
+  },
+  "visual_checks": {
+    "step_import_and_cad_face_filled_highlight": "verified_in_chromium_webgl2",
+    "honest_mesher_capability_badges": "verified",
+    "cad_face_local_refinement": "verified",
+    "conformal_plane_split_and_face_sizing_invalidation": "verified",
+    "structured_transfinite_c3d20_hex": "verified"
+  }
+}

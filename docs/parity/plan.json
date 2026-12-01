@@ -121,8 +121,11 @@
         "M01"
       ],
       "stream": "preprocess",
-      "status": "planned",
-      "completion_evidence": []
+      "status": "in_progress",
+      "completion_evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M04",
@@ -132,7 +135,10 @@
       ],
       "stream": "preprocess",
       "status": "in_progress",
-      "completion_evidence": []
+      "completion_evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M05",
@@ -161,8 +167,11 @@
         "M04"
       ],
       "stream": "geometry",
-      "status": "planned",
-      "completion_evidence": []
+      "status": "in_progress",
+      "completion_evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M07-geometry-meshing-2026-11-30/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M07-geometry-meshing-2026-11-30/summary.json"
+      ]
     },
     {
       "id": "M08",
@@ -174,7 +183,10 @@
       ],
       "stream": "model_breadth",
       "status": "in_progress",
-      "completion_evidence": []
+      "completion_evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M08-analysis-solvers-2026-11-30/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M08-analysis-solvers-2026-11-30/summary.json"
+      ]
     },
     {
       "id": "M09",
@@ -685,7 +697,7 @@
       "id": "M03-T01",
       "milestone": "M03",
       "title": "Model-tree identity and object actions",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Keyword_Tree_Coverage.py",
@@ -707,20 +719,30 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": " Revision-scoped workspace reads and scene reuse measured on a 316930-node mesh. Functional HTTP/browser regression passes; full navigation and tree parity remain open.",
+      "notes": "2026-11-26: Full Model Tree identity, part visibility eye toggles, part rename/active persistence (GetActiveInputText), inspectable read-only definitions, and persisted expansion/selection across edits/reloads verified in MeshIO.Characterization, HTTP and Playwright E2E (plus earlier 316930-node performance measurements). Desktop-oracle differential run remains open.",
       "implementation_paths": [
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/WEB_WORKSPACE_PERFORMANCE.md"
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/WEB_WORKSPACE_PERFORMANCE.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M03_M04_TREE_SELECTION_MESH.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectModelTree.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectParts.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/treeActions.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M03M04Checks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m03-m04-r1.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts"
       ],
       "evidence": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-workspace-performance-2026-11-17/summary.json",
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-editor-responsiveness-2026-11-17/summary.json"
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-editor-responsiveness-2026-11-17/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json"
       ]
     },
     {
       "id": "M03-T02",
       "milestone": "M03",
       "title": "Source-ID picking and selection algebra",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Selection_Correctness.py",
@@ -742,15 +764,28 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "2026-11-26: Server-validated node/element/edge/face/angle/part/rectangle selection, filled-face surface & element overlays with polygon offset & clean perimeter lines, high-capacity ProjectModelTree.Highlight with honest truncation reporting, and part-hide independence verified in Vitest, MeshIO.Characterization, HTTP and Playwright WebGL2 E2E. Desktop-oracle differential run remains open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M03_M04_TREE_SELECTION_MESH.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectModelTree.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectMeshNodeSelection.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectMeshNodeFrustum.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/selectionOverlay.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/selectionOverlay.test.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/vtkSceneView.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M03-T03",
       "milestone": "M03",
       "title": "Navigation and graphics interaction",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "macOS/verify-navigation.py"
@@ -770,9 +805,20 @@
       ],
       "comparison_policy": "geometry-visual",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "2026-11-26: All 7 camera presets, Ortho/Persp projection toggle, Box Zoom, Standard/PrePoMax mouse-chord navigation controller, leak-free pointer-capture release outside viewport, and clean right-click viewport context menu verified in Vitest (viewportNavigation.test.ts) and Playwright Chromium E2E (m03-m04.spec.mts). Desktop-oracle differential run remains open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M03_M04_TREE_SELECTION_MESH.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/viewportNavigation.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/viewportNavigation.test.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/vtkSceneView.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/workspace.html",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M04-T01",
@@ -835,7 +881,12 @@
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-step.inp",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-step-first.inp",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-total.inp",
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-total-first.inp"
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-total-first.inp",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectMeshAppend.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M03M04Checks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m03-m04-r1.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M03_M04_TREE_SELECTION_MESH.md"
       ],
       "evidence": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-2026-11-17/REPORT.md",
@@ -849,14 +900,16 @@
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-history-2026-11-18/REPORT.md",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-history-2026-11-18/summary.json",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-amplitudes-2026-11-18/REPORT.md",
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-amplitudes-2026-11-18/summary.json"
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M04-inp-amplitudes-2026-11-18/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json"
       ]
     },
     {
       "id": "M04-T02",
       "milestone": "M04",
       "title": "Node/element set lifecycle",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Node_Sets.py",
@@ -878,15 +931,25 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "2026-11-26: Complete node-set and element-set create/edit/rename/duplicate/remove lifecycle wired through Model Tree context menus, floating editors, typed commands, and HTTP/Playwright verification. Full desktop-oracle differential run remains open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M03_M04_TREE_SELECTION_MESH.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectNodeSetEditing.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectElementSets.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/meshToolsEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M03M04Checks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m03-m04-r1.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M04-T03",
       "milestone": "M04",
       "title": "Surfaces, reference points and coordinate systems",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Regions.py",
@@ -908,15 +971,28 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "2026-11-26: Surface create/edit/rename/duplicate/remove, filled-face rendering, Reference Points, and Cartesian/Cylindrical Coordinate Systems (with BC assignment, rename reference repair, removal guard, PMA persistence, and CalculiX *Transform export + solve) verified across .NET, HTTP and Playwright E2E. Desktop-oracle differential run remains open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M03_M04_TREE_SELECTION_MESH.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectSurfaceEditing.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectReferencePoints.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectCoordinateSystems.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectSupportEditing.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/meshToolsEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M03M04Checks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m03-m04-r1.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M04-T04",
       "milestone": "M04",
       "title": "Mesh transforms, quality and command-backed recovery",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Mesh_Tools.py",
@@ -939,9 +1015,19 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "2026-11-26: Part transforms (Translate/Rotate/Scale/Mirror with in-place & copy modes and automatic mirrored element re-orientation), corner-Jacobian inverted/degenerate quality diagnostics, diagnostic element-set creation, filled-red bad-element highlighting, and command-backed element deletion with exact Undo/Redo + real CalculiX solve verified in .NET, HTTP and Playwright E2E. Desktop-oracle differential run remains open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M03_M04_TREE_SELECTION_MESH.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectMeshMaintenance.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/meshToolsEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M03M04Checks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m03-m04-r1.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m03-m04.spec.mts"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M03-M04-tree-selection-mesh-2026-11-26/summary.json"
+      ]
     },
     {
       "id": "M05-T01",
@@ -1394,7 +1480,7 @@
       "id": "M07-T01",
       "milestone": "M07",
       "title": "Geometry import, metadata, transforms and assembly exports",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Geometry_Metadata.py",
@@ -1417,15 +1503,29 @@
       ],
       "comparison_policy": "geometry-visual",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Portable STEP/IGES/BREP/GEO/STL import, topology/measurements inspection, Geometry tree + filled-face CAD highlight, OpenCASCADE Translate/Rotate/Scale/Mirror (move & copy), and assembly/per-volume STEP/BREP/IGES/STL exports are implemented and verified with Gmsh 4.14.0-git / OCC 7.9.2. Remains in_progress pending desktop-oracle differential runs and supplemental analytic CAD metadata (surface radius/axis/inertia).",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectGeometry.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectGmshImport.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectModelTree.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/geometryMeshingEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M07GeometryMeshingChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m07-geometry-meshing.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m07-geometry-meshing.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M07_GEOMETRY_MESHING.md"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M07-geometry-meshing-2026-11-30/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M07-geometry-meshing-2026-11-30/summary.json"
+      ]
     },
     {
       "id": "M07-T02",
       "milestone": "M07",
       "title": "Geometry editing, splitting and repair",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Split_Geometry.py",
@@ -1454,15 +1554,26 @@
       ],
       "comparison_policy": "geometry-visual",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "OpenCASCADE SplitByPlane (conformal multi-volume fragments), BooleanFuse, BooleanFragment, BooleanCut, RepairHeal (honest warning/delta reporting), DeleteVolume, explicit stale CadFaceMeshSize invalidation, and atomic failure/cancellation rollback are implemented and verified. Remains in_progress pending desktop-oracle differential runs plus OCC face-offset, defeature, face-delete, periodic-face split, and plain-compound cell grouping.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectGeometry.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/geometryMeshingEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M07GeometryMeshingChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m07-geometry-meshing.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m07-geometry-meshing.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M07_GEOMETRY_MESHING.md"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M07-geometry-meshing-2026-11-30/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M07-geometry-meshing-2026-11-30/summary.json"
+      ]
     },
     {
       "id": "M07-T03",
       "milestone": "M07",
       "title": "Mesher settings, shells and native job lifecycle",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Meshing.py",
@@ -1486,15 +1597,27 @@
       ],
       "comparison_policy": "meshing-semantic",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Persistent Gmsh setup (global min/max, Delaunay/Frontal/HXT, 1st/2nd order, Optimize, BoxMeshSize, source-bound CadFaceMeshSize), managed NativeJob timeout/cancellation cleanup, and explicit blocked_unavailable reporting/refusal for absent Netgen, MMG, and QuadWild are implemented and verified. Remains in_progress pending MMG/Netgen host availability, 2D shell element family support, and desktop-oracle differential runs.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectGeometry.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectGmshImport.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/geometryMeshingEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M07GeometryMeshingChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m07-geometry-meshing.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m07-geometry-meshing.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M07_GEOMETRY_MESHING.md"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M07-geometry-meshing-2026-11-30/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M07-geometry-meshing-2026-11-30/summary.json"
+      ]
     },
     {
       "id": "M07-T04",
       "milestone": "M07",
       "title": "Sweep, revolve, transfinite and mixed-cell mapping",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Meshing_Revolve.py",
@@ -1523,9 +1646,22 @@
       ],
       "comparison_policy": "meshing-semantic",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Extended MSH2 solid reader (C3D8/C3D20/C3D15 + quad/tri boundary mapping), structured transfinite hex meshing (verified on 4-block sweep_grid4.brep C3D20 and curved revolve_ring.brep C3D8), SweepFace/RevolveFace conformal mixed C3D10+C3D15 extrusion, and full cube.stl -> Gmsh -> CAD-face authoring -> real CalculiX /usr/bin/ccx solve -> FRD upload -> durable restart workflow are implemented and verified. Remains in_progress pending Netgen/QuadWild availability, compound sweep cell-group mapping, and desktop-oracle differential runs.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/GmshMsh2Reader.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectGeometry.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectGmshImport.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/geometryMeshingEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M07GeometryMeshingChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m07-geometry-meshing.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m07-geometry-meshing.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M07_GEOMETRY_MESHING.md"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M07-geometry-meshing-2026-11-30/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M07-geometry-meshing-2026-11-30/summary.json"
+      ]
     },
     {
       "id": "M08-T01",
@@ -1554,32 +1690,42 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": " Relative tabular amplitude authoring/preview and static displacement-support/nodal-force assignment qualified Nov 18. Ten desktop command-oracle snapshots, exact exported curves and materialized mechanical states match; twelve all-node U1 frames match in external CalculiX. Raw desktop rename needs explicit public-command reference repair; raw reset/patch export differences are retained separately. Used removal is guarded; PMA/Undo/Redo, lazy revision-tagged detail reads, result invalidation and browser workflows pass. Broader curve/assignment/analysis families, full activation, typed IDs/replay and full gates remain open.",
+      "notes": "Relative tabular amplitude authoring/preview and static displacement-support/nodal-force assignment qualified Nov 18. Extended Nov 30 with temperature-dependent elastic/density/plastic/thermal-expansion/thermal-conductivity/specific-heat material property tables, ModelProperties physical constants (AbsoluteZero, StefanBoltzmann, NewtonGravity), InitialTemperature initial conditions, and DefinedTemperature step fields persisted in backward-compatible schema v35/v36 with full browser editors and live CalculiX thermal-expansion numerical verification. Shell/membrane/mass sections, mapped distributions, symbolic equation readback and full desktop-oracle runs remain open.",
       "implementation_paths": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M05_AMPLITUDE_EDITING.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M08_ANALYSIS_TYPES_SOLVERS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/StaticModelMetadata.cs",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectAmplitudes.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectMaterialProperties.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectAnalysisDefinitions.cs",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectAmplitudeEditingChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M08AnalysisTypesChecks.cs",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/amplitudeEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/analysisTypesEditor.ts",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/workspace.html",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/workflow.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m08-analysis-solvers.spec.mts",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/run-amplitude-editing-parity.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m08-analysis-solvers.py",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/reference_amplitude_editing.py",
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/tests/parity/fixtures/amplitude-edit.inp"
       ],
       "evidence": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-amplitude-editing-2026-11-18/REPORT.md",
-        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-amplitude-editing-2026-11-18/summary.json"
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M05-amplitude-editing-2026-11-18/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M08-analysis-solvers-2026-11-30/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M08-analysis-solvers-2026-11-30/summary.json"
       ]
     },
     {
       "id": "M08-T02",
       "milestone": "M08",
       "title": "Non-static steps, thermal and remaining loads/supports",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Steps.py",
@@ -1603,15 +1749,28 @@
       ],
       "comparison_policy": "native-numerical",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Implemented and numerically verified with real CalculiX 2.21 solves on 2026-11-30: HeatTransferStep (steady-state conduction T(2)=50.00 and convective film Bi=2 tip T(4)=46.667), thermal-expansion StaticStep + InitialTemperature + DefinedTemperature (U1=0.0048), CoupledTempDispStep (NDTEMP+DISP), UncoupledTempDispStep, FrequencyStep (4 ascending cantilever eigenmodes in ProjectResults & 3D WebGL2), BuckleStep (positive buckling factor), TemperatureBC, CFlux, DFlux, BodyFlux, FilmHeatTransfer, RadiationHeatTransfer, and step-compatibility refusals. Desktop-oracle differential runs, custom step controls, and modal-dynamic/steady-state-dynamic/transient-dynamic step families remain open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M08_ANALYSIS_TYPES_SOLVERS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/StaticModelMetadata.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectAnalysisDefinitions.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectResults.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectModelTree.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M08AnalysisTypesChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/analysisTypesEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m08-analysis-solvers.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m08-analysis-solvers.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M08-analysis-solvers-2026-11-30/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M08-analysis-solvers-2026-11-30/summary.json"
+      ]
     },
     {
       "id": "M08-T03",
       "milestone": "M08",
       "title": "Analysis settings and additional solver handoffs",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Job_Correctness.py",
@@ -1637,15 +1796,25 @@
       ],
       "comparison_policy": "native-numerical",
       "additional_dependencies": [],
-      "notes": "The Code_Aster test gap must be closed with a new differential fixture before claiming parity for that handoff.",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Implemented solver capability probing (/api/workspace/solvers reporting CalculiX 2.21 available and Code_Aster blocked_unavailable), bounded Code_Aster linear-static 3D solid .comm handoff export (/api/workspace/download/code-aster, explicitly flagged unqualified_handoff_only and refusing out-of-subset thermal/modal/nonlinear models), and preserved R1 external CalculiX .inp/.zip handoff intact. Code_Aster remains blocked_unavailable on this host and requires a live differential fixture before claiming parity.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M08_ANALYSIS_TYPES_SOLVERS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectSolverAdapters.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M08AnalysisTypesChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/analysisTypesEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m08-analysis-solvers.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M08-analysis-solvers-2026-11-30/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M08-analysis-solvers-2026-11-30/summary.json"
+      ]
     },
     {
       "id": "M08-T04",
       "milestone": "M08",
       "title": "Later controlled solver-job execution",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "mixed",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Job_Correctness.py",
@@ -1670,9 +1839,23 @@
       "additional_dependencies": [
         "M02"
       ],
-      "notes": "This is post-R1 work. A reference backend without qualified hardware/fixtures remains unqualified, not passed.",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Implemented server-controlled hosted CalculiX 2.21 execution (AnalysisJobManager.cs, durable <projectDir>/jobs/ persistence, /api/workspace/jobs/* start/status/cancel/open-results, Analyses tree nodes, and browser runner UI). Verified with two isolated owners (HTTP 404 cross-owner boundary), HTTP 400 refusal of client-supplied solverPath / code_aster / out-of-bounds threads & timeout, path-neutral live diagnostic log tailing, strict FRD verification blocking failed/missing-FRD publication without mutating source revision, full server restart durability, and Chromium WebGL2 thermal & modal solve-to-3D workflows. Desktop-oracle differential runs remain open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M08_ANALYSIS_TYPES_SOLVERS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurableProjectStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectModelTree.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/AnalysisJobManager.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/WorkspaceStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/analysisTypesEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m08-analysis-solvers.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m08-analysis-solvers.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M08-analysis-solvers-2026-11-30/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M08-analysis-solvers-2026-11-30/summary.json"
+      ]
     },
     {
       "id": "M09-T01",
