@@ -208,18 +208,35 @@ public static class ProjectResults
             File.WriteAllBytes(path, project.Frd);
             var results = FrdFileReader.Read(path) ?? throw new InvalidDataException("FRD results could not be read.");
             var mesh = project.Model.Mesh;
-            if (results.Mesh.Nodes.Count != mesh.Nodes.Count || results.Mesh.Elements.Count != mesh.Elements.Count)
-                throw new InvalidDataException("Result mesh does not match the editable model.");
+            bool hasShells = mesh.Elements.Values.Any(e => e is FeElement2D);
             static bool Close(double a, double b) => double.IsFinite(a) && double.IsFinite(b) &&
                 Math.Abs(a - b) <= 1e-5 * Math.Max(1, Math.Max(Math.Abs(a), Math.Abs(b)));
-            foreach (var node in mesh.Nodes.Values)
-                if (!results.Mesh.Nodes.TryGetValue(node.Id, out var result) ||
-                    !Close(node.X, result.X) || !Close(node.Y, result.Y) || !Close(node.Z, result.Z))
-                    throw new InvalidDataException("Result node coordinates do not match the editable model.");
-            foreach (var element in mesh.Elements.Values)
-                if (!results.Mesh.Elements.TryGetValue(element.Id, out var result) ||
-                    result.GetType() != element.GetType() || !result.NodeIds.SequenceEqual(element.NodeIds))
-                    throw new InvalidDataException("Result connectivity does not match the editable model.");
+            if (hasShells)
+            {
+                // CalculiX expands 2D shell/composite elements into 3D layered solid elements in the FRD mesh.
+                if (results.Mesh.Nodes.Count < mesh.Nodes.Count || results.Mesh.Elements.Count < mesh.Elements.Count)
+                    throw new InvalidDataException("Expanded shell result mesh has fewer nodes or elements than the editable model.");
+                foreach (var rNode in results.Mesh.Nodes.Values)
+                    if (!double.IsFinite(rNode.X) || !double.IsFinite(rNode.Y) || !double.IsFinite(rNode.Z))
+                        throw new InvalidDataException("Result mesh contains non-finite node coordinates.");
+                foreach (var solid in mesh.Elements.Values.OfType<FeElement3D>())
+                    if (!results.Mesh.Elements.TryGetValue(solid.Id, out var result) ||
+                        result.GetType() != solid.GetType() || !result.NodeIds.SequenceEqual(solid.NodeIds))
+                        throw new InvalidDataException("Solid result connectivity does not match the editable model.");
+            }
+            else
+            {
+                if (results.Mesh.Nodes.Count != mesh.Nodes.Count || results.Mesh.Elements.Count != mesh.Elements.Count)
+                    throw new InvalidDataException("Result mesh does not match the editable model.");
+                foreach (var node in mesh.Nodes.Values)
+                    if (!results.Mesh.Nodes.TryGetValue(node.Id, out var result) ||
+                        !Close(node.X, result.X) || !Close(node.Y, result.Y) || !Close(node.Z, result.Z))
+                        throw new InvalidDataException("Result node coordinates do not match the editable model.");
+                foreach (var element in mesh.Elements.Values)
+                    if (!results.Mesh.Elements.TryGetValue(element.Id, out var result) ||
+                        result.GetType() != element.GetType() || !result.NodeIds.SequenceEqual(element.NodeIds))
+                        throw new InvalidDataException("Result connectivity does not match the editable model.");
+            }
             results.UnitSystem = project.Model.UnitSystem;
             return results;
         }

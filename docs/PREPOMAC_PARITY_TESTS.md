@@ -2,7 +2,7 @@
 
 Generated from [parity/plan.json](parity/plan.json), updated 2026-11-26. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
 
-**53 acceptance cases** (29 in_progress, 4 passed, 20 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
+**53 acceptance cases** (33 in_progress, 4 passed, 16 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
 
 Implementation order, release gates, comparison rules, numerical thresholds and evidence requirements are in the [roadmap](PREPOMAC_IMPLEMENTATION_ROADMAP.md). Cases with `web_only` reference mode cover online behavior absent from desktop Prepomac. `mixed` cases retain desktop semantics and add an explicitly adapted hosted/native boundary.
 
@@ -668,11 +668,11 @@ Evidence: [REPORT.md](evidence/M09-advanced-post-2026-12-01/REPORT.md), [summary
 
 ## M10 — Composites and material orientation workflows
 
-Milestone prerequisites: M08, M09. Status: **planned**.
+Milestone prerequisites: M08, M09. Status: **in_progress**.
 
 ### M10-T01 — Composite sections, parameters and orientations
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Model_Composite_Sections.py](../../../../APIs/Python/Test_Scripts/Test_Model_Composite_Sections.py), [Test_Model_Composite_Parameters.py](../../../../APIs/Python/Test_Scripts/Test_Model_Composite_Parameters.py), [Test_Model_Material_Orientations.py](../../../../APIs/Python/Test_Scripts/Test_Model_Material_Orientations.py).
 
@@ -682,11 +682,15 @@ Fixtures: composite_shells.inp: flat/inclined/cylindrical parts, symmetric and p
 2. Compare exported ply/orientation keywords and element grouping against the reference; preserve definitions across unrelated edits and reopen.
 3. Unsupported values and invalid orientation/region combinations fail before recording.
 
-Evidence: none recorded.
+Implemented orthotropic ElasticLamina (nu23 & Cholesky stability checks), CompositeStrength (F12 in (-1,1)), 2D shell S3/S6/S4/S4R/S8/S8R import & formulation switching, ShellSection & CompositeShellSection ([thickness, material, angle] with =Param equations, Symmetric mirroring, Offset, S8R/S6 enforcement, exact sandwich mass & missing-density warnings), MaterialOrientation lifecycle (overlap precedence, active/inactive, screen-scaled 3D fiber/transverse glyphs), model Parameters + invariant-culture .pmp/inline batch regeneration, and backward-compatible schema v37/v38 persistence. Verified across MeshIO.Characterization (4,838 checks en-US & it_IT.UTF-8, 4,728 CI-safe), live HTTP + CalculiX (test-m10-composites.py), and Chromium WebGL2 (m10-composites.spec.mts). Desktop-oracle differential runs remain open.
+
+Implementation: [M10_COMPOSITES_ORIENTATIONS.md](M10_COMPOSITES_ORIENTATIONS.md), [ElasticLamina.cs](../CaeModel/Materials/ElasticLamina.cs), [CompositeStrength.cs](../CaeModel/Materials/CompositeStrength.cs), [ShellSection.cs](../CaeModel/Sections/ShellSection.cs), [CompositeShellSection.cs](../CaeModel/Sections/CompositeShellSection.cs), [CompositeLayer.cs](../CaeModel/Sections/CompositeLayer.cs), [MaterialOrientation.cs](../CaeModel/Orientations/MaterialOrientation.cs), [StaticModelMetadata.cs](../portable/PrePoMax.Persistence/StaticModelMetadata.cs), [InpMeshImport.cs](../portable/PrePoMax.Application/InpMeshImport.cs), [ProjectComposites.cs](../portable/PrePoMax.Application/ProjectComposites.cs), [ProjectModelTree.cs](../portable/PrePoMax.Application/ProjectModelTree.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [M10CompositeChecks.cs](../portable/tests/MeshIO.Characterization/M10CompositeChecks.cs), [compositeEditor.ts](../prototypes/VtkJsStreaming/src/client/src/compositeEditor.ts), [m10-composites.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m10-composites.spec.mts), [test-m10-composites.py](../scripts/test-m10-composites.py).
+
+Evidence: [REPORT.md](evidence/M10-composites-2026-12-02/REPORT.md), [summary.json](evidence/M10-composites-2026-12-02/summary.json).
 
 ### M10-T02 — Ply stresses, shell transforms and failure criteria
 
-Status: **planned**. Policy: `composite-source-tolerances`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `composite-source-tolerances`. Reference mode: `desktop`.
 
 References: [Test_Result_Composite.py](../../../../APIs/Python/Test_Scripts/Test_Result_Composite.py).
 
@@ -697,11 +701,15 @@ Fixtures: The exact [0/90]s laminate and strength constants from Test_Result_Com
 3. Reuse source MaxStress/TsaiWu/Hashin formulas and index tolerance 1e-4, TsaiWu reserve-factor relative bound 1e-3; preserve mode, NaN and missing-direction cases.
 4. Compare identical saved result artifacts first, then independently solved matched inputs.
 
-Evidence: none recorded.
+Implemented expanded CalculiX shell/composite FRD ply mapping (Section_LAYER-1..N element sets and Part_Layer-1..N result parts), ResultFieldOutputMaterialAxes (PLY S11/S22/S12/etc.), ResultFieldOutputShellPlaneStress (PLANE S1/S2/TAU_MAX/ANGLE in degrees preserving 0/90/NaN), ResultFieldOutputCompositeFailure (MaxStress, TsaiHill, TsaiWu, Hashin -> FAILURE_INDEX, RESERVE_FACTOR, MODE, NaN on shells lacking CompositeStrength), durable PostProcessingState.Criterion persistence, CSV per-component units, and browser Composite Ply Layers Solo isolation. Verified against real CalculiX 2.21 [0/90]s laminate fixture matching Test_Result_Composite.py tolerances across MeshIO.Characterization, live HTTP (test-m10-composites.py), and Chromium WebGL2 (m10-composites.spec.mts). Automated desktop-oracle differential comparison remains open.
+
+Implementation: [M10_COMPOSITES_ORIENTATIONS.md](M10_COMPOSITES_ORIENTATIONS.md), [ResultFieldOutputMaterialAxes.cs](../CaeResults/FieldOutput/ResultFieldOutputMaterialAxes.cs), [ResultFieldOutputShellPlaneStress.cs](../CaeResults/FieldOutput/ResultFieldOutputShellPlaneStress.cs), [ResultFieldOutputCompositeFailure.cs](../CaeResults/FieldOutput/ResultFieldOutputCompositeFailure.cs), [PostProcessingState.cs](../portable/PrePoMax.Persistence/PostProcessingState.cs), [ProjectResults.cs](../portable/PrePoMax.Application/ProjectResults.cs), [ProjectAdvancedPostProcessing.cs](../portable/PrePoMax.Application/ProjectAdvancedPostProcessing.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [M10CompositeChecks.cs](../portable/tests/MeshIO.Characterization/M10CompositeChecks.cs), [advancedPostEditor.ts](../prototypes/VtkJsStreaming/src/client/src/advancedPostEditor.ts), [m10-composites.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m10-composites.spec.mts), [test-m10-composites.py](../scripts/test-m10-composites.py).
+
+Evidence: [REPORT.md](evidence/M10-composites-2026-12-02/REPORT.md), [summary.json](evidence/M10-composites-2026-12-02/summary.json).
 
 ### M10-T03 — GUI-only composite mapping/modeler operations
 
-Status: **planned**. Policy: `geometry-visual`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `geometry-visual`. Reference mode: `desktop`.
 
 References: [CaeModel.csproj](../../../../macOS/CaeModel/CaeModel.csproj), [CompositeLayup.cs](../../../../CaeModel/Composite/CompositeLayup.cs), [DiscreteOrientationsXmlReader.cs](../../../../CaeModel/Composite/DiscreteOrientationsXmlReader.cs), [Audit_API_Coverage.py](../../../../APIs/Python/Test_Scripts/Audit_API_Coverage.py).
 
@@ -713,13 +721,15 @@ Additional completion prerequisites: M07.
 2. Match the implemented CAD/mesh orientation/mapping operations and persisted layer/material assignments.
 3. Do not count Python API coverage as coverage of the whole composite modeler; missing fixtures/extractors remain open.
 
-These are planned differential tests where a complete public API oracle is absent; source-file existence is not passing evidence.
+Ported DiscreteOrientationsXmlReader with XXE refusal, nearest-stacking-point zoning + GlobalRosette/MaterialRefDir mapping onto shell elements, interactive browser layup builder, and an explicit web/API GUI-only command parity inventory (ProjectComposites.GuiOnlyInventory) surfaced in the UI. HDF5/ANSYS ACP drape import, CATIA CPD CAD rosette projection, and a read-only desktop extractor for differential qualification remain deferred_gui_only / open.
 
-Evidence: none recorded.
+Implementation: [M10_COMPOSITES_ORIENTATIONS.md](M10_COMPOSITES_ORIENTATIONS.md), [DiscreteOrientationsXmlReader.cs](../CaeModel/Composite/DiscreteOrientationsXmlReader.cs), [ProjectComposites.cs](../portable/PrePoMax.Application/ProjectComposites.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [M10CompositeChecks.cs](../portable/tests/MeshIO.Characterization/M10CompositeChecks.cs), [compositeEditor.ts](../prototypes/VtkJsStreaming/src/client/src/compositeEditor.ts), [m10-composites.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m10-composites.spec.mts), [test-m10-composites.py](../scripts/test-m10-composites.py).
+
+Evidence: [REPORT.md](evidence/M10-composites-2026-12-02/REPORT.md), [summary.json](evidence/M10-composites-2026-12-02/summary.json).
 
 ### M10-T04 — Composite Code_Aster handoff and numerical comparison
 
-Status: **planned**. Policy: `native-numerical`. Reference mode: `mixed`.
+Status: **in_progress**. Policy: `native-numerical`. Reference mode: `mixed`.
 
 References: [Dockerfile](../../../../macOS/Native/CodeAster/Dockerfile), [build.sh](../../../../macOS/Native/CodeAster/build.sh), [Test_Result_Composite.py](../../../../APIs/Python/Test_Scripts/Test_Result_Composite.py).
 
@@ -729,9 +739,11 @@ Fixtures: Source-supported true layered-shell model and qualified Code_Aster env
 2. Use same-backend same-input comparison first; define an analytic/laminate expected value and its tolerance before comparing different element formulations.
 3. Create the missing Code_Aster oracle fixture; a Docker image build or a successful FRD conversion is not numerical evidence.
 
-This is post-R1 work. A reference backend without qualified hardware/fixtures remains unqualified, not passed.
+Implemented layered-shell Code_Aster handoff ZIP export (ProjectSolverAdapters.cs -> /api/workspace/download/code-aster) emitting analysis.comm (MODELISATION='DKT', ELAS_ORTH, DEFI_COMPOSITE, AFFE_CARA_ELEM COQUE/VECTEUR/COQUE_NCOU, MECA_STATIQUE), Gmsh MSH 2.2 mesh.msh with shell orientation and BC node groups, model.inp, and manifest.json honestly reporting blocked_unavailable / unqualified_handoff_only. Live run_aster execution and numerical qualification against desktop Code_Aster and CalculiX remain open.
 
-Evidence: none recorded.
+Implementation: [M10_COMPOSITES_ORIENTATIONS.md](M10_COMPOSITES_ORIENTATIONS.md), [ProjectSolverAdapters.cs](../portable/PrePoMax.Application/ProjectSolverAdapters.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [M10CompositeChecks.cs](../portable/tests/MeshIO.Characterization/M10CompositeChecks.cs), [compositeEditor.ts](../prototypes/VtkJsStreaming/src/client/src/compositeEditor.ts), [test-m10-composites.py](../scripts/test-m10-composites.py).
+
+Evidence: [REPORT.md](evidence/M10-composites-2026-12-02/REPORT.md), [summary.json](evidence/M10-composites-2026-12-02/summary.json).
 
 ## M11 — Prepomac custom mechanical and result tools
 

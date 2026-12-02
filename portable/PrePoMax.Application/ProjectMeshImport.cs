@@ -169,8 +169,16 @@ public static class ProjectMeshImport
             int index = 0;
             foreach (var part in mesh.Parts.Values)
             {
-                string name = "solid-" + ++index;
-                model.Sections.Add(name, new SolidSection(name, material.Name, part.Name, RegionTypeEnum.PartName, 1, false));
+                if (part.PartType == PartType.Shell)
+                {
+                    string name = "shell-" + ++index;
+                    model.Sections.Add(name, new ShellSection(name, material.Name, part.Name, RegionTypeEnum.PartName, 1, false));
+                }
+                else
+                {
+                    string name = "solid-" + ++index;
+                    model.Sections.Add(name, new SolidSection(name, material.Name, part.Name, RegionTypeEnum.PartName, 1, false));
+                }
             }
             if (definitions?.HasMaterials == true)
                 report?.Invoke("No solid sections were declared. Generated solid sections use the entered default material " + materialName + ".");

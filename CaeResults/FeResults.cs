@@ -139,11 +139,14 @@ namespace CaeResults
         private string _deformationFieldOutputName;
         private ComplexResultTypeEnum _complexResultType;
         private float _complexAngleDeg;
+        private ShellResultData _shellResultData;
 
 
 
         // Properties                                                                                                               
         public Dictionary<int, FeNode> UndeformedNodes { get { return _undeformedNodes; } }
+        public ShellResultData ShellResultData { get { return _shellResultData; } set { _shellResultData = value; } }
+        public bool HasShellResultData() => _shellResultData != null && _shellResultData.Elements.Count > 0;
         public string HashName { get { return _hashName; } set { _hashName = value; } }
         public string FileName { get { return _fileName; } set { _fileName = value; } }
         public FeMesh Mesh { get { return _mesh; } set { _mesh = value; } }
@@ -1815,6 +1818,32 @@ namespace CaeResults
                             unitAbbreviation = rfoeq.Unit;
                             break;
                         }
+                        // Composite failure
+                        else if (_resultFieldOutputs.TryGetValue(fieldDataName, out ResultFieldOutput rfo3) &&
+                                 rfo3 is ResultFieldOutputCompositeFailure)
+                        {
+                            unitAbbreviation = "/";
+                            break;
+                        }
+                        // Material axes & shell plane stress
+                        else if (_resultFieldOutputs.TryGetValue(fieldDataName, out ResultFieldOutput rfo4) &&
+                                 (rfo4 is ResultFieldOutputMaterialAxes || rfo4 is ResultFieldOutputShellPlaneStress))
+                        {
+                            if (rfo4 is ResultFieldOutputShellPlaneStress &&
+                                string.Equals(componentName, ResultFieldOutputShellPlaneStress.ComponentAngle, StringComparison.OrdinalIgnoreCase))
+                            {
+                                unitConverter = new StringAngleDegConverter();
+                                unitAbbreviation = StringAngleDegConverter.GetUnitAbbreviation();
+                            }
+                            else
+                            {
+                                string srcField = rfo4 is ResultFieldOutputMaterialAxes ma ? ma.FieldName
+                                    : ((ResultFieldOutputShellPlaneStress)rfo4).FieldName;
+                                GetFieldUnitConverterAndAbbreviation(srcField, FOComponentNames.S11, stepId, incrementId,
+                                    out unitConverter, out unitAbbreviation);
+                            }
+                            break;
+                        }
                         // OpenFOAM
                         if (stepId == 1 && incrementId == 0) unitAbbreviation = "/";    // User field outputs at 0 increment
                         else if (componentName.ToUpper() == "ALL" || componentName.ToUpper().StartsWith("VAL")) { }
@@ -2823,6 +2852,29 @@ namespace CaeResults
                         if (fieldData == null) continue;
                         unit = GetFieldUnitAbbreviation(fieldData);
                     }
+                    else if (resultFieldOutput is ResultFieldOutputMaterialAxes rfoma)
+                    {
+                        string[] sourceComps = GetFieldComponentNames(rfoma.FieldName);
+                        if (sourceComps == null || sourceComps.Length == 0) continue;
+                        rfoma.SetComponentNames(sourceComps);
+                        sourceFieldName = rfoma.FieldName;
+                        sourceComponentName = rfoma.GetComponentNames()[0];
+                        newFieldName = rfoma.Name;
+                        newComponentNames = rfoma.GetComponentNames();
+                        unit = null;
+                    }
+                    else if (resultFieldOutput is ResultFieldOutputShellPlaneStress ||
+                             resultFieldOutput is ResultFieldOutputCompositeFailure)
+                    {
+                        sourceFieldName = resultFieldOutput is ResultFieldOutputShellPlaneStress rfosps
+                            ? rfosps.FieldName : ((ResultFieldOutputCompositeFailure)resultFieldOutput).FieldName;
+                        string[] sourceComps = GetFieldComponentNames(sourceFieldName);
+                        if (sourceComps == null || sourceComps.Length == 0) continue;
+                        sourceComponentName = sourceComps[0];
+                        newFieldName = resultFieldOutput.Name;
+                        newComponentNames = resultFieldOutput.GetComponentNames();
+                        unit = resultFieldOutput is ResultFieldOutputCompositeFailure ? "/" : null;
+                    }
                     else throw new NotSupportedException();
                     // Get parent field
                     fieldData = GetFieldData(sourceFieldName, sourceComponentName, entry.Key, incrementId, true);
@@ -2974,7 +3026,31 @@ namespace CaeResults
                 componentNames = rfocst.GetComponentNames();
                 values = ComputeFieldFromResultFieldOutputCoordinateSystemTransform(rfocst, sourceField);
             }
+            else if (resultFieldOutput is ResultFieldOutputMaterialAxes rfoma)
+            {
+                sourceFieldData = GetFieldData(rfoma.FieldName, rfoma.GetComponentNames()[0], stepId, stepIncrementId, true);
+                sourceField = GetField(sourceFieldData);
+                componentNames = rfoma.GetComponentNames();
+                values = ComputeFieldInMaterialAxes(sourceField, true);
+            }
+            else if (resultFieldOutput is ResultFieldOutputShellPlaneStress rfosps)
+            {
+                string[] sourceComps = GetFieldComponentNames(rfosps.FieldName);
+                sourceFieldData = GetFieldData(rfosps.FieldName, sourceComps[0], stepId, stepIncrementId, true);
+                sourceField = GetField(sourceFieldData);
+                componentNames = rfosps.GetComponentNames();
+                values = ComputeFieldFromResultFieldOutputShellPlaneStress(sourceField);
+            }
+            else if (resultFieldOutput is ResultFieldOutputCompositeFailure rfocf)
+            {
+                string[] sourceComps = GetFieldComponentNames(rfocf.FieldName);
+                sourceFieldData = GetFieldData(rfocf.FieldName, sourceComps[0], stepId, stepIncrementId, true);
+                sourceField = GetField(sourceFieldData);
+                componentNames = rfocf.GetComponentNames();
+                values = ComputeFieldFromResultFieldOutputCompositeFailure(rfocf, sourceField);
+            }
             else throw new NotSupportedException();
+            if (values == null) return;
             // Filter
             if (resultFieldOutput.Filter1.Type != FieldResultFilterTypeEnum.None)
                 values = FilterFieldValues(values, resultFieldOutput.Filter1);
@@ -2991,7 +3067,10 @@ namespace CaeResults
                 newField = GetField(newFieldData, false);
                 newComponent = new FieldComponent(newFieldData.Component, values[count++]);
                 newField.ReplaceComponent(newComponent.Name, newComponent);
-                newField.DataType = sourceField != null ? sourceField.DataType : DataTypeEnum.None;
+                newField.DataType = resultFieldOutput is ResultFieldOutputCoordinateSystemTransform ||
+                                    resultFieldOutput is ResultFieldOutputMaterialAxes
+                    ? (sourceField != null ? sourceField.DataType : DataTypeEnum.None)
+                    : DataTypeEnum.None;
                 newField.DataState = DataStateEnum.OK;
                 ReplaceOrAddField(newFieldData, newField);
             }
@@ -3423,6 +3502,138 @@ namespace CaeResults
             {
                 MyNCalc.ExistingParameters = existingParameters;
             }
+        }
+        private float[][] ComputeFieldInMaterialAxes(Field sourceField, bool addInvariants)
+        {
+            if (sourceField == null || !HasShellResultData()) return null;
+            //
+            Field resultField = new Field(sourceField);
+            resultField.RemoveInvariants();
+            string[] componentNames = resultField.GetComponentNames();
+            if (componentNames.Length != 6) return null;
+            //
+            float[][] sourceValues = new float[6][];
+            float[][] values = new float[6][];
+            for (int i = 0; i < 6; i++)
+            {
+                sourceValues[i] = resultField.GetComponentValues(componentNames[i]);
+                values[i] = new float[sourceValues[i].Length];
+                for (int j = 0; j < values[i].Length; j++) values[i][j] = float.NaN;
+            }
+            for (int i = 0; i < 6; i++) resultField.RemoveComponent(componentNames[i]);
+            //
+            double[][] tensor = Matrix.MatrixCreate(3, 3);
+            double[][] rotation = Matrix.MatrixCreate(3, 3);
+            double[][] rotated;
+            double[] sum = new double[6];
+            foreach (var entry in _shellResultData.GetNodeElements(_mesh))
+            {
+                if (!_nodeIdsLookUp.TryGetValue(entry.Key, out int resultNodeId)) continue;
+                //
+                tensor[0][0] = sourceValues[0][resultNodeId];
+                tensor[1][1] = sourceValues[1][resultNodeId];
+                tensor[2][2] = sourceValues[2][resultNodeId];
+                tensor[0][1] = tensor[1][0] = sourceValues[3][resultNodeId];
+                tensor[1][2] = tensor[2][1] = sourceValues[4][resultNodeId];
+                tensor[2][0] = tensor[0][2] = sourceValues[5][resultNodeId];
+                for (int i = 0; i < 6; i++) sum[i] = 0;
+                foreach (ShellResultElement data in entry.Value)
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        rotation[0][i] = data.Axis1[i];
+                        rotation[1][i] = data.Axis2[i];
+                        rotation[2][i] = data.Normal[i];
+                    }
+                    rotated = Matrix.MatrixProduct(Matrix.MatrixProduct(rotation, tensor), Matrix.MatrixTranspose(rotation));
+                    sum[0] += rotated[0][0];
+                    sum[1] += rotated[1][1];
+                    sum[2] += rotated[2][2];
+                    sum[3] += rotated[0][1];
+                    sum[4] += rotated[1][2];
+                    sum[5] += rotated[2][0];
+                }
+                for (int i = 0; i < 6; i++) values[i][resultNodeId] = (float)(sum[i] / entry.Value.Length);
+            }
+            if (!addInvariants) return values;
+            //
+            for (int i = 0; i < 6; i++) resultField.AddComponent(componentNames[i], values[i]);
+            resultField.ComputeInvariants();
+            componentNames = resultField.GetComponentNames();
+            float[][] allValues = new float[componentNames.Length][];
+            for (int i = 0; i < componentNames.Length; i++) allValues[i] = resultField.GetComponentValues(componentNames[i]);
+            return allValues;
+        }
+        private float[][] ComputeFieldFromResultFieldOutputShellPlaneStress(Field sourceField)
+        {
+            float[][] axes = ComputeFieldInMaterialAxes(sourceField, false);
+            if (axes == null) return null;
+            //
+            double shearTolerance = 1E-3;
+            double radiusTolerance = 1E-6;
+            int count = axes[0].Length;
+            float[][] values = new float[7][];
+            for (int i = 0; i < 7; i++) values[i] = new float[count];
+            double s11, s22, s12, center, halfDifference, radius, maxRadius = 0;
+            for (int i = 0; i < count; i++)
+            {
+                s11 = axes[0][i];
+                s22 = axes[1][i];
+                s12 = axes[3][i];
+                center = (s11 + s22) / 2;
+                radius = Math.Sqrt((s11 - s22) * (s11 - s22) / 4 + s12 * s12);
+                values[0][i] = (float)s11;
+                values[1][i] = (float)s22;
+                values[2][i] = (float)s12;
+                values[3][i] = (float)(center + radius);
+                values[4][i] = (float)(center - radius);
+                values[5][i] = (float)radius;
+                if (radius > maxRadius) maxRadius = radius;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                s11 = axes[0][i];
+                s22 = axes[1][i];
+                s12 = axes[3][i];
+                halfDifference = (s11 - s22) / 2;
+                radius = values[5][i];
+                if (double.IsNaN(radius) || radius <= radiusTolerance * maxRadius) values[6][i] = float.NaN;
+                else if (Math.Abs(s12) <= shearTolerance * Math.Abs(halfDifference)) values[6][i] = s11 >= s22 ? 0 : 90;
+                else
+                {
+                    values[6][i] = (float)(0.5 * Math.Atan2(2 * s12, s11 - s22) * 180 / Math.PI);
+                    if (values[6][i] <= -90) values[6][i] += 180;
+                }
+            }
+            return values;
+        }
+        private float[][] ComputeFieldFromResultFieldOutputCompositeFailure(ResultFieldOutputCompositeFailure resultFieldOutput,
+                                                                            Field sourceField)
+        {
+            float[][] axes = ComputeFieldInMaterialAxes(sourceField, false);
+            if (axes == null) return null;
+            //
+            int count = axes[0].Length;
+            float[][] values = new float[3][];
+            for (int i = 0; i < 3; i++)
+            {
+                values[i] = new float[count];
+                for (int j = 0; j < count; j++) values[i][j] = float.NaN;
+            }
+            foreach (var entry in _shellResultData.GetNodeElements(_mesh))
+            {
+                if (!_nodeIdsLookUp.TryGetValue(entry.Key, out int resultNodeId)) continue;
+                string materialName = entry.Value[0].MaterialName;
+                if (materialName == null || !_shellResultData.PlyStrengths.TryGetValue(materialName, out PlyStrength strength)) continue;
+                //
+                CompositeFailureCalculator.Evaluate(resultFieldOutput.Criterion, axes[0][resultNodeId],
+                                                    axes[1][resultNodeId], axes[3][resultNodeId], strength,
+                                                    out double failureIndex, out double reserveFactor, out int mode);
+                values[0][resultNodeId] = (float)failureIndex;
+                values[1][resultNodeId] = (float)reserveFactor;
+                values[2][resultNodeId] = mode;
+            }
+            return values;
         }
         private float[][] ComputeFieldFromResultFieldOutputCoordinateSystemTransform(
             ResultFieldOutputCoordinateSystemTransform resultFieldOutput, Field sourceField)

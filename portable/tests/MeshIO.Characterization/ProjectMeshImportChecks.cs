@@ -241,13 +241,13 @@ $EndElements
             string tolerant = Path.Combine(root, "full-deck.inp"), tolerantProject = Path.Combine(root, "full-deck.pma");
             string flat = "*NODE, NSET=\"Vertices\"\n1,0D0,0,0\n2,1,0,0\n3,0,1,0\n4,0,0,1\n*ELEMENT,\nTYPE=C3D4, ELSET=Body\n1,1,2,3,4\n";
             string ignored = "*MATERIAL, NAME=Steel\n*ELASTIC\n210000,.3\n*PLASTIC\n100,.0\n*STEP\n*STATIC\n.1,1\n*BOUNDARY\nVertices,1,3\n*UNIMPLEMENTED\nbad,,non-numeric data\n*END STEP\n";
-            File.WriteAllText(tolerant, flat + ignored + "*ELEMENT, TYPE=S4, ELSET=Shells\n99,1,2,3,4\n*ELSET, ELSET=Mixed, UNSORTED\nBody,Shells\n*SURFACE, NAME=Ignored, TYPE=ELEMENT\nShells,S1\n*SURFACE, NAME=Retained\nBody,S1\n");
+            File.WriteAllText(tolerant, flat + ignored + "*ELEMENT, TYPE=M3D4, ELSET=Membranes\n99,1,2,3,4\n*ELSET, ELSET=Mixed, UNSORTED\nBody,Membranes\n*SURFACE, NAME=Ignored, TYPE=ELEMENT\nMembranes,S1\n*SURFACE, NAME=Retained\nBody,S1\n");
             var warnings = ProjectMeshImport.ImportWithReport(tolerant, tolerantProject, 1000, .25);
             var tolerantMesh = StaticProjectArchive.Open(tolerantProject).Model.Mesh;
             check(tolerantMesh.Elements.Count == 1 && tolerantMesh.NodeSets["Vertices"].Labels.Length == 4 &&
                 tolerantMesh.ElementSets["Mixed"].Labels.SequenceEqual(new[] { 1 }), "full INP decks retain supported mesh and prune explicitly skipped element members");
             check(tolerantMesh.Surfaces.ContainsKey("Retained") && !tolerantMesh.Surfaces.ContainsKey("Ignored") &&
-                warnings.Any(w => w.Contains("S4")) && warnings.Any(w => w.Contains("*PLASTIC")) && warnings.Any(w => w.Contains("Ignored")),
+                warnings.Any(w => w.Contains("M3D4")) && warnings.Any(w => w.Contains("*PLASTIC")) && warnings.Any(w => w.Contains("Ignored")),
                 "INP skip report covers unsupported analysis, types and dependent surfaces");
             File.WriteAllText(tolerant, "*PART,NAME=A\n" + flat + "*END PART\n" + flat);
             string scoped = Path.Combine(root, "scoped.pma");

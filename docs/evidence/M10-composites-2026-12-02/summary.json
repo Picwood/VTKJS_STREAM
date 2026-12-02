@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-02",
+  "milestones": ["M10"],
+  "cases": ["M10-T01", "M10-T02", "M10-T03", "M10-T04"],
+  "status": "in_progress",
+  "reason_not_passed": "Desktop-oracle differential runs against upstream PrePoMax GUI / Test_Result_Composite.py / Test_Material_Orientation.py have not yet been automated on this Linux host; GUI-only HDF5/ANSYS ACP drape import and CATIA CPD CAD rosette projection remain deferred_gui_only; Code_Aster layered composite shell execution remains blocked_unavailable / unqualified_handoff_only until run_aster is installed and numerically qualified.",
+  "tool_versions": {
+    "calculix": "2.21",
+    "code_aster": "blocked_unavailable",
+    "renderer": "vtk.js WebGL2"
+  },
+  "numerical_fixtures_verified": {
+    "symmetric_laminate_plate_mass": { "expected": 1.6e-5, "computed": 1.6e-5, "passed": true },
+    "composite_0_90_s_ply_s11": { "max": 140.604, "source_tolerance": "1% + 0.05", "passed": true },
+    "composite_0_90_s_plane_angle_deg": { "expected": 90.0, "unit": "°", "passed": true },
+    "composite_0_90_s_tsai_wu_failure_index": { "max": 0.1713, "nan_count_non_strength_shells": 241, "source_tolerance": 1e-4, "passed": true },
+    "composite_0_90_s_max_stress_mode": { "min": 1, "max": 3, "passed": true },
+    "discrete_orientations_xml_two_zone_map": { "elements_mapped": 8, "zones": 2, "sp1_angle_deg": 0, "sp2_angle_deg": 45, "passed": true },
+    "code_aster_dkt_handoff_zip": { "status": "unqualified_handoff_only", "has_dkt": true, "has_elas_orth": true, "has_defi_composite": true, "has_gmsh_msh2": true, "passed": true }
+  },
+  "verified_suites": {
+    "dotnet_web_build": { "status": "passed", "warnings": 0, "errors": 0 },
+    "meshio_characterization_en_US": { "status": "passed", "checks": 4838 },
+    "meshio_characterization_it_IT": { "status": "passed", "checks": 4838 },
+    "meshio_characterization_no_external_tools": { "status": "passed", "checks": 4728 },
+    "caeresults_characterization": { "status": "passed", "checks": 358 },
+    "client_vitest": { "status": "passed", "files": 38, "tests": 154 },
+    "client_build": { "status": "passed" },
+    "python_m10_live_http_calculix": { "status": "passed", "checks": 25, "restart_durable": true },
+    "playwright_m10_and_regressions": {
+      "status": "passed",
+      "specs": [
+        "m10-composites.spec.mts",
+        "m08-analysis-solvers.spec.mts",
+        "m09-advanced-post.spec.mts"
+      ],
+      "passed": 3,
+      "failed": 0
+    }
+  },
+  "visual_checks": {
+    "shell_mesh_and_3d_fiber_orientation_triads": "verified_in_chromium_webgl2",
+    "expanded_ply_s11_stress_contour": "verified_in_chromium_webgl2",
+    "tsai_wu_failure_index_and_layer2_solo_isolation": "verified_in_chromium_webgl2",
+    "discrete_orientations_xml_rotated_zone_triads": "verified_in_chromium_webgl2"
+  }
+}

@@ -27,6 +27,13 @@
 <Compile Include="../../CaeResults/FieldOutput/ResultFieldOutputEquation.cs" />
 <Compile Include="../../CaeResults/FieldOutput/ResultFieldOutputEnvelope.cs" />
 <Compile Include="../../CaeResults/FieldOutput/ResultFieldOutputLimit.cs" />
+<Compile Include="../../CaeResults/FieldOutput/ResultFieldOutputMaterialAxes.cs" />
+<Compile Include="../../CaeResults/FieldOutput/ResultFieldOutputShellPlaneStress.cs" />
+<Compile Include="../../CaeResults/FieldOutput/ResultFieldOutputCompositeFailure.cs" />
+<Compile Include="../../CaeResults/Composite/PlyStrength.cs" />
+<Compile Include="../../CaeResults/Composite/CompositeFailureCalculator.cs" />
+<Compile Include="../../CaeResults/Composite/ShellResultElement.cs" />
+<Compile Include="../../CaeResults/Composite/ShellResultData.cs" />
 <Compile Include="../../CaeResults/FieldOutput/ResultFieldOutput.cs" />
 <Compile Include="../../CaeResults/FieldOutput/FieldResultFilter.cs" />
 <Compile Include="../../CaeResults/Interpolator/CloudBasedInterpolator/CloudPoint.cs" />

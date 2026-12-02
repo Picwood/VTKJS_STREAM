@@ -32,7 +32,17 @@ public static class ProjectSections
         var regions = model.Mesh.Parts.Keys.Select(name => (name, kind: RegionTypeEnum.PartName))
             .Concat(model.Mesh.ElementSets.Values
                 .Select(set => (name: set.Name, kind: RegionTypeEnum.ElementSetName)))
-            .Select(item => new SectionRegion(item.name, item.kind.ToString(), Resolve(model, item.kind, item.name).Length))
+            .Select(item =>
+            {
+                int count = 0;
+                try { count = Resolve(model, item.kind, item.name, allowShell: false).Length; }
+                catch
+                {
+                    try { count = Resolve(model, item.kind, item.name, allowShell: true).Length; }
+                    catch { count = 0; }
+                }
+                return new SectionRegion(item.name, item.kind.ToString(), count);
+            })
             .ToArray();
         return new(analysis.Sections, regions, model.Materials.Values.Select(material => new SectionMaterial(material.Name, material.Active)).ToArray(),
             analysis.Coverage, EditingError(model));
@@ -156,7 +166,7 @@ public static class ProjectSections
             ? model.Mesh.Parts[settings.Region].Name : model.Mesh.ElementSets[settings.Region].Name
     };
 
-    private static int[] Resolve(FeModel model, RegionTypeEnum kind, string name)
+    private static int[] Resolve(FeModel model, RegionTypeEnum kind, string name, bool allowShell = false)
     {
         int[] labels;
         if (kind == RegionTypeEnum.PartName && model.Mesh.Parts.TryGetValue(name, out var part)) labels = part.Labels;
@@ -171,8 +181,11 @@ public static class ProjectSections
             else labels = set.Labels;
         }
         else throw new ArgumentException("Select an existing part or element set.");
-        if (labels.Length == 0 || labels.Any(id => !model.Mesh.Elements.TryGetValue(id, out var element) || element is not FeElement3D))
-            throw new ArgumentException("A solid section requires a nonempty region of 3D solid elements.");
+        if (labels.Length == 0 || labels.Any(id => !model.Mesh.Elements.TryGetValue(id, out var element) ||
+            (allowShell ? element is not FeElement2D : element is not FeElement3D)))
+            throw new ArgumentException(allowShell
+                ? "A shell section requires a nonempty region of 2D shell elements."
+                : "A solid section requires a nonempty region of 3D solid elements.");
         return labels;
     }
 
@@ -185,11 +198,27 @@ public static class ProjectSections
         int invalidRegions = 0, invalidMaterials = 0;
         foreach (var section in model.Sections.Values)
         {
+            bool isShell = section is ShellSection;
             int[] labels = [];
             string? error = null;
-            try { labels = Resolve(model, section.RegionType, section.RegionName); }
+            try { labels = Resolve(model, section.RegionType, section.RegionName, allowShell: isShell); }
             catch (ArgumentException ex) { error = ex.Message; if (section.Active) invalidRegions++; }
-            if (!model.Materials.TryGetValue(section.MaterialName, out var material) || !material.Active)
+            if (section is CompositeShellSection composite)
+            {
+                var matNames = composite.GetMaterialNames();
+                if (matNames.Count == 0 || matNames.Any(m => !model.Materials.TryGetValue(m, out var mat) || !mat.Active))
+                {
+                    error = "One or more composite layer materials are missing or inactive.";
+                    if (section.Active) invalidMaterials++;
+                }
+                else if (error == null && model.GetCompositeShellElementTypeError(labels) is { } typeErr)
+                {
+                    error = typeErr;
+                    if (section.Active) invalidRegions++;
+                }
+            }
+            else if (string.IsNullOrEmpty(section.MaterialName) ||
+                !model.Materials.TryGetValue(section.MaterialName, out var material) || !material.Active)
             {
                 error = "The assigned material is missing or inactive.";
                 if (section.Active) invalidMaterials++;
@@ -200,7 +229,7 @@ public static class ProjectSections
                     {
                         if (!assignments.TryAdd(id, section.Name)) { overlaps.Add(id); assignments[id] = section.Name; }
                     }
-            sections.Add(new(section.Name, section.Active, section.MaterialName, section.RegionType.ToString(),
+            sections.Add(new(section.Name, section.Active, section.MaterialName ?? "", section.RegionType.ToString(),
                 section.RegionName, labels.Length, 0, error));
         }
         var effective = assignments.Values.GroupBy(name => name).ToDictionary(group => group.Key, group => group.Count());

@@ -91,6 +91,10 @@ public static class ProjectExternalResults
                 ParabolicTetraElement e => new ParabolicTetraElement(e.Id, e.NodeIds.ToArray()),
                 ParabolicWedgeElement e => new ParabolicWedgeElement(e.Id, e.NodeIds.ToArray()),
                 ParabolicHexaElement e => new ParabolicHexaElement(e.Id, e.NodeIds.ToArray()),
+                LinearTriangleElement e => new LinearTriangleElement(e.Id, e.NodeIds.ToArray()),
+                ParabolicTriangleElement e => new ParabolicTriangleElement(e.Id, e.NodeIds.ToArray()),
+                LinearQuadrilateralElement e => new LinearQuadrilateralElement(e.Id, e.NodeIds.ToArray()),
+                ParabolicQuadrilateralElement e => new ParabolicQuadrilateralElement(e.Id, e.NodeIds.ToArray()),
                 _ => throw new NotSupportedException($"Standalone FRD element type '{kvp.Value.GetType().Name}' is not supported yet.")
             };
             elements.Add(cloned.Id, cloned);
@@ -113,8 +117,16 @@ public static class ProjectExternalResults
         int partIdx = 0;
         foreach (var part in mesh.Parts.Values)
         {
-            string secName = "solid-" + ++partIdx;
-            model.Sections.Add(secName, new SolidSection(secName, material.Name, part.Name, RegionTypeEnum.PartName, 1, false));
+            if (part.PartType == PartType.Shell)
+            {
+                string secName = "shell-" + ++partIdx;
+                model.Sections.Add(secName, new ShellSection(secName, material.Name, part.Name, RegionTypeEnum.PartName, 1, false));
+            }
+            else
+            {
+                string secName = "solid-" + ++partIdx;
+                model.Sections.Add(secName, new SolidSection(secName, material.Name, part.Name, RegionTypeEnum.PartName, 1, false));
+            }
         }
         var step = new StaticStep("result-step", false);
         step.AddFieldOutput(new NodalFieldOutput("displacement", NodalFieldVariable.U));

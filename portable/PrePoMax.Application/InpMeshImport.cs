@@ -19,6 +19,13 @@ internal static class InpMeshImport
         ["C3D15"] = new(15, 5, (id, nodes) => new ParabolicWedgeElement(id, nodes), part => part.ParabolicWedgeType = FeElementTypeParabolicWedge.C3D15),
         ["C3D20"] = new(20, 6, (id, nodes) => new ParabolicHexaElement(id, nodes), part => part.ParabolicHexaType = FeElementTypeParabolicHexa.C3D20),
         ["C3D20R"] = new(20, 7, (id, nodes) => new ParabolicHexaElement(id, nodes), part => part.ParabolicHexaType = FeElementTypeParabolicHexa.C3D20R),
+        // M10 shell topologies (PartId = -1 so disconnected shells flood-fill into distinct parts)
+        ["S3"] = new(3, -1, (id, nodes) => new LinearTriangleElement(id, nodes), part => part.LinearTriaType = FeElementTypeLinearTria.S3),
+        ["S6"] = new(6, -1, (id, nodes) => new ParabolicTriangleElement(id, nodes), part => part.ParabolicTriaType = FeElementTypeParabolicTria.S6),
+        ["S4"] = new(4, -1, (id, nodes) => new LinearQuadrilateralElement(id, nodes), part => part.LinearQuadType = FeElementTypeLinearQuad.S4),
+        ["S4R"] = new(4, -1, (id, nodes) => new LinearQuadrilateralElement(id, nodes), part => part.LinearQuadType = FeElementTypeLinearQuad.S4R),
+        ["S8"] = new(8, -1, (id, nodes) => new ParabolicQuadrilateralElement(id, nodes), part => part.ParabolicQuadType = FeElementTypeParabolicQuad.S8),
+        ["S8R"] = new(8, -1, (id, nodes) => new ParabolicQuadrilateralElement(id, nodes), part => part.ParabolicQuadType = FeElementTypeParabolicQuad.S8R),
     };
 
     private static readonly Dictionary<string, ElementKind> ExtendedElementKinds = new(ElementKinds)
@@ -37,6 +44,8 @@ internal static class InpMeshImport
         var nodeReferences = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var elementReferences = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var surfaceDefinitions = new Dictionary<string, Dictionary<FeFaceName, List<string>>>(StringComparer.OrdinalIgnoreCase);
+        var shellTypeByElementId = new Dictionary<int, string>();
+        var shellElementIdsByType = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
         var pending = new List<int>();
         var skippedElements = new HashSet<int>();
         var scope = new Stack<string>();
@@ -173,6 +182,13 @@ internal static class InpMeshImport
                     FeElement element = kind.Create(id, connectivity);
                     element.PartId = kind.PartId;
                     if (!elements.TryAdd(id, element)) throw new InvalidDataException("Duplicate INP element ID.");
+                    if (kind.PartId == -1)
+                    {
+                        shellTypeByElementId[id] = elementType;
+                        if (!shellElementIdsByType.TryGetValue(elementType, out var typedIds))
+                            shellElementIdsByType[elementType] = typedIds = new HashSet<int>();
+                        typedIds.Add(id);
+                    }
                     AddSet(elementSets, setName, new[] { id });
                     pending.Clear();
                 }
@@ -237,16 +253,37 @@ internal static class InpMeshImport
             throw new InvalidDataException("Unknown INP set member.");
         int inverted = 0;
         var invertedIds = new List<int>();
-        foreach (var element in elements.Values.Cast<FeElement3D>())
+        foreach (var element in elements.Values.OfType<FeElement3D>())
         {
             double volume = element.GetVolume(nodes);
             if (!double.IsFinite(volume) || volume == 0) throw new InvalidDataException("Degenerate INP volume element.");
             if (volume < 0) { inverted++; if (invertedIds.Count < 10) invertedIds.Add(element.Id); }
         }
+        foreach (var element in elements.Values.OfType<FeElement2D>())
+        {
+            double area = element.GetArea(FeFaceName.S2, nodes);
+            if (!double.IsFinite(area) || area <= 0) throw new InvalidDataException("Degenerate INP shell element.");
+        }
         if (inverted > 0) Notice($"Retained {inverted} inverted volume elements (first IDs: {string.Join(", ", invertedIds)}). Review mesh quality before solving.");
-        var mesh = new FeMesh(nodes, elements, MeshRepresentation.Mesh);
+        List<InpElementSet>? inpTypeSets = shellElementIdsByType.Count == 0
+            ? null
+            : shellElementIdsByType.Select(kv => new InpElementSet(kv.Key, new HashSet<string> { kv.Key }, kv.Value)).ToList();
+        var mesh = inpTypeSets == null
+            ? new FeMesh(nodes, elements, MeshRepresentation.Mesh)
+            : new FeMesh(nodes, elements, MeshRepresentation.Mesh, inpTypeSets);
         foreach (MeshPart part in mesh.Parts.Values)
-            activeKinds.Values.SingleOrDefault(kind => kind.PartId == part.PartId)?.Configure?.Invoke(part);
+        {
+            if (part.PartType == PartType.Shell && part.Labels.Length > 0 &&
+                shellTypeByElementId.TryGetValue(part.Labels[0], out var shellType) &&
+                activeKinds.TryGetValue(shellType, out var shellKind))
+            {
+                shellKind.Configure?.Invoke(part);
+            }
+            else
+            {
+                activeKinds.Values.SingleOrDefault(kind => kind.PartId > 0 && kind.PartId == part.PartId)?.Configure?.Invoke(part);
+            }
+        }
         foreach (var set in nodeSets) mesh.NodeSets.Add(set.Key, new FeNodeSet(set.Key, set.Value.Order().ToArray()));
         foreach (var set in elementSets.Where(set => set.Value.Count > 0)) mesh.ElementSets.Add(set.Key, new FeElementSet(set.Key, set.Value.Order().ToArray()));
         int generatedSet = 0;

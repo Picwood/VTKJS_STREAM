@@ -11,7 +11,7 @@ export interface FieldFilterDef {
 
 export interface DerivedFieldDef {
   name: string;
-  kind: 'equation' | 'limit' | 'envelope' | 'coordinate_system_transform';
+  kind: 'equation' | 'limit' | 'envelope' | 'coordinate_system_transform' | 'material_axes' | 'shell_plane_stress' | 'composite_failure';
   fieldName?: string | null;
   componentName?: string | null;
   equation?: string | null;
@@ -19,9 +19,34 @@ export interface DerivedFieldDef {
   basedOn?: 'AllElements' | 'Parts' | 'ElementSets' | null;
   itemLimits?: Record<string, number> | null;
   coordinateSystemName?: string | null;
+  criterion?: 'MaxStress' | 'TsaiHill' | 'TsaiWu' | 'Hashin' | null;
   filter1?: FieldFilterDef | null;
   filter2?: FieldFilterDef | null;
   removedComponents?: string[] | null;
+}
+
+export interface CompositeLayerPartView {
+  partName: string;
+  sectionName: string;
+  layerNumber: number;
+  materialName: string;
+  angleDeg: number;
+  thickness: number;
+  elementCount: number;
+  elementSetName: string;
+}
+
+export interface CompositeLayerGroupView {
+  groupName: string;
+  modelPartName: string;
+  layers: CompositeLayerPartView[];
+}
+
+export interface CompositeLayersView {
+  hasShellResults: boolean;
+  warning: string | null;
+  groups: CompositeLayerGroupView[];
+  layerElementSets: string[];
 }
 
 export interface DerivedFieldStatusView {
@@ -491,6 +516,7 @@ export interface AdvancedPostHost {
   clearExplodedOffsets(): void;
   applyTransformations(matrices: number[][], visible: boolean): void;
   applyAnnotations(annotations: HostAnnotation[]): void;
+  setPartVisibility?(partName: string, visible: boolean): void;
   capturePng(transparent: boolean, magnification: number): Promise<{ blob: Blob; width: number; height: number; transparent: boolean }>;
 }
 
@@ -499,6 +525,7 @@ export interface AdvancedPostController {
   syncSceneOverlays(): Promise<void>;
   stopAnimation(): void;
   getAnimationDiagnostics(): AnimationDiagnostics;
+  getCompositeLayers(): CompositeLayersView | null;
   setLastProbedNode(nodeId: number): void;
 }
 
@@ -1065,7 +1092,15 @@ export function createAdvancedPostController(root: HTMLElement, host: AdvancedPo
   dfForm.id = 'm09-df-form';
   const dfNameIn = el('input'); dfNameIn.id = 'm09-df-name'; dfNameIn.placeholder = 'NormStress'; dfNameIn.required = true;
   const dfKindSel = el('select'); dfKindSel.id = 'm09-df-kind';
-  for (const [v, t] of [['equation', 'Equation'], ['limit', 'Limit (Ratio / SF)'], ['envelope', 'Envelope (Max/Min/Avg)'], ['coordinate_system_transform', 'CS Transform']] as const) {
+  for (const [v, t] of [
+    ['equation', 'Equation'],
+    ['limit', 'Limit (Ratio / SF)'],
+    ['envelope', 'Envelope (Max/Min/Avg)'],
+    ['coordinate_system_transform', 'CS Transform'],
+    ['material_axes', 'Ply Stresses (Material Axes)'],
+    ['shell_plane_stress', 'Shell Plane Stress & Angle'],
+    ['composite_failure', 'Composite Failure (MaxStress / Tsai-Hill / Tsai-Wu / Hashin)'],
+  ] as const) {
     const o = el('option', undefined, t); o.value = v; dfKindSel.append(o);
   }
   const dfSourceFieldIn = el('input'); dfSourceFieldIn.id = 'm09-df-field'; dfSourceFieldIn.value = 'STRESS';
@@ -1076,6 +1111,11 @@ export function createAdvancedPostController(root: HTMLElement, host: AdvancedPo
   for (const b of ['AllElements', 'Parts', 'ElementSets']) { const o = el('option', undefined, b); o.value = b; dfBasedOnSel.append(o); }
   const dfLimitsIn = el('textarea'); dfLimitsIn.id = 'm09-df-limits'; dfLimitsIn.rows = 2; dfLimitsIn.value = 'All elements = 235';
   const dfCsSel = el('select'); dfCsSel.id = 'm09-df-cs';
+  const dfCriterionSel = el('select'); dfCriterionSel.id = 'm09-df-criterion';
+  for (const c of ['MaxStress', 'TsaiHill', 'TsaiWu', 'Hashin'] as const) {
+    const o = el('option', undefined, c); o.value = c; dfCriterionSel.append(o);
+  }
+  dfCriterionSel.value = 'TsaiWu';
   const dfFilterSel = el('select'); dfFilterSel.id = 'm09-df-filter1';
   for (const f of ['None', 'Median', 'Average', 'Smooth']) { const o = el('option', undefined, f); o.value = f; dfFilterSel.append(o); }
   const dfFilterSrcSel = el('select'); dfFilterSrcSel.id = 'm09-df-filter1-src';
@@ -1085,13 +1125,15 @@ export function createAdvancedPostController(root: HTMLElement, host: AdvancedPo
   const dfSrcWrap = el('div'); dfSrcWrap.append(mkField('Source field', dfSourceFieldIn), mkField('Source component', dfSourceCompIn));
   const dfLimitWrap = el('div'); dfLimitWrap.append(mkField('Based on', dfBasedOnSel), mkField('Limits (Name = Value)', dfLimitsIn));
   const dfCsWrap = el('div'); dfCsWrap.append(mkField('Local coordinate system', dfCsSel));
+  const dfCritWrap = el('div'); dfCritWrap.append(mkField('Failure criterion', dfCriterionSel));
   const syncDfVisibility = () => {
     const k = dfKindSel.value;
     dfEqWrap.hidden = k !== 'equation';
     dfSrcWrap.hidden = k === 'equation';
-    dfSourceCompIn.parentElement!.hidden = k === 'coordinate_system_transform';
+    dfSourceCompIn.parentElement!.hidden = k === 'coordinate_system_transform' || k === 'material_axes' || k === 'shell_plane_stress' || k === 'composite_failure';
     dfLimitWrap.hidden = k !== 'limit';
     dfCsWrap.hidden = k !== 'coordinate_system_transform';
+    dfCritWrap.hidden = k !== 'composite_failure';
   };
   dfKindSel.onchange = syncDfVisibility;
   syncDfVisibility();
@@ -1103,7 +1145,7 @@ export function createAdvancedPostController(root: HTMLElement, host: AdvancedPo
   dfForm.append(
     mkField('Name', dfNameIn),
     mkField('Kind', dfKindSel),
-    dfEqWrap, dfSrcWrap, dfLimitWrap, dfCsWrap,
+    dfEqWrap, dfSrcWrap, dfLimitWrap, dfCsWrap, dfCritWrap,
     el('div', 'm09-mini-label', 'Spatial filter (optional)'),
     dfFilterRow,
     dfAddBtn,
@@ -1137,6 +1179,11 @@ export function createAdvancedPostController(root: HTMLElement, host: AdvancedPo
       } else if (kind === 'coordinate_system_transform') {
         payload.fieldName = dfSourceFieldIn.value.trim();
         payload.coordinateSystemName = dfCsSel.value;
+      } else if (kind === 'material_axes' || kind === 'shell_plane_stress') {
+        payload.fieldName = dfSourceFieldIn.value.trim();
+      } else if (kind === 'composite_failure') {
+        payload.fieldName = dfSourceFieldIn.value.trim();
+        payload.criterion = dfCriterionSel.value as 'MaxStress' | 'TsaiHill' | 'TsaiWu' | 'Hashin';
       }
       await host.api('/api/workspace/results/derived-fields/add', {
         method: 'POST',
@@ -1352,7 +1399,67 @@ export function createAdvancedPostController(root: HTMLElement, host: AdvancedPo
   annRow.append(annNodeIn, annLabelIn);
   annCard.body.append(annList, annRow, annAddBtn);
 
-  root.replaceChildren(resultSetsCard.details, presCard.details, geomCard.details, animCard.details, dfCard.details, dhCard.details, annCard.details);
+  // --- Card 8: Composite Ply Layers (M10-T02) ---
+  let lastCompositeLayers: CompositeLayersView | null = null;
+  let lastCompositeLayersKey = '';
+  const plyCard = buildCard('m10-ply-layers-card', 'Composite ply layers', true);
+  plyCard.details.hidden = true;
+  const plyList = el('div', 'm09-list');
+  plyList.id = 'm10-ply-layers-list';
+  const plyShowAllBtn = el('button', 'm09-btn', 'Show all plies');
+  plyShowAllBtn.type = 'button';
+  plyShowAllBtn.id = 'm10-ply-show-all';
+  plyShowAllBtn.onclick = () => {
+    if (!lastCompositeLayers) return;
+    for (const grp of lastCompositeLayers.groups) {
+      for (const layer of grp.layers) {
+        host.setPartVisibility?.(layer.partName, true);
+      }
+    }
+    plyList.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(c => { c.checked = true; });
+    host.setStatus('Showing all composite ply layers.');
+  };
+  plyCard.body.append(plyList, plyShowAllBtn);
+
+  const renderPlyLayers = () => {
+    plyList.replaceChildren();
+    if (!lastCompositeLayers || lastCompositeLayers.groups.length === 0) {
+      plyCard.details.hidden = true;
+      return;
+    }
+    plyCard.details.hidden = false;
+    for (const grp of lastCompositeLayers.groups) {
+      plyList.append(el('div', 'm09-mini-label', `${grp.groupName} (${grp.layers.length} plies)`));
+      for (const layer of grp.layers) {
+        const row = el('div', 'm09-item');
+        const info = el('div', 'm09-item-info');
+        const chk = el('input');
+        chk.type = 'checkbox';
+        chk.checked = true;
+        chk.dataset.plyPart = layer.partName;
+        chk.onchange = () => { host.setPartVisibility?.(layer.partName, chk.checked); };
+        const lbl = el('label', 'm10-check-inline');
+        lbl.append(chk, el('strong', undefined, `L${layer.layerNumber} · ${layer.angleDeg}°`));
+        info.append(lbl, el('span', 'muted', `${layer.materialName} · t=${layer.thickness.toPrecision(4)} · ${layer.partName}`));
+        const soloBtn = el('button', 'm09-chip-btn primary', 'Solo');
+        soloBtn.type = 'button';
+        soloBtn.dataset.plySolo = layer.partName;
+        soloBtn.onclick = () => {
+          for (const other of grp.layers) {
+            const vis = other.partName === layer.partName;
+            host.setPartVisibility?.(other.partName, vis);
+            const box = plyList.querySelector<HTMLInputElement>(`input[data-ply-part="${CSS.escape(other.partName)}"]`);
+            if (box) box.checked = vis;
+          }
+          host.setStatus(`Isolated composite ply ${layer.partName} (${layer.angleDeg}°, ${layer.materialName}).`);
+        };
+        row.append(info, soloBtn);
+        plyList.append(row);
+      }
+    }
+  };
+
+  root.replaceChildren(resultSetsCard.details, plyCard.details, presCard.details, geomCard.details, animCard.details, dfCard.details, dhCard.details, annCard.details);
 
   const sync = () => {
     const st = host.getState();
@@ -1537,12 +1644,27 @@ export function createAdvancedPostController(root: HTMLElement, host: AdvancedPo
       annList.append(row);
     }
     if (lastProbedNodeId && !annNodeIn.value) annNodeIn.value = String(lastProbedNodeId);
+
+    // 9. Composite ply layers refresh (only when project has results & revision/result-set changed)
+    const layersKey = `${st.revision}:${st.resultSets.find(r => r.active)?.id ?? ''}:${st.fields.length}`;
+    if (st.fields.length === 0) {
+      lastCompositeLayers = null;
+      lastCompositeLayersKey = '';
+      renderPlyLayers();
+    } else if (layersKey !== lastCompositeLayersKey) {
+      lastCompositeLayersKey = layersKey;
+      void host.api('/api/workspace/results/composite-layers')
+        .then(r => r.json() as Promise<CompositeLayersView>)
+        .then(data => { lastCompositeLayers = data; renderPlyLayers(); })
+        .catch(() => { lastCompositeLayers = null; renderPlyLayers(); });
+    }
   };
 
   return {
     sync,
     syncSceneOverlays,
     stopAnimation,
+    getCompositeLayers: () => lastCompositeLayers,
     setLastProbedNode(nodeId: number) {
       lastProbedNodeId = nodeId;
       annNodeIn.value = String(nodeId);

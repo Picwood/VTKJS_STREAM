@@ -21,7 +21,8 @@ public sealed record DerivedFieldDefinition(
     string? CoordinateSystemName = null,
     FieldFilterDefinition? Filter1 = null,
     FieldFilterDefinition? Filter2 = null,
-    string[]? RemovedComponents = null);
+    string[]? RemovedComponents = null,
+    string? Criterion = null);
 
 public sealed record HistoryFilterDefinition(
     string Type = "None",

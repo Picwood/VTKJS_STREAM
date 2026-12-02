@@ -43,7 +43,17 @@ public static class ProjectMaterials
         material.Name = newName;
         model.Materials.Replace(oldName, newName, material);
         foreach (var section in model.Sections.Values)
-            if (section.MaterialName.Equals(oldName, StringComparison.OrdinalIgnoreCase)) section.MaterialName = newName;
+        {
+            if (section is CompositeShellSection css)
+            {
+                foreach (var layer in css.Layers)
+                    if (layer.MaterialName.Equals(oldName, StringComparison.OrdinalIgnoreCase))
+                        layer.MaterialName = newName;
+                if (css.Layers.Count > 0) css.MaterialName = css.Layers[0].MaterialName;
+            }
+            else if (section.MaterialName != null && section.MaterialName.Equals(oldName, StringComparison.OrdinalIgnoreCase))
+                section.MaterialName = newName;
+        }
         var identities = project.MaterialIdentities.Select(item => item.Name == oldName ? item with { Name = newName } : item).ToArray();
         ProjectEdits.SaveNew(destination, project with { MaterialIdentities = identities });
     }
@@ -157,7 +167,10 @@ public static class ProjectMaterials
         var project = StaticProjectArchive.Open(source);
         var model = project.Model;
         if (!model.Materials.TryGetValue(materialName, out var material) ||
-            model.Sections.Values.Any(section => section.MaterialName.Equals(material.Name, StringComparison.OrdinalIgnoreCase)))
+            model.Sections.Values.Any(section =>
+                section is CompositeShellSection css
+                    ? css.Layers.Any(layer => layer.MaterialName.Equals(material.Name, StringComparison.OrdinalIgnoreCase))
+                    : section.MaterialName != null && section.MaterialName.Equals(material.Name, StringComparison.OrdinalIgnoreCase)))
             throw new NotSupportedException("Choose an existing material that is not assigned to a section.");
         RefuseOpaqueReferences(model, material.Name);
         model.Materials.Remove(material.Name);

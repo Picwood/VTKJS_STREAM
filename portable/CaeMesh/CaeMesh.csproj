@@ -14,6 +14,8 @@
     <Compile Include="../../CaeMesh/Enums/GeometryType.cs" />
     <Compile Include="../../CaeMesh/Enums/ImportOptions.cs" />
     <Compile Include="../../CaeMesh/Enums/FrontBackBothFaceSideEnum.cs" />
+    <Compile Include="../../CaeMesh/Enums/MaterialOrientationAxisEnum.cs" />
+    <Compile Include="../../CaeMesh/MaterialOrientationCalculator.cs" />
     <Compile Include="../../CaeMesh/FeGroup.cs" />
     <Compile Include="../../CaeMesh/FeNodeSet.cs" />
     <Compile Include="../../CaeMesh/FeElementSet.cs" />

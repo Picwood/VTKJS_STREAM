@@ -210,14 +210,12 @@ public sealed class AnalysisJobManager : IHostedService, IAsyncDisposable
         if (activeSteps.Length == 0)
             throw new WorkspaceException(400, "Add or activate an analysis step before starting a solve.");
         if (!ProjectSections.Coverage(model).CanSolve)
-            throw new WorkspaceException(400, "Assign active solid sections and active materials to every active element before starting a solve.");
+            throw new WorkspaceException(400, "Assign active sections and active materials to every active element before starting a solve.");
 
         string inputText;
         try
         {
-            inputText = model.Mesh.GetInactivePartNames().Length == 0
-                ? CalculixFileWriter.GetInputText(model, ConvertPyramidsToEnum.Wedges)
-                : CalculixFileWriter.GetActiveInputText(model, ConvertPyramidsToEnum.Wedges);
+            inputText = StaticModelMetadata.ExportInput(model);
         }
         catch (Exception ex)
         {

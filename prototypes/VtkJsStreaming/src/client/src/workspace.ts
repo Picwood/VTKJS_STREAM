@@ -40,6 +40,9 @@ import {
   buildScalarLegendState, createAdvancedPostController,
   type AdvancedPostController, type PostProcessingOverviewView, type ResultSetView,
 } from './advancedPostEditor';
+import {
+  createCompositeWorkspaceController, type CompositeWorkspaceController,
+} from './compositeEditor';
 
 type TreeNode = ActionTreeNode;
 interface Material { id: string; name: string; youngsModulus: number; poissonsRatio: number; density?: number | null }
@@ -111,6 +114,7 @@ let lastFieldSummary: FieldSummaryResponse | null = null;
 let lastNodeProbe: NodeProbeResponse | null = null;
 let lastHistoryCatalog: HistoryResultCatalog | null = null;
 let advancedPost: AdvancedPostController | null = null;
+let compositeController: CompositeWorkspaceController | null = null;
 
 function hydrateStaticSymbols(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>('[data-static-symbol]').forEach(slot => {
@@ -934,6 +938,7 @@ async function refresh(): Promise<void> {
     }
   }
   renderProvenanceAndHistories();
+  void compositeController?.refresh();
   element<HTMLButtonElement>('prepare-tab').disabled = !!state.readOnly;
   element('attach-results').hidden = !!state.readOnly;
   element('read-only-results').hidden = !state.readOnly;
@@ -2409,11 +2414,15 @@ async function displayScene(override?: { fieldIndex?: number; scale?: number; si
   syncPartVisibilityRows();
   element('scene-counts').textContent = `${scene.points.toLocaleString()} points · ${scene.triangles.toLocaleString()} triangles`;
   element('field-summary').textContent = field !== null ? `Range ${manifest.field.displayedRange.map(value => value.toPrecision(5)).join(' to ')} ${manifest.field.units}` : 'Undeformed mesh geometry';
-  if (field !== null) await refreshFieldSummary(field);
+  if (field !== null) {
+    view.setDirectionalGlyphs([]);
+    await refreshFieldSummary(field);
+  }
   else {
     lastFieldSummary = null;
     element('field-probe-card').hidden = true;
     await advancedPost?.syncSceneOverlays();
+    compositeController?.syncGlyphs();
   }
   if (!override?.silent) status.textContent = field !== null ? 'Result field displayed.' : 'Mesh geometry displayed.';
   displayedManifest = manifest;
@@ -2494,10 +2503,34 @@ advancedPost = createAdvancedPostController(element('m09-advanced-post-root'), {
   applyAnnotations: (annotations) => {
     view?.setAnnotations(annotations);
   },
+  setPartVisibility: (partName, visible) => {
+    if (visible) hiddenParts.delete(partName);
+    else hiddenParts.add(partName);
+    view?.setPartVisibility(partName, visible);
+    syncPartVisibilityRows();
+  },
   capturePng: async (transparent, magnification) => {
     if (!view) throw new Error('Open a project before capturing the viewport.');
     return await view.capturePng({ transparent, magnification });
   },
+});
+
+compositeController = createCompositeWorkspaceController(element('m10-composites-root'), {
+  api,
+  run,
+  refresh,
+  displayScene: async () => {
+    if (displayingField && !(state.fields && state.fields.length > 0)) {
+      fieldSelect.value = '';
+      await displayScene({ silent: true });
+    }
+  },
+  setStatus: (msg) => { status.textContent = msg; },
+  applyDirectionalGlyphs: (glyphs) => {
+    if (!displayingField) view?.setDirectionalGlyphs(glyphs);
+  },
+  hasActiveProject: () => state.hasProject,
+  isReadOnly: () => Boolean(state.readOnly),
 });
 
 (window as unknown as { __workspaceDiagnostics?: () => unknown; __captureViewportPng?: (transparent: boolean, mag: number) => Promise<{ width: number; height: number; transparent: boolean; headerHex: string }> }).__workspaceDiagnostics = () => ({
@@ -2513,6 +2546,8 @@ advancedPost = createAdvancedPostController(element('m09-advanced-post-root'), {
   transformations: view?.getTransformationDiagnostics() ?? null,
   colorMap: view?.getColorMapName() ?? '',
   animation: advancedPost?.getAnimationDiagnostics() ?? null,
+  composites: compositeController?.getDiagnostics() ?? null,
+  compositeLayers: advancedPost?.getCompositeLayers() ?? null,
   contextLost: view?.isContextLost() ?? false,
 });
 (window as unknown as { __captureViewportPng?: (transparent: boolean, mag: number) => Promise<{ width: number; height: number; transparent: boolean; headerHex: string }> }).__captureViewportPng = async (transparent: boolean, mag: number) => {

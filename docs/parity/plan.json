@@ -210,8 +210,12 @@
         "M09"
       ],
       "stream": "composites",
-      "status": "planned",
-      "completion_evidence": []
+      "status": "in_progress",
+      "completion_evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M10_COMPOSITES_ORIENTATIONS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M10-composites-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M10-composites-2026-12-02/summary.json"
+      ]
     },
     {
       "id": "M11",
@@ -2009,7 +2013,7 @@
       "id": "M10-T01",
       "milestone": "M10",
       "title": "Composite sections, parameters and orientations",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Model_Composite_Sections.py",
@@ -2031,15 +2035,36 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Implemented orthotropic ElasticLamina (nu23 & Cholesky stability checks), CompositeStrength (F12 in (-1,1)), 2D shell S3/S6/S4/S4R/S8/S8R import & formulation switching, ShellSection & CompositeShellSection ([thickness, material, angle] with =Param equations, Symmetric mirroring, Offset, S8R/S6 enforcement, exact sandwich mass & missing-density warnings), MaterialOrientation lifecycle (overlap precedence, active/inactive, screen-scaled 3D fiber/transverse glyphs), model Parameters + invariant-culture .pmp/inline batch regeneration, and backward-compatible schema v37/v38 persistence. Verified across MeshIO.Characterization (4,838 checks en-US & it_IT.UTF-8, 4,728 CI-safe), live HTTP + CalculiX (test-m10-composites.py), and Chromium WebGL2 (m10-composites.spec.mts). Desktop-oracle differential runs remain open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M10_COMPOSITES_ORIENTATIONS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/CaeModel/Materials/ElasticLamina.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/CaeModel/Materials/CompositeStrength.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/CaeModel/Sections/ShellSection.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/CaeModel/Sections/CompositeShellSection.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/CaeModel/Sections/CompositeLayer.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/CaeModel/Orientations/MaterialOrientation.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/StaticModelMetadata.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/InpMeshImport.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectComposites.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectModelTree.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M10CompositeChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/compositeEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m10-composites.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m10-composites.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M10-composites-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M10-composites-2026-12-02/summary.json"
+      ]
     },
     {
       "id": "M10-T02",
       "milestone": "M10",
       "title": "Ply stresses, shell transforms and failure criteria",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Result_Composite.py"
@@ -2060,15 +2085,32 @@
       ],
       "comparison_policy": "composite-source-tolerances",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Implemented expanded CalculiX shell/composite FRD ply mapping (Section_LAYER-1..N element sets and Part_Layer-1..N result parts), ResultFieldOutputMaterialAxes (PLY S11/S22/S12/etc.), ResultFieldOutputShellPlaneStress (PLANE S1/S2/TAU_MAX/ANGLE in degrees preserving 0/90/NaN), ResultFieldOutputCompositeFailure (MaxStress, TsaiHill, TsaiWu, Hashin -> FAILURE_INDEX, RESERVE_FACTOR, MODE, NaN on shells lacking CompositeStrength), durable PostProcessingState.Criterion persistence, CSV per-component units, and browser Composite Ply Layers Solo isolation. Verified against real CalculiX 2.21 [0/90]s laminate fixture matching Test_Result_Composite.py tolerances across MeshIO.Characterization, live HTTP (test-m10-composites.py), and Chromium WebGL2 (m10-composites.spec.mts). Automated desktop-oracle differential comparison remains open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M10_COMPOSITES_ORIENTATIONS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/CaeResults/FieldOutput/ResultFieldOutputMaterialAxes.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/CaeResults/FieldOutput/ResultFieldOutputShellPlaneStress.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/CaeResults/FieldOutput/ResultFieldOutputCompositeFailure.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/PostProcessingState.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectResults.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectAdvancedPostProcessing.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M10CompositeChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/advancedPostEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m10-composites.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m10-composites.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M10-composites-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M10-composites-2026-12-02/summary.json"
+      ]
     },
     {
       "id": "M10-T03",
       "milestone": "M10",
       "title": "GUI-only composite mapping/modeler operations",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "macOS/CaeModel/CaeModel.csproj",
@@ -2093,15 +2135,27 @@
       "additional_dependencies": [
         "M07"
       ],
-      "notes": "These are planned differential tests where a complete public API oracle is absent; source-file existence is not passing evidence.",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Ported DiscreteOrientationsXmlReader with XXE refusal, nearest-stacking-point zoning + GlobalRosette/MaterialRefDir mapping onto shell elements, interactive browser layup builder, and an explicit web/API GUI-only command parity inventory (ProjectComposites.GuiOnlyInventory) surfaced in the UI. HDF5/ANSYS ACP drape import, CATIA CPD CAD rosette projection, and a read-only desktop extractor for differential qualification remain deferred_gui_only / open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M10_COMPOSITES_ORIENTATIONS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/CaeModel/Composite/DiscreteOrientationsXmlReader.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectComposites.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M10CompositeChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/compositeEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m10-composites.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m10-composites.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M10-composites-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M10-composites-2026-12-02/summary.json"
+      ]
     },
     {
       "id": "M10-T04",
       "milestone": "M10",
       "title": "Composite Code_Aster handoff and numerical comparison",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "mixed",
       "reference_paths": [
         "macOS/Native/CodeAster/Dockerfile",
@@ -2123,9 +2177,20 @@
       ],
       "comparison_policy": "native-numerical",
       "additional_dependencies": [],
-      "notes": "This is post-R1 work. A reference backend without qualified hardware/fixtures remains unqualified, not passed.",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Implemented layered-shell Code_Aster handoff ZIP export (ProjectSolverAdapters.cs -> /api/workspace/download/code-aster) emitting analysis.comm (MODELISATION='DKT', ELAS_ORTH, DEFI_COMPOSITE, AFFE_CARA_ELEM COQUE/VECTEUR/COQUE_NCOU, MECA_STATIQUE), Gmsh MSH 2.2 mesh.msh with shell orientation and BC node groups, model.inp, and manifest.json honestly reporting blocked_unavailable / unqualified_handoff_only. Live run_aster execution and numerical qualification against desktop Code_Aster and CalculiX remain open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M10_COMPOSITES_ORIENTATIONS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectSolverAdapters.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M10CompositeChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/compositeEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m10-composites.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M10-composites-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M10-composites-2026-12-02/summary.json"
+      ]
     },
     {
       "id": "M11-T01",

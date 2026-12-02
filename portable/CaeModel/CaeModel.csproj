@@ -20,6 +20,8 @@
     <Compile Include="../../CaeModel/Materials/Material.cs" />
     <Compile Include="../../CaeModel/Materials/ThermalConductivity.cs" />
     <Compile Include="../../CaeModel/Materials/Elastic.cs" />
+    <Compile Include="../../CaeModel/Materials/ElasticLamina.cs" />
+    <Compile Include="../../CaeModel/Materials/CompositeStrength.cs" />
     <Compile Include="../../CaeModel/Materials/ElasticWithDensity.cs" />
     <Compile Include="../../CaeModel/Materials/SlipWear.cs" />
     <Compile Include="../../CaeModel/Materials/SpecificHeat.cs" />
@@ -29,6 +31,9 @@
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Material/CalPlastic.cs" />
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Material/CalDensity.cs" />
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Material/CalElastic.cs" />
+    <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Material/CalElasticLamina.cs" />
+    <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/CalOrientation.cs" />
+    <Compile Include="../../CaeModel/FileInOut/Output/Calculix/ShellOrientationGroup.cs" />
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Material/CalThermalExpansion.cs" />
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Material/CalSlipWear.cs" />
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Material/CalSpecificHeat.cs" />
@@ -40,6 +45,11 @@
     <Compile Include="../../CaeModel/Sections/SolidSection.cs" />
     <Compile Include="../../CaeModel/Sections/PointMassSection.cs" />
     <Compile Include="../../CaeModel/Sections/ShellSection.cs" />
+    <Compile Include="../../CaeModel/Sections/CompositeLayer.cs" />
+    <Compile Include="../../CaeModel/Sections/CompositeShellSection.cs" />
+    <Compile Include="../../CaeModel/Orientations/MaterialOrientation.cs" />
+    <Compile Include="../../CaeModel/Composite/DiscreteOrientationsData.cs" />
+    <Compile Include="../../CaeModel/Composite/DiscreteOrientationsXmlReader.cs" />
     <Compile Include="../../CaeModel/Sections/DistributedMassSection.cs" />
     <Compile Include="../../CaeModel/Sections/SectionData.cs" />
     <Compile Include="../../CaeModel/Sections/MembraneSection.cs" />
@@ -184,6 +194,7 @@
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Section/CalMassSection.cs" />
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Section/CalMembraneSection.cs" />
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Section/CalShellSection.cs" />
+    <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/Section/CalCompositeShellSection.cs" />
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/SurfaceInteraction/CalFriction.cs" />
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/SurfaceInteraction/CalGapConductance.cs" />
     <Compile Include="../../CaeModel/FileInOut/Output/Calculix/Keywords/ModelDefinition/SurfaceInteraction/CalSurfaceBehavior.cs" />

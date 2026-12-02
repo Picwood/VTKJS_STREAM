@@ -153,13 +153,24 @@ public static class ProjectModelTree
             Group("model/materials", "Materials", model.Materials.Values.Select(material =>
                 Item("model/materials", "material", material,
                     (material.TemperatureDependent ? "T-dep · " : "") + string.Join(", ", material.Properties.Select(p => p.GetType().Name)),
+                    material.Properties.OfType<ElasticLamina>().Any() ? "material-lamina" :
                     !material.TemperatureDependent && material.Properties.OfType<Elastic>().Count() == 1 &&
                     material.Properties.OfType<Elastic>().Single().YoungsPoissonsTemp.Length == 1 &&
                     material.Properties.OfType<Density>().Count() <= 1 &&
                     material.Properties.OfType<Density>().SingleOrDefault()?.DensityTemp.Length is null or 1 ? "material" : "material-thermal")), "material"),
             Group("model/sections", "Sections", model.Sections.Values.Select(section =>
-                Item("model/sections", "section", section, $"{section.MaterialName} → {section.RegionType}: {section.RegionName}",
-                    section is SolidSection ? "section" : null, RegionKind(section.RegionType), section.RegionName)), "section"),
+                section switch
+                {
+                    CompositeShellSection css => Item("model/sections", "section", css,
+                        $"{css.GetSolverLayers().Count} layers · t={css.GetTotalThickness():G5}{(css.Symmetric ? " (sym)" : "")} → {css.RegionType}: {css.RegionName}",
+                        "composite-section", RegionKind(css.RegionType), css.RegionName),
+                    ShellSection sh => Item("model/sections", "section", sh,
+                        $"{sh.MaterialName} · t={sh.Thickness.Value:G5} → {sh.RegionType}: {sh.RegionName}",
+                        "shell-section", RegionKind(sh.RegionType), sh.RegionName),
+                    _ => Item("model/sections", "section", section,
+                        $"{section.MaterialName} → {section.RegionType}: {section.RegionName}",
+                        section is SolidSection ? "section" : null, RegionKind(section.RegionType), section.RegionName)
+                }), "section"),
             Group("model/constraints", "Constraints", model.Constraints.Values.Select(constraint =>
                 Item("model/constraints", "constraint", constraint, constraint switch
                 {
@@ -187,6 +198,21 @@ public static class ProjectModelTree
                     : Item("model/initial-conditions", "initial-condition", condition, $"{condition.GetType().Name} (read-only)")), "initial-temperature"),
             Group("model/steps", "Steps", steps, "step")
         ]);
+        bool showCompositeBranches = model.Parameters.Values.Count > 0 ||
+            model.MaterialOrientations.Count > 0 ||
+            mesh.Elements.Values.Any(e => e is FeElement2D);
+        if (showCompositeBranches)
+        {
+            modelChildren.Add(Group("model/parameters", "Parameters", model.Parameters.Values.Select(p =>
+                new ModelTreeNode("model/parameters/" + Uri.EscapeDataString(p.Name), "parameter", p.Name, null,
+                    nameof(EquationParameter), true,
+                    p.Equation.IsEquation() ? $"{p.Equation.String} (= {p.Value:G6})" : $"{p.Value:G6}",
+                    "parameter", null, null, null, [])), "parameter"));
+            modelChildren.Add(Group("model/material-orientations", "Material Orientations", model.MaterialOrientations.Values.Select(o =>
+                Item("model/material-orientations", "material-orientation", o,
+                    $"{o.CoordinateSystemName} · {o.ReferenceAxis} {(o.RotationAngle.Value >= 0 ? "+" : "")}{o.RotationAngle.Value:G5}° → {o.RegionType}: {o.RegionName}",
+                    editor: "material-orientation", regionKind: RegionKind(o.RegionType), region: o.RegionName)), "material-orientation"));
+        }
         return [
             new("model", "model", "Model", null, nameof(FeModel), null, model.Name, null, null, null, null, modelChildren.ToArray()),
             Group("analyses", "Analyses", analysisNodes ?? [], "analysis-job")

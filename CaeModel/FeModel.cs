@@ -48,6 +48,7 @@ namespace CaeModel
         private CaeGlobals.OrderedDictionary<string, FeCylinder> _cylinders;                               //ISerializable
         private CaeGlobals.OrderedDictionary<string, Material> _materials;                                 //ISerializable
         private CaeGlobals.OrderedDictionary<string, Section> _sections;                                   //ISerializable
+        private CaeGlobals.OrderedDictionary<string, MaterialOrientation> _materialOrientations;           //ISerializable
         private CaeGlobals.OrderedDictionary<string, Constraint> _constraints;                             //ISerializable
         private CaeGlobals.OrderedDictionary<string, SurfaceInteraction> _surfaceInteractions;             //ISerializable
         private CaeGlobals.OrderedDictionary<string, ContactPair> _contactPairs;                           //ISerializable
@@ -70,6 +71,7 @@ namespace CaeModel
         public CaeGlobals.OrderedDictionary<string, FeCylinder> Cylinders { get { return _cylinders; } }
         public CaeGlobals.OrderedDictionary<string, Material> Materials { get { return _materials; } }
         public CaeGlobals.OrderedDictionary<string, Section> Sections { get { return _sections; } }
+        public CaeGlobals.OrderedDictionary<string, MaterialOrientation> MaterialOrientations { get { return _materialOrientations; } }
         public CaeGlobals.OrderedDictionary<string, Constraint> Constraints { get { return _constraints; } }
         public CaeGlobals.OrderedDictionary<string, SurfaceInteraction> SurfaceInteractions { get { return _surfaceInteractions; } }
         public CaeGlobals.OrderedDictionary<string, ContactPair> ContactPairs { get { return _contactPairs; } }
@@ -113,6 +115,7 @@ namespace CaeModel
             _cylinders = new CaeGlobals.OrderedDictionary<string, FeCylinder>("Cylinders", sc);
             _materials = new CaeGlobals.OrderedDictionary<string, Material>("Materials", sc);
             _sections = new CaeGlobals.OrderedDictionary<string, Section>("Sections", sc);
+            _materialOrientations = new CaeGlobals.OrderedDictionary<string, MaterialOrientation>("Material Orientations", sc);
             _constraints = new CaeGlobals.OrderedDictionary<string, Constraint>("Constraints", sc);
             _surfaceInteractions = new CaeGlobals.OrderedDictionary<string, SurfaceInteraction>("Surface Tractions", sc);
             _contactPairs = new CaeGlobals.OrderedDictionary<string, ContactPair>("Contact Pairs", sc);
@@ -154,6 +157,7 @@ namespace CaeModel
             _userViews = new CaeGlobals.OrderedDictionary<string, UserViewParameters>("User Views", sc);
             // Compatibility for version v.3.x.x
             _cylinders = new CaeGlobals.OrderedDictionary<string, FeCylinder>("Cylinders", sc);
+            _materialOrientations = new CaeGlobals.OrderedDictionary<string, MaterialOrientation>("Material Orientations", sc);
             //
             foreach (SerializationEntry entry in info)
             {
@@ -202,6 +206,8 @@ namespace CaeModel
                         else if (entry.Value == null) _sections = null;
                         else throw new NotSupportedException();
                         break;
+                    case "_materialOrientations":
+                        _materialOrientations = (CaeGlobals.OrderedDictionary<string, MaterialOrientation>)entry.Value; break;
                     case "_constraints":
                         if (entry.Value is Dictionary<string, Constraint> cd)   
                         {
@@ -835,6 +841,74 @@ namespace CaeModel
                 return _mesh.Surfaces[multiRegion.RegionName].Valid;
             //
             return false;
+        }
+        public int[] GetElementIdsOfRegion(IMultiRegion region)
+        {
+            if (region.RegionType == RegionTypeEnum.PartName)
+                return _mesh.Parts[region.RegionName].Labels;
+            else if (region.RegionType == RegionTypeEnum.ElementSetName)
+            {
+                FeElementSet elementSet = _mesh.ElementSets[region.RegionName];
+                if (!elementSet.CreatedFromParts) return elementSet.Labels;
+                List<int> elementIds = new List<int>();
+                foreach (var partName in _mesh.GetPartNamesFromPartIds(elementSet.Labels))
+                    elementIds.AddRange(_mesh.Parts[partName].Labels);
+                return elementIds.ToArray();
+            }
+            else throw new NotSupportedException();
+        }
+        public Dictionary<int, MaterialOrientation> GetElementMaterialOrientations()
+        {
+            Dictionary<int, MaterialOrientation> elementOrientations = new Dictionary<int, MaterialOrientation>();
+            if (_materialOrientations == null) return elementOrientations;
+            foreach (var entry in _materialOrientations)
+            {
+                if (!entry.Value.Active || !entry.Value.Valid) continue;
+                foreach (int elementId in GetElementIdsOfRegion(entry.Value))
+                    elementOrientations[elementId] = entry.Value;
+            }
+            return elementOrientations;
+        }
+        public string GetCompositeShellElementTypeError(int[] elementIds)
+        {
+            if (_mesh == null || elementIds == null || elementIds.Length == 0)
+                return "A composite shell section requires at least one S8R or S6 shell element.";
+            foreach (int elementId in elementIds)
+            {
+                if (!_mesh.Elements.TryGetValue(elementId, out FeElement element))
+                    return $"Element {elementId} was not found in the mesh.";
+                MeshPart part = _mesh.GetPartFromId(element.PartId) as MeshPart;
+                bool ok = (element is ParabolicQuadrilateralElement && part?.ParabolicQuadType == FeElementTypeParabolicQuad.S8R) ||
+                          (element is ParabolicTriangleElement && part?.ParabolicTriaType == FeElementTypeParabolicTria.S6);
+                if (!ok)
+                    return "CalculiX composite shell sections require parabolic S8R or S6 shell elements in 'region'.";
+            }
+            return null;
+        }
+        public int[] GetSectionAssignments(out Dictionary<int, int> elementIdSectionId, out List<Section> assignedSections)
+        {
+            int sectionId = 0;
+            elementIdSectionId = new Dictionary<int, int>();
+            assignedSections = new List<Section>();
+            foreach (var entry in _sections)
+            {
+                if (!entry.Value.Active || entry.Value is MassSection) continue;
+                foreach (int elementId in GetElementIdsOfRegion(entry.Value))
+                    elementIdSectionId[elementId] = sectionId;
+                assignedSections.Add(entry.Value);
+                sectionId++;
+            }
+            HashSet<int> unAssignedElementIds = _mesh.Elements.Keys.Except(elementIdSectionId.Keys).ToHashSet();
+            if (unAssignedElementIds.Count > 0)
+            {
+                HashSet<int> inactiveElements = new HashSet<int>();
+                foreach (var entry in _mesh.Parts)
+                    if (!entry.Value.Active) inactiveElements.UnionWith(entry.Value.Labels);
+                unAssignedElementIds.ExceptWith(inactiveElements);
+            }
+            int[] unAssignedArray = unAssignedElementIds.ToArray();
+            foreach (int elementId in unAssignedArray) elementIdSectionId.Add(elementId, -1);
+            return unAssignedArray;
         }
         //
         public int[] GetSectionAssignments(out Dictionary<int, int> elementIdSectionId)
@@ -2743,6 +2817,7 @@ namespace CaeModel
                 info.AddValue("_cylinders", _cylinders, typeof(CaeGlobals.OrderedDictionary<string, FeCylinder>));
             info.AddValue("_materials", _materials, typeof(CaeGlobals.OrderedDictionary<string, Material>));
             info.AddValue("_sections", _sections, typeof(CaeGlobals.OrderedDictionary<string, Section>));
+            info.AddValue("_materialOrientations", _materialOrientations, typeof(CaeGlobals.OrderedDictionary<string, MaterialOrientation>));
             info.AddValue("_constraints", _constraints, typeof(CaeGlobals.OrderedDictionary<string, Constraint>));
             info.AddValue("_surfaceInteractions", _surfaceInteractions, typeof(CaeGlobals.OrderedDictionary<string, SurfaceInteraction>));
             info.AddValue("_contactPairs", _contactPairs, typeof(CaeGlobals.OrderedDictionary<string, ContactPair>));

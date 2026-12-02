@@ -94,7 +94,7 @@ public static class ProjectService
         if (!project.Model.StepCollection.StepsList.Any(step => step.Active && step.RunAnalysis))
             throw new NotSupportedException("Add or activate an analysis step before solving.");
         if (!ProjectSections.Coverage(project.Model).CanSolve)
-            throw new NotSupportedException("Assign active solid sections and active materials to every active element before solving.");
+            throw new NotSupportedException("Assign active sections and active materials to every active element before solving.");
         string input = Input(project);
         string solver = NativeTool.Resolve("ccx", solverPath);
         string directory = Path.Combine(Path.GetFullPath(jobRoot), "job-" + Guid.NewGuid().ToString("N"));
@@ -103,8 +103,5 @@ public static class ProjectService
         return new ProjectSolveJob(project, directory, solver, duration);
     }
 
-    private static string Input(ReopenedStaticProject project) =>
-        project.Model.Mesh.GetInactivePartNames().Length == 0
-            ? CalculixFileWriter.GetInputText(project.Model, ConvertPyramidsToEnum.Wedges)
-            : CalculixFileWriter.GetActiveInputText(project.Model, ConvertPyramidsToEnum.Wedges);
+    private static string Input(ReopenedStaticProject project) => StaticModelMetadata.ExportInput(project.Model);
 }

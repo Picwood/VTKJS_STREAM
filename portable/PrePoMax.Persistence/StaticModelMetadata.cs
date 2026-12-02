@@ -17,16 +17,29 @@ namespace PrePoMax.Persistence;
 /// <summary>Versioned analysis-definition metadata for a bounded, numeric static model.</summary>
 public static class StaticModelMetadata
 {
+    /// <summary>Shared lock serializing global MyNCalc.ExistingParameters updates across models.</summary>
+    public static readonly object EquationLock = new();
+
     internal sealed record ArchiveData(byte[] Metadata, byte[] Mesh);
     private sealed record Entity(string Kind, Dictionary<string, JsonElement> Values);
     private readonly record struct Node(int Id, double X, double Y, double Z);
     private readonly record struct Element(int Id, int[] Nodes, string? Kind = null);
+    private sealed record EquationValueData(double Value,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Equation = null);
+    private sealed record ParameterData(string Name, EquationValueData Value);
+    private sealed record CompositeLayerData(string MaterialName, EquationValueData Thickness, EquationValueData Angle);
+    private sealed record MaterialOrientationData(string Name, bool Active, string RegionName, RegionTypeEnum RegionType,
+        string CoordinateSystemName, MaterialOrientationAxisEnum ReferenceAxis, EquationValueData RotationAngle, int SymbolDensity);
     private sealed record PartData(Entity State, int Id, int[] Elements, FeElementTypeLinearHexa HexaType,
         FeElementTypeLinearTetra TetraType = FeElementTypeLinearTetra.None,
         FeElementTypeParabolicTetra ParabolicTetraType = FeElementTypeParabolicTetra.None,
         FeElementTypeParabolicWedge ParabolicWedgeType = FeElementTypeParabolicWedge.None,
         FeElementTypeParabolicHexa ParabolicHexaType = FeElementTypeParabolicHexa.None,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] FeElementTypeLinearWedge LinearWedgeType = FeElementTypeLinearWedge.None);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] FeElementTypeLinearWedge LinearWedgeType = FeElementTypeLinearWedge.None,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] FeElementTypeLinearTria LinearTriaType = FeElementTypeLinearTria.None,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] FeElementTypeParabolicTria ParabolicTriaType = FeElementTypeParabolicTria.None,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] FeElementTypeLinearQuad LinearQuadType = FeElementTypeLinearQuad.None,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] FeElementTypeParabolicQuad ParabolicQuadType = FeElementTypeParabolicQuad.None);
     private sealed record Set(string Name, int[] Labels, bool CreatedFromParts = false);
     private sealed record Surface(string Name, string? NodeSet, string? SourceNodeSet, FeSurfaceType Type, FeSurfaceCreatedFrom CreatedFrom, double Area, int[]? FaceIds, Dictionary<FeFaceName, string>? Faces);
     private sealed record MaterialPropertyData(string Kind, double[][] Data, PlasticHardening? Hardening = null, double? ReferenceTemperature = null);
@@ -43,7 +56,9 @@ public static class StaticModelMetadata
         SurfaceInteractionData[]? SurfaceInteractions = null, Entity[]? ContactPairs = null,
         Entity[]? Constraints = null, UserKeywordData[]? UserKeywords = null,
         Entity[]? CoordinateSystems = null, Entity[]? MeshSetupItems = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Entity[]? InitialConditions = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Entity[]? InitialConditions = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ParameterData[]? Parameters = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MaterialOrientationData[]? MaterialOrientations = null);
     private static readonly JsonSerializerOptions Options = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -171,10 +186,153 @@ public static class StaticModelMetadata
     private static string Name(Entity value) => value.Values["Name"].GetString()!;
     internal static string CanonicalInput(string input) => Regex.Replace(input.Replace("\r\n", "\n"),
         @"(?m)^Hash: [^,\n]+, Date: \d{4}-\d{2}-\d{2},", "Hash: <id>, Date: <date>,");
-    internal static string ExportInput(FeModel model) => model.Mesh.GetInactivePartNames().Length == 0
-        ? CalculixFileWriter.GetInputText(model, ConvertPyramidsToEnum.Wedges)
-        : CalculixFileWriter.GetActiveInputText(model, ConvertPyramidsToEnum.Wedges);
+    public static string ExportInput(FeModel model)
+    {
+        lock (EquationLock)
+        {
+            if (model.Parameters.Values.Count > 0) model.UpdateNCalcParameters();
+            return model.Mesh.GetInactivePartNames().Length == 0
+                ? CalculixFileWriter.GetInputText(model, ConvertPyramidsToEnum.Wedges)
+                : CalculixFileWriter.GetActiveInputText(model, ConvertPyramidsToEnum.Wedges);
+        }
+    }
     private static string Deck(FeModel model) => CanonicalInput(ExportInput(model));
+
+    private static EquationValueData CaptureEquation(EquationContainer container)
+    {
+        double value = container.Value;
+        if (!double.IsFinite(value))
+            throw new NotSupportedException("Model metadata requires finite equation values.");
+        return container.IsEquation()
+            ? new EquationValueData(value, container.String)
+            : new EquationValueData(value);
+    }
+
+    private static void ApplyEquation(EquationContainer container, EquationValueData data)
+    {
+        if (data == null) throw new InvalidDataException("Missing equation metadata.");
+        if (data.Equation != null)
+        {
+            string eq = data.Equation.Trim();
+            if (!eq.StartsWith('=') || eq.Length > 512)
+                throw new InvalidDataException("Invalid equation syntax in metadata.");
+            container.SetEquation(eq, enableEquationChanged: false);
+            if (!double.IsFinite(container.Value))
+                throw new InvalidDataException("Equation did not evaluate to a finite value.");
+        }
+        else
+        {
+            if (!double.IsFinite(data.Value))
+                throw new InvalidDataException("Invalid non-finite numeric value in metadata.");
+            container.SetEquationFromValue(data.Value, enableEquationChanged: false);
+        }
+    }
+
+    private static Entity CaptureSection(Section section, int version)
+    {
+        if (section is SolidSection solid) return Capture(solid);
+        if (version < 37) throw new NotSupportedException("Shell and composite sections require metadata v37 or later.");
+        if (section is CompositeShellSection composite)
+        {
+            if (composite.TwoD) throw new NotSupportedException("Only 3D composite shell sections are supported.");
+            if (composite.Layers == null || composite.Layers.Count == 0)
+                throw new NotSupportedException("Composite shell section must define at least one layer.");
+            var layers = composite.Layers.Select(layer =>
+                new CompositeLayerData(layer.MaterialName, CaptureEquation(layer.Thickness), CaptureEquation(layer.Angle))).ToArray();
+            var values = new Dictionary<string, JsonElement>
+            {
+                ["Name"] = JsonSerializer.SerializeToElement(composite.Name, Options),
+                ["Active"] = JsonSerializer.SerializeToElement(composite.Active, Options),
+                ["RegionName"] = JsonSerializer.SerializeToElement(composite.RegionName, Options),
+                ["RegionType"] = JsonSerializer.SerializeToElement(composite.RegionType, Options),
+                ["Offset"] = JsonSerializer.SerializeToElement(CaptureEquation(composite.Offset), Options),
+                ["Symmetric"] = JsonSerializer.SerializeToElement(composite.Symmetric, Options),
+                ["Layers"] = JsonSerializer.SerializeToElement(layers, Options),
+            };
+            return new Entity(nameof(CompositeShellSection), values);
+        }
+        if (section is ShellSection shell)
+        {
+            if (shell.TwoD) throw new NotSupportedException("Only 3D shell sections are supported.");
+            var values = new Dictionary<string, JsonElement>
+            {
+                ["Name"] = JsonSerializer.SerializeToElement(shell.Name, Options),
+                ["Active"] = JsonSerializer.SerializeToElement(shell.Active, Options),
+                ["MaterialName"] = JsonSerializer.SerializeToElement(shell.MaterialName, Options),
+                ["RegionName"] = JsonSerializer.SerializeToElement(shell.RegionName, Options),
+                ["RegionType"] = JsonSerializer.SerializeToElement(shell.RegionType, Options),
+                ["Thickness"] = JsonSerializer.SerializeToElement(CaptureEquation(shell.Thickness), Options),
+                ["Offset"] = JsonSerializer.SerializeToElement(CaptureEquation(shell.Offset), Options),
+                ["Angle"] = JsonSerializer.SerializeToElement(CaptureEquation(shell.Angle), Options),
+                ["Composites"] = JsonSerializer.SerializeToElement(shell.Composites, Options),
+            };
+            return new Entity(nameof(ShellSection), values);
+        }
+        throw new NotSupportedException("Unsupported section type: " + section.GetType().Name);
+    }
+
+    private static Section RestoreSection(Entity entity, int version, FeModel model)
+    {
+        if (entity == null || entity.Values == null) throw new InvalidDataException("Missing section metadata.");
+        if (entity.Kind == nameof(SolidSection))
+            return Apply(entity, new SolidSection(Name(entity), "material", "region", RegionTypeEnum.ElementSetName, 1, false));
+        if (version < 37) throw new InvalidDataException("Legacy metadata contains shell or composite sections.");
+        if (entity.Kind == nameof(ShellSection))
+        {
+            string name = entity.Values["Name"].GetString() ?? throw new InvalidDataException("Missing shell section name.");
+            bool active = entity.Values["Active"].GetBoolean();
+            string materialName = entity.Values["MaterialName"].GetString() ?? throw new InvalidDataException("Missing shell section material.");
+            string regionName = entity.Values["RegionName"].GetString() ?? throw new InvalidDataException("Missing shell section region.");
+            var regionType = entity.Values["RegionType"].Deserialize<RegionTypeEnum>(Options);
+            var thickness = entity.Values["Thickness"].Deserialize<EquationValueData>(Options)!;
+            var offset = entity.Values["Offset"].Deserialize<EquationValueData>(Options)!;
+            var angle = entity.Values["Angle"].Deserialize<EquationValueData>(Options)!;
+            bool composites = entity.Values["Composites"].GetBoolean();
+            if (!Enum.IsDefined(regionType)) throw new InvalidDataException("Invalid shell section region type.");
+            var shell = new ShellSection(name, materialName, regionName, regionType, 1, false)
+            {
+                Active = active,
+                Composites = composites
+            };
+            ApplyEquation(shell.Thickness, thickness);
+            ApplyEquation(shell.Offset, offset);
+            ApplyEquation(shell.Angle, angle);
+            shell.CheckEquations();
+            return shell;
+        }
+        if (entity.Kind == nameof(CompositeShellSection))
+        {
+            string name = entity.Values["Name"].GetString() ?? throw new InvalidDataException("Missing composite section name.");
+            bool active = entity.Values["Active"].GetBoolean();
+            string regionName = entity.Values["RegionName"].GetString() ?? throw new InvalidDataException("Missing composite section region.");
+            var regionType = entity.Values["RegionType"].Deserialize<RegionTypeEnum>(Options);
+            var offset = entity.Values["Offset"].Deserialize<EquationValueData>(Options)!;
+            bool symmetric = entity.Values["Symmetric"].GetBoolean();
+            var layerData = entity.Values["Layers"].Deserialize<CompositeLayerData[]>(Options);
+            if (!Enum.IsDefined(regionType) || layerData == null || layerData.Length == 0 || layerData.Length > 500)
+                throw new InvalidDataException("Invalid composite shell section definition.");
+            var layers = new List<CompositeLayer>(layerData.Length);
+            foreach (var item in layerData)
+            {
+                if (string.IsNullOrWhiteSpace(item.MaterialName) || !model.Materials.ContainsKey(item.MaterialName))
+                    throw new InvalidDataException("Composite layer references missing material.");
+                var layer = new CompositeLayer(item.MaterialName, 1, 0);
+                ApplyEquation(layer.Thickness, item.Thickness);
+                ApplyEquation(layer.Angle, item.Angle);
+                layer.CheckEquations();
+                layers.Add(layer);
+            }
+            var composite = new CompositeShellSection(name, regionName, regionType, layers, false)
+            {
+                Active = active,
+                Symmetric = symmetric
+            };
+            ApplyEquation(composite.Offset, offset);
+            composite.CheckEquations();
+            return composite;
+        }
+        throw new InvalidDataException("Unsupported section type: " + entity.Kind);
+    }
 
     private static bool SameValue(object? left, object? right)
     {
@@ -266,6 +424,13 @@ public static class StaticModelMetadata
             (face == null || sizing != null && face.MeshSize >= sizing.MinH && face.MeshSize <= sizing.MaxH);
     }
 
+    private static bool RequiresM10Schema(FeModel model) =>
+        model.Parameters.Values.Count > 0 ||
+        model.MaterialOrientations.Count > 0 ||
+        model.Mesh.Elements.Values.Any(e => e is FeElement2D) ||
+        model.Materials.Values.Any(m => m.Properties.Any(p => p is ElasticLamina or CompositeStrength)) ||
+        model.Sections.Values.Any(s => s is ShellSection);
+
     private static bool RequiresM08Schema(FeModel model) =>
         model.InitialConditions.Count > 0 ||
         model.StepCollection.StepsList.Any(step =>
@@ -276,6 +441,7 @@ public static class StaticModelMetadata
 
     private static int SchemaVersion(FeModel model)
     {
+        if (RequiresM10Schema(model)) return 37;
         if (RequiresM08Schema(model)) return 35;
         if (model.Mesh.MeshSetupItems.Values.Any(item => item is CadFaceMeshSize)) return 33;
         if (model.Mesh.MeshSetupItems.Values.Any(item => item is BoxMeshSize)) return 31;
@@ -314,6 +480,10 @@ public static class StaticModelMetadata
             nameof(ParabolicTetraElement) => element.Nodes.Length == 10,
             nameof(ParabolicWedgeElement) => element.Nodes.Length == 15,
             nameof(ParabolicHexaElement) => element.Nodes.Length == 20,
+            nameof(LinearTriangleElement) when version >= 37 => element.Nodes.Length == 3,
+            nameof(ParabolicTriangleElement) when version >= 37 => element.Nodes.Length == 6,
+            nameof(LinearQuadrilateralElement) when version >= 37 => element.Nodes.Length == 4,
+            nameof(ParabolicQuadrilateralElement) when version >= 37 => element.Nodes.Length == 8,
             _ => false
         };
     }
@@ -327,6 +497,10 @@ public static class StaticModelMetadata
         nameof(ParabolicTetraElement) => new ParabolicTetraElement(element.Id, element.Nodes),
         nameof(ParabolicWedgeElement) => new ParabolicWedgeElement(element.Id, element.Nodes),
         nameof(ParabolicHexaElement) => new ParabolicHexaElement(element.Id, element.Nodes),
+        nameof(LinearTriangleElement) => new LinearTriangleElement(element.Id, element.Nodes),
+        nameof(ParabolicTriangleElement) => new ParabolicTriangleElement(element.Id, element.Nodes),
+        nameof(LinearQuadrilateralElement) => new LinearQuadrilateralElement(element.Id, element.Nodes),
+        nameof(ParabolicQuadrilateralElement) => new ParabolicQuadrilateralElement(element.Id, element.Nodes),
         _ => throw new InvalidDataException("Unsupported element topology.")
     };
 
@@ -334,11 +508,26 @@ public static class StaticModelMetadata
     {
         // V1 is an analysis definition, not UI/geometry/command-history persistence.
         if (model.Geometry.Parts.Count != 0 || model.Mesh.Parts.Count == 0 ||
-            model.Parameters.Values.Count != 0 || model.UserViews.Count != 0 ||
+            (version < 37 && model.Parameters.Values.Count != 0) ||
+            (version < 37 && model.MaterialOrientations.Count != 0) ||
+            model.UserViews.Count != 0 ||
             model.Distributions.Count != 0 ||
             model.Properties.ModelSpace != ModelSpaceEnum.ThreeD)
             throw new NotSupportedException("Model metadata supports 3D analysis parts without auxiliary definitions.");
         var mesh = model.Mesh;
+        if (model.Parameters.Values.Count > 1000)
+            throw new NotSupportedException("More than 1000 model parameters are not supported.");
+        if (model.MaterialOrientations.Count > 1000)
+            throw new NotSupportedException("More than 1000 material orientations are not supported.");
+        if (model.Parameters.Values.Count > 0) model.UpdateNCalcParameters();
+        var parameters = version >= 37
+            ? model.Parameters.Values.Select(p =>
+            {
+                if (string.IsNullOrWhiteSpace(p.Name) || p.Name.Length > 128)
+                    throw new NotSupportedException("Invalid model parameter name.");
+                return new ParameterData(p.Name, CaptureEquation(p.Equation));
+            }).ToArray()
+            : null;
         if (version < 35 && model.InitialConditions.Count != 0)
             throw new NotSupportedException("Initial conditions require metadata v35 or later.");
         var initialConditions = model.InitialConditions.Values.Select(condition =>
@@ -454,28 +643,43 @@ public static class StaticModelMetadata
             };
             if (!valid) throw new NotSupportedException("Unsupported or invalid constraint definition.");
         }
-        Type[] supportedElements = [typeof(LinearHexaElement), typeof(LinearTetraElement), typeof(LinearWedgeElement),
-            typeof(ParabolicTetraElement), typeof(ParabolicWedgeElement), typeof(ParabolicHexaElement)];
+        Type[] supportedElements = version >= 37
+            ? [typeof(LinearHexaElement), typeof(LinearTetraElement), typeof(LinearWedgeElement),
+               typeof(ParabolicTetraElement), typeof(ParabolicWedgeElement), typeof(ParabolicHexaElement),
+               typeof(LinearTriangleElement), typeof(ParabolicTriangleElement),
+               typeof(LinearQuadrilateralElement), typeof(ParabolicQuadrilateralElement)]
+            : [typeof(LinearHexaElement), typeof(LinearTetraElement), typeof(LinearWedgeElement),
+               typeof(ParabolicTetraElement), typeof(ParabolicWedgeElement), typeof(ParabolicHexaElement)];
         if (mesh.Elements.Values.Any(e => !supportedElements.Contains(e.GetType())))
-            throw new NotSupportedException("Model metadata supports linear tetrahedra/wedges/hexahedra and quadratic tetrahedra/wedges/hexahedra.");
+            throw new NotSupportedException("Model metadata supports linear/quadratic solid and shell elements.");
         var partIds = mesh.Parts.Values.Select(part => part.PartId).ToHashSet();
         if (mesh.ElementSets.Values.Any(set => set.Labels.Length == 0 || set.Labels.Distinct().Count() != set.Labels.Length ||
                 set.Labels.Any(id => set.CreatedFromParts ? !partIds.Contains(id) : !mesh.Elements.ContainsKey(id))))
             throw new NotSupportedException("Element sets must contain unique existing element or part IDs.");
         var materials = model.Materials.Values.Select(material =>
         {
-            if (material.Properties.Count(p => p is Elastic) != 1 ||
+            bool validElastic = version >= 37
+                ? material.Properties.Count(p => p is Elastic or ElasticLamina) == 1
+                : material.Properties.Count(p => p is Elastic) == 1;
+            if (!validElastic ||
                 material.Properties.GroupBy(property => property.GetType()).Any(group => group.Count() != 1))
-                throw new NotSupportedException("Exactly one property of each supported material type, including Elastic, is supported.");
-            var elastic = material.Properties.OfType<Elastic>().SingleOrDefault();
-            var density = material.Properties.OfType<Density>().SingleOrDefault();
-            Type[] supported = [typeof(Elastic), typeof(Density), typeof(Plastic), typeof(ThermalExpansion),
-                typeof(ThermalConductivity), typeof(SpecificHeat)];
-            if (elastic == null || material.Properties.Any(property => !supported.Contains(property.GetType())))
+                throw new NotSupportedException("Exactly one elastic (or elastic lamina) property and at most one of each supported material property is supported.");
+            Type[] supported = version >= 37
+                ? [typeof(Elastic), typeof(ElasticLamina), typeof(CompositeStrength), typeof(Density), typeof(Plastic),
+                   typeof(ThermalExpansion), typeof(ThermalConductivity), typeof(SpecificHeat)]
+                : [typeof(Elastic), typeof(Density), typeof(Plastic), typeof(ThermalExpansion),
+                   typeof(ThermalConductivity), typeof(SpecificHeat)];
+            if (material.Properties.Any(property => !supported.Contains(property.GetType())))
                 throw new NotSupportedException("Unsupported material property.");
             var properties = material.Properties.Select(property => property switch
             {
                 Elastic value => new MaterialPropertyData(nameof(Elastic), Values(value.YoungsPoissonsTemp)),
+                ElasticLamina value => new MaterialPropertyData(nameof(ElasticLamina), Values(value.LaminaConstantsTemp)),
+                CompositeStrength value => new MaterialPropertyData(nameof(CompositeStrength),
+                    [[MaterialNumber(value.TensileStrength1), MaterialNumber(value.CompressiveStrength1),
+                      MaterialNumber(value.TensileStrength2), MaterialNumber(value.CompressiveStrength2),
+                      MaterialNumber(value.ShearStrength12), MaterialNumber(value.ShearStrength23),
+                      MaterialNumber(value.TsaiWuCoefficient)]]),
                 Density value => new MaterialPropertyData(nameof(Density), Values(value.DensityTemp)),
                 Plastic value => new MaterialPropertyData(nameof(Plastic), Values(value.StressStrainTemp), value.Hardening),
                 ThermalExpansion value => new MaterialPropertyData(nameof(ThermalExpansion), Values(value.ThermalExpansionTemp),
@@ -486,6 +690,18 @@ public static class StaticModelMetadata
             }).ToArray();
             return new MaterialData(Capture(material), null, Properties: properties);
         }).ToArray();
+        var materialOrientations = version >= 37
+            ? model.MaterialOrientations.Values.Select(o =>
+            {
+                if (o.GetType() != typeof(MaterialOrientation) || !Enum.IsDefined(o.ReferenceAxis) ||
+                    !ValidSolidRegion(mesh, o.RegionType, o.RegionName) ||
+                    !ValidCoordinateSystemReference(o.CoordinateSystemName) ||
+                    o.SymbolDensity is < 0 or > 100)
+                    throw new NotSupportedException("Only valid 3D material orientations on parts or element sets are supported.");
+                return new MaterialOrientationData(o.Name, o.Active, o.RegionName, o.RegionType,
+                    o.CoordinateSystemName, o.ReferenceAxis, CaptureEquation(o.RotationAngle), o.SymbolDensity);
+            }).ToArray()
+            : null;
         var steps = model.StepCollection.StepsList.Select(step => CaptureStep(step, version, mesh)).ToArray();
         var userKeywords = (model.CalculixUserKeywords ??
             new CaeGlobals.OrderedDictionary<int[], CalculixUserKeyword>("CalculiX user keywords")).Select(entry =>
@@ -508,23 +724,28 @@ public static class StaticModelMetadata
                 LinearTetraElement => nameof(LinearTetraElement), LinearWedgeElement => nameof(LinearWedgeElement),
                 LinearHexaElement => nameof(LinearHexaElement),
                 ParabolicTetraElement => nameof(ParabolicTetraElement), ParabolicWedgeElement => nameof(ParabolicWedgeElement),
-                ParabolicHexaElement => nameof(ParabolicHexaElement), _ => throw new NotSupportedException("Unsupported element topology.") })).ToArray(), null,
+                ParabolicHexaElement => nameof(ParabolicHexaElement),
+                LinearTriangleElement => nameof(LinearTriangleElement), ParabolicTriangleElement => nameof(ParabolicTriangleElement),
+                LinearQuadrilateralElement => nameof(LinearQuadrilateralElement), ParabolicQuadrilateralElement => nameof(ParabolicQuadrilateralElement),
+                _ => throw new NotSupportedException("Unsupported element topology.") })).ToArray(), null,
             mesh.NodeSets.Values.Select(s => new Set(s.Name, externalMesh ? [] : s.Labels)).ToArray(),
             mesh.ElementSets.Values.Select(s => new Set(s.Name, externalMesh ? [] : s.Labels, s.CreatedFromParts)).ToArray(),
             mesh.Surfaces.Values.Select(s => new Surface(s.Name, s.NodeSetName, s.CreatedFromNodeSetName, s.Type, s.CreatedFrom, s.Area, externalMesh ? null : s.FaceIds, s.ElementFaces)).ToArray(),
-            materials, model.Sections.Values.Select(Capture).ToArray(), steps, Capture(model.Properties), mesh.Parts.Values.Select(part =>
+            materials, model.Sections.Values.Select(s => CaptureSection(s, version)).ToArray(), steps, Capture(model.Properties), mesh.Parts.Values.Select(part =>
             {
                 if (part is not MeshPart meshPart || part.Labels.Any(id => mesh.Elements[id].PartId != part.PartId) ||
                     !part.NodeLabels.ToHashSet().SetEquals(part.Labels.SelectMany(id => mesh.Elements[id].NodeIds)))
                     throw new NotSupportedException("Inconsistent analysis part membership.");
                 return new PartData(Capture(part), part.PartId, externalMesh ? [] : part.Labels, meshPart.LinearHexaType, meshPart.LinearTetraType,
-                    meshPart.ParabolicTetraType, meshPart.ParabolicWedgeType, meshPart.ParabolicHexaType, meshPart.LinearWedgeType);
+                    meshPart.ParabolicTetraType, meshPart.ParabolicWedgeType, meshPart.ParabolicHexaType, meshPart.LinearWedgeType,
+                    meshPart.LinearTriaType, meshPart.ParabolicTriaType, meshPart.LinearQuadType, meshPart.ParabolicQuadType);
             }).ToArray(), mesh.ReferencePoints.Values.Select(Capture).ToArray(),
             model.Amplitudes.Values.Select(Capture).ToArray(), model.Cylinders.Values.Select(Capture).ToArray(),
             interactions, model.ContactPairs.Values.Select(Capture).ToArray(),
             model.Constraints.Values.Select(Capture).ToArray(), userKeywords,
             mesh.CoordinateSystems.Values.Select(Capture).ToArray(), CaptureMeshSetup(mesh),
-            version >= 35 ? initialConditions : null);
+            version >= 35 ? initialConditions : null,
+            parameters, materialOrientations);
         return document;
     }
 
@@ -727,22 +948,28 @@ public static class StaticModelMetadata
 
     public static byte[] Serialize(FeModel model)
     {
-        var document = CaptureDocument(model, SchemaVersion(model), false);
-        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(document, Options);
-        // A second guard against accidentally dropping an analysis-affecting setting.
-        if (Deck(model) != Deck(Deserialize(bytes))) throw new NotSupportedException("Model settings exceed metadata; exported input would change.");
-        return bytes;
+        lock (EquationLock)
+        {
+            var document = CaptureDocument(model, SchemaVersion(model), false);
+            byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(document, Options);
+            // A second guard against accidentally dropping an analysis-affecting setting.
+            if (Deck(model) != Deck(Deserialize(bytes))) throw new NotSupportedException("Model settings exceed metadata; exported input would change.");
+            return bytes;
+        }
     }
 
     internal static ArchiveData SerializeArchive(FeModel model)
     {
-        var document = CaptureDocument(model, SchemaVersion(model) + 1, true);
-        byte[] metadata = JsonSerializer.SerializeToUtf8Bytes(document, Options);
-        byte[] mesh = WriteExternalMesh(model.Mesh);
-        if (metadata.Length > MaximumBytes) throw new InvalidDataException("Model metadata exceeds 32 MiB.");
-        if (Deck(model) != Deck(Deserialize(metadata, mesh)))
-            throw new NotSupportedException("Model settings exceed metadata; exported input would change.");
-        return new ArchiveData(metadata, mesh);
+        lock (EquationLock)
+        {
+            var document = CaptureDocument(model, SchemaVersion(model) + 1, true);
+            byte[] metadata = JsonSerializer.SerializeToUtf8Bytes(document, Options);
+            byte[] mesh = WriteExternalMesh(model.Mesh);
+            if (metadata.Length > MaximumBytes) throw new InvalidDataException("Model metadata exceeds 32 MiB.");
+            if (Deck(model) != Deck(Deserialize(metadata, mesh)))
+                throw new NotSupportedException("Model settings exceed metadata; exported input would change.");
+            return new ArchiveData(metadata, mesh);
+        }
     }
 
     private static byte[] WriteExternalMesh(FeMesh mesh)
@@ -776,6 +1003,8 @@ public static class StaticModelMetadata
             {
                 LinearTetraElement => (byte)1, LinearHexaElement => (byte)2, ParabolicTetraElement => (byte)3,
                 ParabolicWedgeElement => (byte)4, ParabolicHexaElement => (byte)5, LinearWedgeElement => (byte)6,
+                LinearTriangleElement => (byte)7, ParabolicTriangleElement => (byte)8,
+                LinearQuadrilateralElement => (byte)9, ParabolicQuadrilateralElement => (byte)10,
                 _ => throw new NotSupportedException("Unsupported element topology.")
             });
             WriteIds(writer, element.NodeIds);
@@ -838,6 +1067,8 @@ public static class StaticModelMetadata
             {
                 1 => nameof(LinearTetraElement), 2 => nameof(LinearHexaElement), 3 => nameof(ParabolicTetraElement),
                 4 => nameof(ParabolicWedgeElement), 5 => nameof(ParabolicHexaElement), 6 => nameof(LinearWedgeElement),
+                7 => nameof(LinearTriangleElement), 8 => nameof(ParabolicTriangleElement),
+                9 => nameof(LinearQuadrilateralElement), 10 => nameof(ParabolicQuadrilateralElement),
                 _ => throw new InvalidDataException("Unknown external element topology.")
             };
             elements[i] = new Element(id, ReadIds(reader, Account, 20)!, kind);
@@ -916,14 +1147,14 @@ public static class StaticModelMetadata
         try
         {
             var d = JsonSerializer.Deserialize<Document>(bytes, Options) ?? throw new InvalidDataException("Missing model metadata.");
-            if (d.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17 or 18 or 19 or 20 or 21 or 22 or 23 or 24 or 25 or 26 or 27 or 28 or 29 or 30 or 31 or 32 or 33 or 34 or 35 or 36)) throw new InvalidDataException("Unsupported model metadata version.");
-            if (d.Version is 6 or 8 or 10 or 12 or 14 or 16 or 18 or 20 or 22 or 24 or 26 or 28 or 30 or 32 or 34 or 36)
+            if (d.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17 or 18 or 19 or 20 or 21 or 22 or 23 or 24 or 25 or 26 or 27 or 28 or 29 or 30 or 31 or 32 or 33 or 34 or 35 or 36 or 37 or 38)) throw new InvalidDataException("Unsupported model metadata version.");
+            if (d.Version is 6 or 8 or 10 or 12 or 14 or 16 or 18 or 20 or 22 or 24 or 26 or 28 or 30 or 32 or 34 or 36 or 38)
             {
                 if (externalMesh == null || d.Nodes.Length != 0 || d.Elements.Length != 0 || d.Parts == null ||
                     d.Parts.Any(part => part.Elements.Length != 0) || d.NodeSets.Any(set => set.Labels.Length != 0) ||
                     d.ElementSets.Any(set => set.Labels.Length != 0) || d.Surfaces.Any(surface => surface.FaceIds != null))
                     throw new InvalidDataException("Invalid external mesh metadata.");
-                d = ReadExternalMesh(d, externalMesh) with { Version = d.Version switch { 6 => 5, 8 => 7, 10 => 9, 12 => 11, 14 => 13, 16 => 15, 18 => 17, 20 => 19, 22 => 21, 24 => 23, 26 => 25, 30 => 29, 32 => 31, 34 => 33, 36 => 35, _ => 27 } };
+                d = ReadExternalMesh(d, externalMesh) with { Version = d.Version switch { 6 => 5, 8 => 7, 10 => 9, 12 => 11, 14 => 13, 16 => 15, 18 => 17, 20 => 19, 22 => 21, 24 => 23, 26 => 25, 30 => 29, 32 => 31, 34 => 33, 36 => 35, 38 => 37, _ => 27 } };
             }
             else if (externalMesh != null) throw new InvalidDataException("Unexpected external mesh payload.");
             if (d.Version >= 9)
@@ -974,6 +1205,13 @@ public static class StaticModelMetadata
             }
             else if (d.InitialConditions != null)
                 throw new InvalidDataException("Legacy metadata contains initial conditions.");
+            if (d.Version >= 37)
+            {
+                if (d.Parameters == null || d.MaterialOrientations == null)
+                    throw new InvalidDataException("Missing parameter or material-orientation metadata.");
+            }
+            else if (d.Parameters != null || d.MaterialOrientations != null)
+                throw new InvalidDataException("Legacy metadata contains composite/parameter definitions.");
             if (string.IsNullOrWhiteSpace(d.Name) || !Enum.IsDefined(d.Units)) throw new InvalidDataException("Invalid model identity/units.");
             if (d.Version == 1 && (d.Materials.Any(m => m.Density != null || m.DensityFirst) ||
                 d.Steps.Any(step => step.Loads.Any(load => load.Kind != nameof(STLoad)) ||
@@ -996,7 +1234,9 @@ public static class StaticModelMetadata
                 foreach (var definition in d.Parts)
                 {
                     if (definition.Id <= 0 || definition.Elements.Length == 0 || !Enum.IsDefined(definition.HexaType) || !Enum.IsDefined(definition.TetraType) ||
-                        !Enum.IsDefined(definition.ParabolicTetraType) || !Enum.IsDefined(definition.ParabolicWedgeType) || !Enum.IsDefined(definition.ParabolicHexaType))
+                        !Enum.IsDefined(definition.ParabolicTetraType) || !Enum.IsDefined(definition.ParabolicWedgeType) || !Enum.IsDefined(definition.ParabolicHexaType) ||
+                        !Enum.IsDefined(definition.LinearTriaType) || !Enum.IsDefined(definition.ParabolicTriaType) ||
+                        !Enum.IsDefined(definition.LinearQuadType) || !Enum.IsDefined(definition.ParabolicQuadType))
                         throw new InvalidDataException("Invalid part identity or element type.");
                     foreach (int id in definition.Elements)
                     {
@@ -1011,6 +1251,10 @@ public static class StaticModelMetadata
                         ParabolicTetraElement => definition.ParabolicTetraType == FeElementTypeParabolicTetra.None,
                         ParabolicWedgeElement => definition.ParabolicWedgeType == FeElementTypeParabolicWedge.None,
                         ParabolicHexaElement => definition.ParabolicHexaType == FeElementTypeParabolicHexa.None,
+                        LinearTriangleElement when d.Version >= 37 => definition.LinearTriaType == FeElementTypeLinearTria.None,
+                        ParabolicTriangleElement when d.Version >= 37 => definition.ParabolicTriaType == FeElementTypeParabolicTria.None,
+                        LinearQuadrilateralElement when d.Version >= 37 => definition.LinearQuadType == FeElementTypeLinearQuad.None,
+                        ParabolicQuadrilateralElement when d.Version >= 37 => definition.ParabolicQuadType == FeElementTypeParabolicQuad.None,
                         _ => true }))
                         throw new InvalidDataException("Part has no formulation for an assigned element topology.");
                 }
@@ -1035,6 +1279,13 @@ public static class StaticModelMetadata
                         part.ParabolicTetraType = definition.ParabolicTetraType;
                         part.ParabolicWedgeType = definition.ParabolicWedgeType;
                         part.ParabolicHexaType = definition.ParabolicHexaType;
+                    }
+                    if (d.Version >= 37)
+                    {
+                        part.LinearTriaType = definition.LinearTriaType;
+                        part.ParabolicTriaType = definition.ParabolicTriaType;
+                        part.LinearQuadType = definition.LinearQuadType;
+                        part.ParabolicQuadType = definition.ParabolicQuadType;
                     }
                     mesh.Parts.Add(part.Name, part);
                 }
@@ -1219,13 +1470,21 @@ public static class StaticModelMetadata
                         {
                             nameof(Elastic) or nameof(Plastic) => 3,
                             nameof(Density) or nameof(ThermalExpansion) or nameof(ThermalConductivity) or nameof(SpecificHeat) => 2,
+                            nameof(ElasticLamina) or nameof(CompositeStrength) when d.Version >= 37 => 7,
                             _ => 0
                         };
                         if (width == 0 || property.Data.Any(row => row.Length != width))
                             throw new InvalidDataException("Invalid material property table width.");
+                        if (property.Kind == nameof(CompositeStrength) && property.Data.Length != 1)
+                            throw new InvalidDataException("CompositeStrength requires a single row of 7 values.");
                         MaterialProperty restored = property.Kind switch
                         {
                             nameof(Elastic) when property.Hardening == null && property.ReferenceTemperature == null => new Elastic(property.Data),
+                            nameof(ElasticLamina) when d.Version >= 37 && property.Hardening == null && property.ReferenceTemperature == null =>
+                                new ElasticLamina(property.Data),
+                            nameof(CompositeStrength) when d.Version >= 37 && property.Hardening == null && property.ReferenceTemperature == null =>
+                                new CompositeStrength(property.Data[0][0], property.Data[0][1], property.Data[0][2],
+                                    property.Data[0][3], property.Data[0][4], property.Data[0][5], property.Data[0][6]),
                             nameof(Density) when property.Hardening == null && property.ReferenceTemperature == null => new Density(property.Data),
                             nameof(Plastic) when property.Hardening is { } hardening && Enum.IsDefined(hardening) && property.ReferenceTemperature == null =>
                                 new Plastic(property.Data) { Hardening = hardening },
@@ -1235,9 +1494,13 @@ public static class StaticModelMetadata
                             nameof(SpecificHeat) when property.Hardening == null && property.ReferenceTemperature == null => new SpecificHeat(property.Data),
                             _ => throw new InvalidDataException("Unsupported material property metadata.")
                         };
+                        if (restored is ElasticLamina or CompositeStrength) restored.CheckEquations();
                         value.AddProperty(restored);
                     }
-                    if (value.Properties.Count(property => property is Elastic) != 1 || value.Properties.Count(property => property is Density) > 1)
+                    bool validElasticCount = d.Version >= 37
+                        ? value.Properties.Count(property => property is Elastic or ElasticLamina) == 1
+                        : value.Properties.Count(property => property is Elastic) == 1;
+                    if (!validElasticCount || value.Properties.Count(property => property is Density) > 1)
                         throw new InvalidDataException("Invalid material property combination.");
                 }
                 else
@@ -1250,10 +1513,53 @@ public static class StaticModelMetadata
                 }
                 model.Materials.Add(value.Name, value);
             }
-            foreach (var section in d.Sections)
+            lock (EquationLock)
             {
-                var value = Apply(section, new SolidSection(Name(section), "material", "region", RegionTypeEnum.ElementSetName, 1, false));
-                model.Sections.Add(value.Name, value);
+                if (d.Version >= 37)
+                {
+                    if (d.Parameters!.Length > 1000)
+                        throw new InvalidDataException("Too many model parameters.");
+                    foreach (var definition in d.Parameters)
+                    {
+                        if (definition == null || string.IsNullOrWhiteSpace(definition.Name) || definition.Name.Length > 128)
+                            throw new InvalidDataException("Invalid model parameter metadata.");
+                        var parameter = new EquationParameter { Name = definition.Name };
+                        model.UpdateNCalcParameters();
+                        ApplyEquation(parameter.Equation, definition.Value);
+                        model.Parameters.Add(parameter.Name, parameter);
+                    }
+                    if (d.Parameters.Length > 0) model.UpdateNCalcParameters();
+                }
+                foreach (var section in d.Sections)
+                {
+                    var value = RestoreSection(section, d.Version, model);
+                    model.Sections.Add(value.Name, value);
+                }
+                if (d.Version >= 37)
+                {
+                    if (d.MaterialOrientations!.Length > 1000)
+                        throw new InvalidDataException("Too many material orientations.");
+                    foreach (var definition in d.MaterialOrientations)
+                    {
+                        if (definition == null || string.IsNullOrWhiteSpace(definition.Name) ||
+                            !Enum.IsDefined(definition.RegionType) || !Enum.IsDefined(definition.ReferenceAxis) ||
+                            !ValidSolidRegion(mesh, definition.RegionType, definition.RegionName) ||
+                            (definition.CoordinateSystemName != CoordinateSystem.DefaultCoordinateSystemName &&
+                             !mesh.CoordinateSystems.ContainsKey(definition.CoordinateSystemName)) ||
+                            definition.SymbolDensity is < 0 or > 100)
+                            throw new InvalidDataException("Invalid material orientation metadata.");
+                        var orientation = new MaterialOrientation(definition.Name, definition.RegionName, definition.RegionType)
+                        {
+                            Active = definition.Active,
+                            CoordinateSystemName = definition.CoordinateSystemName,
+                            ReferenceAxis = definition.ReferenceAxis,
+                            SymbolDensity = definition.SymbolDensity
+                        };
+                        ApplyEquation(orientation.RotationAngle, definition.RotationAngle);
+                        orientation.CheckEquations();
+                        model.MaterialOrientations.Add(orientation.Name, orientation);
+                    }
+                }
             }
             if (d.Version >= 35)
             {
@@ -1327,7 +1633,7 @@ public static class StaticModelMetadata
         try
         {
             var d = JsonSerializer.Deserialize<Document>(bytes, Options) ?? throw new InvalidDataException("Missing model metadata.");
-            if (d.Version is < 1 or > 36 || string.IsNullOrWhiteSpace(d.Name) || !Enum.IsDefined(d.Units) ||
+            if (d.Version is < 1 or > 38 || string.IsNullOrWhiteSpace(d.Name) || !Enum.IsDefined(d.Units) ||
                 d.Nodes == null || d.Elements == null || d.NodeSets == null || d.ElementSets == null ||
                 d.Surfaces == null || d.Materials == null || d.Sections == null || d.Steps == null || d.Properties == null)
                 throw new InvalidDataException("Invalid model identity or units.");

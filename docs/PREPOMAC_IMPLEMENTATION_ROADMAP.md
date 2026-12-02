@@ -429,6 +429,31 @@ section-cut solid cap geometry remain open before `M09` can move to `passed`.
 **Gate:** M10-T01–T04. Missing GUI-only/Code_Aster fixtures are explicit work,
 not exclusions silently inferred from what the API suite happens to exercise.
 
+**Implementation update 2026-12-02 (`in_progress`):** Core composite domain classes
+(`ElasticLamina`, `CompositeStrength`, `ShellSection`, `CompositeShellSection`,
+`CompositeLayer`, `MaterialOrientation`, `EquationParameter`, 2D shell `FeElement2D`
+topologies, `DiscreteOrientationsXmlReader`, `ResultFieldOutputMaterialAxes`,
+`ResultFieldOutputShellPlaneStress`, `ResultFieldOutputCompositeFailure`),
+backward-compatible persistence (`StaticModelMetadata.cs` schema v37/v38 keeping
+solid archives at v1–v36; `PostProcessingState.cs` `Criterion`), portable services
+(`ProjectComposites.cs`, shell `S3`/`S6`/`S4`/`S4R`/`S8`/`S8R` import in
+`InpMeshImport.cs`/`ProjectMeshImport.cs`, expanded shell FRD ply hydration and
+composite derived fields in `ProjectResults.cs`/`ProjectAdvancedPostProcessing.cs`,
+and layered-shell Code_Aster DKT/`ELAS_ORTH`/`DEFI_COMPOSITE` + Gmsh 2.2 handoff ZIP
+in `ProjectSolverAdapters.cs`), web APIs (`/api/workspace/composites*`,
+`/api/workspace/results/composite-layers`, `/api/workspace/download/code-aster`), and
+browser VTK.js UI (`compositeEditor.ts`, `advancedPostEditor.ts`, screen-scaled 3D
+fiber/transverse orientation glyphs, and per-ply **Solo** isolation) are implemented
+and verified across `.NET` (`4,838` checks under `en-US` & `it_IT.UTF-8`, `4,728`
+CI-safe without external tools, `358` `CaeResults` checks), Vitest (`154/154`), live
+HTTP + CalculiX (`25/25` checks including multi-owner isolation and restart durability),
+and Chromium WebGL2 Playwright (`m10-composites.spec.mts` + M08/M09 regressions)
+(`docs/M10_COMPOSITES_ORIENTATIONS.md`, `docs/evidence/M10-composites-2026-12-02/`).
+Desktop-oracle differential runs against upstream PrePoMax GUI/Python runners,
+GUI-only HDF5/ANSYS ACP drape & CATIA CPD CAD rosette imports (`deferred_gui_only`),
+and live Code_Aster `run_aster` execution/qualification (`blocked_unavailable` /
+`unqualified_handoff_only`) remain open before `M10` can move to `passed`.
+
 ### M11 — Custom mechanical/result tools
 
 1. Port cylinder lifecycle and SRSuntour extrusion/sweep/chamfer/contact update

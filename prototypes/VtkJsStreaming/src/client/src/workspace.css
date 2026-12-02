@@ -11,7 +11,7 @@ button.danger:hover:not(:disabled) { background: #fdecea; border-color: #d6857e;
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #3070ec; outline-offset: 2px; }
 input, select, textarea { font: inherit; color: #243448; background: #fff; border: 1px solid #cbd4df; border-radius: 4px; padding: 8px; min-width: 0; max-width: 100%; }
 
-.web-app { display: grid; height: 100dvh; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.web-app { display: grid; height: 100dvh; grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; }
 .web-header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: #fff; border-bottom: 1px solid #dbe2eb; }
 .web-brand { color: #1b2e47; font-size: 20px; font-weight: 750; text-decoration: none; margin-right: 28px; white-space: nowrap; }
 .web-brand span { display: block; font-size: 8px; font-weight: 600; letter-spacing: 2px; color: #7a8ca2; margin-top: 2px; }
@@ -27,14 +27,14 @@ input, select, textarea { font: inherit; color: #243448; background: #fff; borde
 .project-bar button { padding: 4px 8px; font-size: 10px; }
 
 /* PrePoMax-style 2-pane workspace: Left Model/Results Explorer + Full-width 3D Viewport */
-.web-workspace { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 0; }
+.web-workspace { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 0; overflow: hidden; }
 .web-workspace.optimize-active { grid-template-columns: 368px minmax(0, 1fr); }
-.explorer-panel { display: flex; flex-direction: column; min-height: 0; background: #fff; border-right: 1px solid #dbe2eb; padding: 14px 14px 10px; }
-#prepare-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.explorer-panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: #fff; border-right: 1px solid #dbe2eb; padding: 14px 14px 10px; }
+#prepare-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; padding-right: 2px; }
 #results-panel { flex: 1; overflow: auto; min-height: 0; }
 #optimize-panel { flex: 1; overflow: auto; min-height: 0; padding-right: 2px; }
 .panel-label { font-size: 9px; font-weight: 750; letter-spacing: 1.5px; color: #8a99ab; margin-bottom: 12px; }
-.tree-scroll { flex: 1; min-height: 0; overflow: auto; padding-right: 2px; }
+.tree-scroll { flex: 1 0 180px; min-height: 160px; overflow: auto; padding-right: 2px; }
 
 #import-report { margin-bottom: 10px; padding: 8px 10px; border: 1px solid #e6d8a8; background: #fffbeb; border-radius: 6px; font-size: 10px; }
 #import-report summary { font-weight: 600; color: #7c5c10; cursor: pointer; }
@@ -363,6 +363,14 @@ dialog p { color: #7a899b; font-size: 12px; line-height: 1.7; }
 .m09-file-btn { display: block; text-align: center; padding: 6px 8px; border: 1px dashed #9cb3cf; border-radius: 6px; background: #f7faff; color: #2455d4; font-weight: 600; font-size: 10.5px; cursor: pointer; }
 .m09-file-btn input[type="file"] { display: none; }
 .m09-err { color: #b42318; font-weight: 600; }
+.m10-composites { display: grid; gap: 6px; margin: 6px 0 8px; }
+.m10-composites[hidden] { display: none; }
+.m10-root-summary { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.m10-badge { font-size: 9px; font-weight: 700; color: #0b6b42; background: #dff7ec; border-radius: 999px; padding: 2px 7px; }
+.m10-glyph-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; background: #eef6f2; border: 1px solid #cce7da; border-radius: 6px; font-size: 10.5px; }
+.m10-check-inline { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: #1c2d42; cursor: pointer; }
+.m10-check-inline input[type="checkbox"] { width: auto; margin: 0; }
+.m10-card .field textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; }
 .webgl-recovery-banner { position: absolute; left: 16px; right: 16px; top: 52px; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid #f0b429; background: #fffbeb; color: #78350f; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14); font-size: 12px; font-weight: 600; }
 .webgl-recovery-banner[hidden] { display: none; }
 .annotation-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 12; }

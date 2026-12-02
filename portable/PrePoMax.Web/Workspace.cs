@@ -1271,6 +1271,49 @@ public sealed class Workspace : IAsyncDisposable
         _artifacts.AddRange(committed.Artifacts);
     }
 
+    public CompositeOverview CompositeOverview()
+    {
+        Touch();
+        return ProjectComposites.ReadOverview(ReadProject().Model);
+    }
+
+    public OrientationGlyphTriad[] OrientationGlyphs(string? orientationName = null)
+    {
+        Touch();
+        return ProjectComposites.ComputeOrientationGlyphs(ReadProject().Model, orientationName);
+    }
+
+    public CompositeLayersResult CompositeLayers()
+    {
+        Touch();
+        var project = EffectiveResultProject();
+        return ProjectAdvancedPostProcessing.ReadCompositeLayers(project, _postProcessing);
+    }
+
+    public T RunCompositeEdit<T>(Func<string, string, T> action)
+    {
+        Touch();
+        string source = RequireProject();
+        string candidate = NewPath();
+        try
+        {
+            T result = action(source, candidate);
+            Commit(candidate);
+            return result;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or InvalidDataException or CaeGlobals.CaeException)
+        {
+            throw new WorkspaceException(400, ex.Message);
+        }
+        finally
+        {
+            if (File.Exists(candidate)) File.Delete(candidate);
+        }
+    }
+
+    public void RunCompositeEdit(Action<string, string> action)
+        => RunCompositeEdit<bool>((src, dst) => { action(src, dst); return true; });
+
     private string? ResultCacheDirectory()
         => (!IsLocalPilot || _store.Options.RequireAuthentication || _store.Options.IsolateResultCaches)
             ? _store.ProjectResultCacheDirectory(ProjectId)
@@ -1356,4 +1399,24 @@ public sealed record DerivedDeleteRequest(string Name);
 public sealed record DerivedHistoryReplaceRequest(string ExistingName, DerivedHistoryDefinition Definition);
 public sealed record HistoryJournalReplayRequest(HistoryCommandRecord[]? Journal = null);
 public sealed record ResultSetRenameRequest(string Name);
+public sealed record LaminaSaveRequest(string Name, double E1, double E2, double Nu12, double G12, double G13, double G23, double? Density = null);
+public sealed record CompositeStrengthRequest(string MaterialName, double Xt, double Xc, double Yt, double Yc, double S12, double S23, double F12 = -0.5);
+public sealed record CompositeStrengthDeleteRequest(string MaterialName);
+public sealed record ParameterSaveRequest(string Name, string Value);
+public sealed record ParameterDeleteRequest(string Name);
+public sealed record ParameterRegenerateRequest(string Overrides);
+public sealed record ShellElementTypeRequest(string[] Parts, string TopologyKind, string ElementType);
+public sealed record ShellSectionAddRequest(string Name, string MaterialName, string RegionType, string RegionName, string Thickness, string? Offset = null, string? Angle = null);
+public sealed record ShellSectionReplaceRequest(string ExistingName, string? NewName = null, string? MaterialName = null, string? RegionType = null, string? RegionName = null, string? Thickness = null, string? Offset = null, string? Angle = null);
+public sealed record CompositeSectionAddRequest(string Name, string RegionType, string RegionName, CompositeLayerInput[] Layers, bool Symmetric = false, string? Offset = null);
+public sealed record CompositeSectionReplaceRequest(string ExistingName, string? NewName = null, string? RegionType = null, string? RegionName = null, CompositeLayerInput[]? Layers = null, bool? Symmetric = null, string? Offset = null);
+public sealed record CompositeSectionDeleteRequest(string Name);
+public sealed record CompositeSectionActiveRequest(string Name, bool Active);
+public sealed record OrientationAddRequest(string Name, string RegionType, string RegionName, string? CoordinateSystemName = null, string? ReferenceAxis = null, string? RotationAngleDeg = null, int? SymbolDensity = null);
+public sealed record OrientationReplaceRequest(string ExistingName, string? RegionType = null, string? RegionName = null, string? CoordinateSystemName = null, string? ReferenceAxis = null, string? RotationAngleDeg = null, int? SymbolDensity = null);
+public sealed record OrientationRenameRequest(string OldName, string NewName);
+public sealed record OrientationDuplicateRequest(string SourceName, string? CopyName = null);
+public sealed record OrientationActiveRequest(string Name, bool Active);
+public sealed record OrientationDeleteRequest(string Name);
+public sealed record DiscreteOrientationsXmlRequest(string XmlContent, string RegionType, string RegionName, string MaterialName, string? Prefix = null, bool Symmetric = false);
 public sealed class WorkspaceException(int status, string message) : Exception(message) { public int Status { get; } = status; }

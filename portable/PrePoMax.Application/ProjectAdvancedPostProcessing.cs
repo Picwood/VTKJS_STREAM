@@ -82,6 +82,27 @@ public sealed record HistoryJournalReplayReport(
     int ActiveDerivedHistoryCount,
     string[] AppliedNames);
 
+public sealed record CompositeLayerPartInfo(
+    string PartName,
+    string SectionName,
+    int LayerNumber,
+    string MaterialName,
+    double AngleDeg,
+    double Thickness,
+    int ElementCount,
+    string ElementSetName);
+
+public sealed record CompositeLayerGroup(
+    string GroupName,
+    string ModelPartName,
+    CompositeLayerPartInfo[] Layers);
+
+public sealed record CompositeLayersResult(
+    bool HasShellResults,
+    string? Warning,
+    CompositeLayerGroup[] Groups,
+    string[] LayerElementSets);
+
 public sealed record PostProcessingOverview(
     ComplexResultStatus Complex,
     DerivedFieldStatus[] DerivedFields,
@@ -138,10 +159,17 @@ public static partial class ProjectAdvancedPostProcessing
     public static FeResults HydrateResults(ReopenedStaticProject project, PostProcessingState? state,
         out DerivedFieldStatus[] derivedFieldStatuses, out bool hasComplex)
     {
+        return HydrateResults(project, state, out derivedFieldStatuses, out hasComplex, out _);
+    }
+
+    public static FeResults HydrateResults(ReopenedStaticProject project, PostProcessingState? state,
+        out DerivedFieldStatus[] derivedFieldStatuses, out bool hasComplex, out CompositeLayersResult compositeLayers)
+    {
         ArgumentNullException.ThrowIfNull(project);
         var effective = PostProcessingState.Normalize(state ?? project.PostProcessing);
         var results = ProjectResults.ReadRaw(project);
         AttachModelRegionsAndCoordinateSystems(results, project.Model);
+        compositeLayers = AttachShellResultData(results, project.Model);
 
         // Prepare complex results if present in the FRD
         results.PrepareComplexResults();
@@ -192,6 +220,255 @@ public static partial class ProjectAdvancedPostProcessing
 
         derivedFieldStatuses = statuses.ToArray();
         return results;
+    }
+
+    public static CompositeLayersResult ReadCompositeLayers(ReopenedStaticProject project, PostProcessingState? state = null)
+    {
+        if (project.Frd == null && project.BinaryResults == null)
+            return new CompositeLayersResult(false, null, [], []);
+        _ = HydrateResults(project, state ?? project.PostProcessing, out _, out _, out var layers);
+        return layers;
+    }
+
+    private static CompositeLayersResult AttachShellResultData(FeResults results, FeModel? model)
+    {
+        if (model?.Mesh == null || results.Mesh == null || !model.Mesh.Elements.Values.Any(e => e is FeElement2D))
+            return new CompositeLayersResult(false, null, [], []);
+
+        ShellResultData data;
+        string? warning = null;
+        var createdLayerSets = new List<string>();
+        var layerGroups = new List<CompositeLayerGroup>();
+
+        lock (StaticModelMetadata.EquationLock)
+        {
+            if (model.Parameters.Values.Count > 0) model.UpdateNCalcParameters();
+            model.GetSectionAssignments(out var elementIdSectionId, out var sections);
+            var elementOrientations = model.GetElementMaterialOrientations();
+
+            data = new ShellResultData();
+            foreach (var entry in model.Materials)
+            {
+                if (entry.Value.GetProperty<CompositeStrength>() is not CompositeStrength strength) continue;
+                try
+                {
+                    data.PlyStrengths[entry.Key] = new PlyStrength(
+                        strength.TensileStrength1.Value,
+                        strength.CompressiveStrength1.Value,
+                        strength.TensileStrength2.Value,
+                        strength.CompressiveStrength2.Value,
+                        strength.ShearStrength12.Value,
+                        strength.ShearStrength23.Value,
+                        strength.TsaiWuCoefficient.Value);
+                }
+                catch { }
+            }
+
+            int numOfCompositeLayers = 0;
+            var compositeShellElementIds = new List<int>();
+            foreach (var entry in elementIdSectionId.OrderBy(pair => pair.Key))
+            {
+                if (entry.Value < 0) continue;
+                var section = sections[entry.Value];
+                if (section is not ShellSection || !model.Mesh.Elements.TryGetValue(entry.Key, out var shellElement) ||
+                    !MaterialOrientationCalculator.IsShellElement(shellElement))
+                    continue;
+
+                if (section is CompositeShellSection css && css.GetSolverLayers().Count > 1)
+                {
+                    compositeShellElementIds.Add(entry.Key);
+                    numOfCompositeLayers += css.GetSolverLayers().Count;
+                }
+                else if (section is CompositeShellSection single)
+                {
+                    if (!results.Mesh.Elements.ContainsKey(entry.Key)) continue;
+                    var layer = single.GetSolverLayers()[0];
+                    AddShellResultElement(model, data, entry.Key, entry.Key, single, 0, layer.MaterialName,
+                        layer.Angle.Value, elementOrientations);
+                }
+                else if (results.Mesh.Elements.ContainsKey(entry.Key))
+                {
+                    AddShellResultElement(model, data, entry.Key, entry.Key, section, 0, section.MaterialName, 0,
+                        elementOrientations);
+                }
+            }
+
+            if (compositeShellElementIds.Count > 0)
+            {
+                var newIds = results.Mesh.Elements.Keys
+                    .Where(id => !model.Mesh.Elements.ContainsKey(id))
+                    .Order()
+                    .ToList();
+                if (newIds.Count < numOfCompositeLayers ||
+                    newIds[^1] - newIds[newIds.Count - numOfCompositeLayers] != numOfCompositeLayers - 1)
+                {
+                    warning = "Composite shell results: the result elements of the layers were not found, so the outputs in material axes and the composite failure criteria cannot be computed.";
+                }
+                else
+                {
+                    int resultElementId = newIds[newIds.Count - numOfCompositeLayers];
+                    var layerElementIds = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
+                    var layerMetaByKey = new Dictionary<string, (string SectionName, int LayerNumber, string MaterialName, double AngleDeg, double Thickness, string SetName)>(StringComparer.OrdinalIgnoreCase);
+                    bool mappingValid = true;
+                    foreach (int shellElementId in compositeShellElementIds)
+                    {
+                        var css = (CompositeShellSection)sections[elementIdSectionId[shellElementId]];
+                        var layers = css.GetSolverLayers();
+                        for (int i = 0; i < layers.Count; i++)
+                        {
+                            if (!IsLayerOfShellElement(model.Mesh, results.Mesh, resultElementId, shellElementId, css))
+                            {
+                                warning = $"Composite shell results: the result element {resultElementId} does not lie on the shell element {shellElementId}, so the layers cannot be mapped.";
+                                foreach (var id in data.Elements.Keys.Where(id => data.Elements[id].LayerNumber > 0).ToArray())
+                                    data.Elements.Remove(id);
+                                mappingValid = false;
+                                break;
+                            }
+                            AddShellResultElement(model, data, resultElementId, shellElementId, css, i + 1,
+                                layers[i].MaterialName, layers[i].Angle.Value, elementOrientations);
+                            string layerSetName = css.Name + "_LAYER-" + (i + 1);
+                            if (!layerElementIds.TryGetValue(layerSetName, out var list))
+                            {
+                                layerElementIds[layerSetName] = list = new List<int>();
+                                layerMetaByKey[$"{css.Name}|{i + 1}"] = (css.Name, i + 1, layers[i].MaterialName,
+                                    layers[i].Angle.Value, layers[i].Thickness.Value, layerSetName);
+                            }
+                            list.Add(resultElementId);
+                            resultElementId++;
+                        }
+                        if (!mappingValid) break;
+                    }
+
+                    if (mappingValid)
+                    {
+                        var actualSetNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var entry in layerElementIds)
+                        {
+                            string name = results.Mesh.ElementSets.ContainsKey(entry.Key)
+                                ? results.Mesh.ElementSets.GetNextNumberedKey(entry.Key)
+                                : entry.Key;
+                            results.Mesh.AddElementSet(new FeElementSet(name, entry.Value.ToArray()));
+                            createdLayerSets.Add(name);
+                            actualSetNames[entry.Key] = name;
+                        }
+                        layerGroups.AddRange(GroupCompositeLayerResultParts(model, results.Mesh, data, layerMetaByKey, actualSetNames));
+                    }
+                }
+            }
+        }
+
+        if (data.Elements.Count > 0)
+            results.ShellResultData = data;
+        return new CompositeLayersResult(data.Elements.Count > 0, warning, layerGroups.ToArray(), createdLayerSets.ToArray());
+    }
+
+    private static void AddShellResultElement(FeModel model, ShellResultData data, int resultElementId, int shellElementId,
+        Section section, int layerNumber, string materialName, double layerAngle,
+        Dictionary<int, MaterialOrientation> elementOrientations)
+    {
+        if (!elementOrientations.TryGetValue(shellElementId, out var orientation))
+            orientation = new MaterialOrientation(section.Name, null, RegionTypeEnum.None);
+        if (orientation.CoordinateSystemName != CoordinateSystem.DefaultCoordinateSystemName &&
+            !model.Mesh.CoordinateSystems.ContainsKey(orientation.CoordinateSystemName))
+            return;
+
+        double[][]? axes = orientation.GetElementAxes(model.Mesh, model.Mesh.Elements[shellElementId], layerAngle, out _);
+        if (axes == null) return;
+        data.Elements[resultElementId] = new ShellResultElement(
+            shellElementId, section.Name, layerNumber, materialName, axes[0], axes[1], axes[2]);
+    }
+
+    private static bool IsLayerOfShellElement(FeMesh modelMesh, FeMesh resultMesh, int resultElementId, int shellElementId,
+        CompositeShellSection section)
+    {
+        if (!resultMesh.Elements.TryGetValue(resultElementId, out var resultElement)) return false;
+        double[] shellCenter = modelMesh.Elements[shellElementId].GetCG(modelMesh.Nodes, out double shellSize);
+        double[] resultCenter = resultElement.GetCG(resultMesh.Nodes, out _);
+        double dx = shellCenter[0] - resultCenter[0];
+        double dy = shellCenter[1] - resultCenter[1];
+        double dz = shellCenter[2] - resultCenter[2];
+        double distance = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+        double thickness = section.GetTotalThickness() * (1 + 2 * Math.Abs(section.Offset.Value));
+        return distance <= shellSize + thickness;
+    }
+
+    private static List<CompositeLayerGroup> GroupCompositeLayerResultParts(
+        FeModel model, FeMesh resultMesh, ShellResultData data,
+        Dictionary<string, (string SectionName, int LayerNumber, string MaterialName, double AngleDeg, double Thickness, string SetName)> layerMetaByKey,
+        Dictionary<string, string> actualSetNames)
+    {
+        var modelPartNames = new Dictionary<int, string?>();
+        var modelPartLayerParts = new Dictionary<string, List<(string PartName, string SectionName, int LayerNumber, int ElementCount)>>(StringComparer.Ordinal);
+
+        foreach (BasePart part in resultMesh.Parts.Values.ToArray())
+        {
+            if (part is not ResultPart || part.Labels == null || part.Labels.Length == 0) continue;
+            string? partLayerKey = null;
+            string? modelPartName = null;
+            ShellResultElement? layer = null;
+            foreach (int elementId in part.Labels)
+            {
+                if (!data.Elements.TryGetValue(elementId, out layer) || layer.LayerNumber <= 0)
+                {
+                    partLayerKey = null;
+                    break;
+                }
+                if (!modelPartNames.TryGetValue(layer.ShellElementId, out modelPartName))
+                {
+                    modelPartName = null;
+                    if (model.Mesh.Elements.TryGetValue(layer.ShellElementId, out var shellElement))
+                    {
+                        var modelPart = model.Mesh.GetPartFromId(shellElement.PartId);
+                        if (modelPart != null) modelPartName = modelPart.Name;
+                    }
+                    modelPartNames.Add(layer.ShellElementId, modelPartName);
+                }
+                if (modelPartName == null)
+                {
+                    partLayerKey = null;
+                    break;
+                }
+                string layerKey = modelPartName + "|" + layer.SectionName + "|" + layer.LayerNumber;
+                if (partLayerKey == null) partLayerKey = layerKey;
+                else if (partLayerKey != layerKey)
+                {
+                    partLayerKey = null;
+                    break;
+                }
+            }
+            if (partLayerKey == null || modelPartName == null || layer == null) continue;
+            if (!modelPartLayerParts.TryGetValue(modelPartName, out var list))
+                modelPartLayerParts[modelPartName] = list = new();
+            list.Add((part.Name, layer.SectionName, layer.LayerNumber, part.Labels.Length));
+        }
+
+        var groups = new List<CompositeLayerGroup>();
+        foreach (var entry in modelPartLayerParts)
+        {
+            bool oneSection = entry.Value.Select(lp => lp.SectionName).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1;
+            var layerInfos = new List<CompositeLayerPartInfo>();
+            foreach (var lp in entry.Value.OrderBy(item => item.SectionName, StringComparer.Ordinal).ThenBy(item => item.LayerNumber))
+            {
+                string name = entry.Key + (oneSection ? "" : "_" + lp.SectionName) + "_Layer-" + lp.LayerNumber;
+                if (!StringComparer.OrdinalIgnoreCase.Equals(name, lp.PartName))
+                {
+                    if (resultMesh.Parts.ContainsKey(name)) name = resultMesh.Parts.GetNextNumberedKey(name);
+                    BasePart part = resultMesh.Parts[lp.PartName];
+                    part.Name = name;
+                    resultMesh.Parts.Replace(lp.PartName, name, part);
+                }
+                layerMetaByKey.TryGetValue($"{lp.SectionName}|{lp.LayerNumber}", out var meta);
+                string setName = meta.SetName != null && actualSetNames.TryGetValue(meta.SetName, out var actual)
+                    ? actual
+                    : $"{lp.SectionName}_LAYER-{lp.LayerNumber}";
+                layerInfos.Add(new CompositeLayerPartInfo(
+                    name, lp.SectionName, lp.LayerNumber,
+                    meta.MaterialName ?? "", meta.AngleDeg, meta.Thickness, lp.ElementCount, setName));
+            }
+            string groupName = resultMesh.Parts.ContainsKey(entry.Key) ? entry.Key + "_Layers" : entry.Key;
+            groups.Add(new CompositeLayerGroup(groupName, entry.Key, layerInfos.ToArray()));
+        }
+        return groups;
     }
 
     private static void AttachModelRegionsAndCoordinateSystems(FeResults results, FeModel? model)
@@ -393,9 +670,12 @@ public static partial class ProjectAdvancedPostProcessing
 
         var sb = new StringBuilder();
         var inv = CultureInfo.InvariantCulture;
-        string unit = results.GetFieldUnitAbbreviation(fieldData);
         sb.Append(string.Join(delimiter, new[] { "NodeId", "X", "Y", "Z" }
-            .Concat(components.Select(c => string.IsNullOrEmpty(unit) ? c : $"{c} [{unit}]"))));
+            .Concat(components.Select(c =>
+            {
+                string unit = results.GetFieldUnitAbbreviation(results.GetFieldData(fieldData.Name, c, stepId, incrementId, true));
+                return string.IsNullOrEmpty(unit) ? c : $"{c} [{unit}]";
+            }))));
         sb.Append('\n');
         for (int i = 0; i < nodeIds.Length; i++)
         {
@@ -421,7 +701,10 @@ public static partial class ProjectAdvancedPostProcessing
         "limit" => "limit",
         "envelope" => "envelope",
         "coordinate_system_transform" or "cstransform" or "transform" => "coordinate_system_transform",
-        _ => throw new ArgumentException($"Unsupported derived field kind '{kind}'. Expected equation, limit, envelope, or coordinate_system_transform.")
+        "material_axes" or "materialaxes" or "ply_stresses" => "material_axes",
+        "shell_plane_stress" or "shellplanestress" or "plane_stress" => "shell_plane_stress",
+        "composite_failure" or "compositefailure" or "failure" => "composite_failure",
+        _ => throw new ArgumentException($"Unsupported derived field kind '{kind}'. Expected equation, limit, envelope, coordinate_system_transform, material_axes, shell_plane_stress, or composite_failure.")
     };
 
     private static FieldFilterDefinition? NormalizeFieldFilter(FieldFilterDefinition? f, string paramName)
@@ -556,6 +839,62 @@ public static partial class ProjectAdvancedPostProcessing
                 return new DerivedFieldDefinition(draft.Name, "coordinate_system_transform", FieldName: sf,
                     CoordinateSystemName: cs, Filter1: f1, Filter2: f2, RemovedComponents: draft.RemovedComponents);
             }
+            case "material_axes":
+            {
+                if (!results.HasShellResultData())
+                    throw new ArgumentException("Material-axes output requires shell or composite shell result data.");
+                if (string.IsNullOrWhiteSpace(draft.FieldName))
+                    throw new ArgumentException("Argument 'field_name' is required for material-axes output.");
+                string sf = CanonicalField(draft.FieldName);
+                var sampleFd = results.GetAllFieldData().First(fd => string.Equals(fd.Name, sf, StringComparison.OrdinalIgnoreCase));
+                var sampleField = results.GetField(sampleFd, true);
+                if (sampleField.DataType != DataTypeEnum.Tensor)
+                    throw new ArgumentException($"Argument 'field_name' must reference a Tensor field; '{sf}' is {sampleField.DataType}.");
+                return new DerivedFieldDefinition(draft.Name, "material_axes", FieldName: sf,
+                    Filter1: f1, Filter2: f2, RemovedComponents: draft.RemovedComponents);
+            }
+            case "shell_plane_stress":
+            {
+                if (!results.HasShellResultData())
+                    throw new ArgumentException("Shell plane-stress output requires shell or composite shell result data.");
+                if (string.IsNullOrWhiteSpace(draft.FieldName))
+                    throw new ArgumentException("Argument 'field_name' is required for shell plane-stress output.");
+                string sf = CanonicalField(draft.FieldName);
+                bool isMaterialAxes = state.DerivedFields.Any(df =>
+                    string.Equals(df.Name, sf, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(df.Kind, "material_axes", StringComparison.OrdinalIgnoreCase));
+                if (isMaterialAxes)
+                    throw new ArgumentException($"Argument 'field_name' must reference a global Tensor stress field, not material-axes field '{sf}'.");
+                var sampleFd = results.GetAllFieldData().First(fd => string.Equals(fd.Name, sf, StringComparison.OrdinalIgnoreCase));
+                var sampleField = results.GetField(sampleFd, true);
+                if (sampleField.DataType != DataTypeEnum.Tensor)
+                    throw new ArgumentException($"Argument 'field_name' must reference a Tensor field; '{sf}' is {sampleField.DataType}.");
+                return new DerivedFieldDefinition(draft.Name, "shell_plane_stress", FieldName: sf,
+                    Filter1: f1, Filter2: f2, RemovedComponents: draft.RemovedComponents);
+            }
+            case "composite_failure":
+            {
+                if (!results.HasShellResultData())
+                    throw new ArgumentException("Composite failure output requires shell or composite shell result data.");
+                if (string.IsNullOrWhiteSpace(draft.FieldName))
+                    throw new ArgumentException("Argument 'field_name' is required for composite failure output.");
+                string sf = CanonicalField(draft.FieldName);
+                bool isMaterialAxes = state.DerivedFields.Any(df =>
+                    string.Equals(df.Name, sf, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(df.Kind, "material_axes", StringComparison.OrdinalIgnoreCase));
+                if (isMaterialAxes)
+                    throw new ArgumentException($"Argument 'field_name' must reference a global Tensor stress field, not material-axes field '{sf}'.");
+                var sampleFd = results.GetAllFieldData().First(fd => string.Equals(fd.Name, sf, StringComparison.OrdinalIgnoreCase));
+                var sampleField = results.GetField(sampleFd, true);
+                if (sampleField.DataType != DataTypeEnum.Tensor)
+                    throw new ArgumentException($"Argument 'field_name' must reference a Tensor field; '{sf}' is {sampleField.DataType}.");
+                if (string.IsNullOrWhiteSpace(draft.Criterion) ||
+                    !Enum.TryParse<CompositeFailureCriterionEnum>(draft.Criterion.Trim(), ignoreCase: true, out var criterion) ||
+                    !Enum.IsDefined(criterion))
+                    throw new ArgumentException($"Invalid argument 'criterion' '{draft.Criterion}'. Expected MaxStress, TsaiHill, TsaiWu, or Hashin.");
+                return new DerivedFieldDefinition(draft.Name, "composite_failure", FieldName: sf,
+                    Criterion: criterion.ToString(), Filter1: f1, Filter2: f2, RemovedComponents: draft.RemovedComponents);
+            }
             default:
                 throw new ArgumentException($"Unsupported derived field kind '{kind}'.");
         }
@@ -638,6 +977,20 @@ public static partial class ProjectAdvancedPostProcessing
             case "coordinate_system_transform":
                 rfo = new ResultFieldOutputCoordinateSystemTransform(def.Name, def.FieldName!, def.CoordinateSystemName!);
                 break;
+            case "material_axes":
+                rfo = new ResultFieldOutputMaterialAxes(def.Name, def.FieldName!);
+                break;
+            case "shell_plane_stress":
+                rfo = new ResultFieldOutputShellPlaneStress(def.Name, def.FieldName!);
+                break;
+            case "composite_failure":
+            {
+                if (!Enum.TryParse<CompositeFailureCriterionEnum>(def.Criterion, ignoreCase: true, out var criterion) ||
+                    !Enum.IsDefined(criterion))
+                    throw new ArgumentException($"Invalid composite failure criterion '{def.Criterion}'.");
+                rfo = new ResultFieldOutputCompositeFailure(def.Name, def.FieldName!, criterion);
+                break;
+            }
             default:
                 throw new ArgumentException($"Unsupported derived field kind '{def.Kind}'.");
         }

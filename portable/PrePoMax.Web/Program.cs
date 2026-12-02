@@ -1010,6 +1010,206 @@ app.MapPost("/api/workspace/results/view-settings", (HttpContext context, Result
 app.MapPost("/api/workspace/results/exploded-view", (HttpContext context, ExplodedViewRequest request) =>
     Results.Ok(Current(context).ComputeExplodedView(request)));
 
+// =========================================================================
+// M10: Composites, Material Orientations, Parameters, Discrete XML & Ply Layers
+// =========================================================================
+
+static CaeGlobals.RegionTypeEnum ParseShellRegionType(string? raw)
+{
+    if (string.IsNullOrWhiteSpace(raw))
+        throw new WorkspaceException(400, "Argument 'regionType' is required (PartName or ElementSetName).");
+    if (!Enum.TryParse<CaeGlobals.RegionTypeEnum>(raw.Trim(), ignoreCase: true, out var value) ||
+        value is not (CaeGlobals.RegionTypeEnum.PartName or CaeGlobals.RegionTypeEnum.ElementSetName))
+        throw new WorkspaceException(400, $"Invalid regionType '{raw}'. Expected PartName or ElementSetName.");
+    return value;
+}
+
+static CaeGlobals.RegionTypeEnum? ParseOptionalShellRegionType(string? raw)
+    => string.IsNullOrWhiteSpace(raw) ? null : ParseShellRegionType(raw);
+
+object CompositeMutationResult(HttpContext context, object? extra = null)
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    return new
+    {
+        workspace = workspace.Describe(session),
+        composites = workspace.CompositeOverview(),
+        glyphs = workspace.OrientationGlyphs(),
+        extra
+    };
+}
+
+app.MapGet("/api/workspace/composites", (HttpContext context) =>
+{
+    var workspace = Current(context);
+    return Results.Ok(new
+    {
+        composites = workspace.CompositeOverview(),
+        glyphs = workspace.OrientationGlyphs()
+    });
+});
+
+app.MapGet("/api/workspace/composites/orientation-glyphs", (HttpContext context, string? orientation) =>
+    Results.Ok(new { glyphs = Current(context).OrientationGlyphs(orientation) }));
+
+app.MapGet("/api/workspace/results/composite-layers", (HttpContext context) =>
+    Results.Ok(Current(context).CompositeLayers()));
+
+app.MapPost("/api/workspace/composites/lamina", (HttpContext context, LaminaSaveRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.SaveElasticLaminaCopy(src, dst, req.Name, req.E1, req.E2, req.Nu12, req.G12, req.G13, req.G23, req.Density));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/strength", (HttpContext context, CompositeStrengthRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.SaveCompositeStrengthCopy(src, dst, req.MaterialName, req.Xt, req.Xc, req.Yt, req.Yc, req.S12, req.S23, req.F12));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/strength/delete", (HttpContext context, CompositeStrengthDeleteRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.RemoveCompositeStrengthCopy(src, dst, req.MaterialName));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/parameter/add", (HttpContext context, ParameterSaveRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.AddParameterCopy(src, dst, req.Name, req.Value));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/parameter/replace", (HttpContext context, ParameterSaveRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.ReplaceParameterCopy(src, dst, req.Name, req.Value));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/parameter/delete", (HttpContext context, ParameterDeleteRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.RemoveParameterCopy(src, dst, req.Name));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/parameters/regenerate", (HttpContext context, ParameterRegenerateRequest req) =>
+{
+    int updated = Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.RegenerateParametersCopy(src, dst, req.Overrides));
+    return Results.Ok(CompositeMutationResult(context, new { updatedCount = updated }));
+});
+
+app.MapPost("/api/workspace/composites/element-type", (HttpContext context, ShellElementTypeRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.SetPartShellElementTypeCopy(src, dst, req.Parts, req.TopologyKind, req.ElementType));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/shell-section/add", (HttpContext context, ShellSectionAddRequest req) =>
+{
+    var rt = ParseShellRegionType(req.RegionType);
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.AddShellSectionCopy(src, dst, req.Name, req.MaterialName, rt, req.RegionName, req.Thickness, req.Offset, req.Angle));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/shell-section/replace", (HttpContext context, ShellSectionReplaceRequest req) =>
+{
+    var rt = ParseOptionalShellRegionType(req.RegionType);
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.ReplaceShellSectionCopy(src, dst, req.ExistingName, req.NewName, req.MaterialName, rt, req.RegionName, req.Thickness, req.Offset, req.Angle));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/composite-section/add", (HttpContext context, CompositeSectionAddRequest req) =>
+{
+    var rt = ParseShellRegionType(req.RegionType);
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.AddCompositeShellSectionCopy(src, dst, req.Name, rt, req.RegionName, req.Layers, req.Symmetric, req.Offset));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/composite-section/replace", (HttpContext context, CompositeSectionReplaceRequest req) =>
+{
+    var rt = ParseOptionalShellRegionType(req.RegionType);
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.ReplaceCompositeShellSectionCopy(src, dst, req.ExistingName, req.NewName, rt, req.RegionName, req.Layers, req.Symmetric, req.Offset));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/section/active", (HttpContext context, CompositeSectionActiveRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.SetSectionActiveCopy(src, dst, req.Name, req.Active));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/section/delete", (HttpContext context, CompositeSectionDeleteRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.RemoveSectionCopy(src, dst, req.Name));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/orientation/add", (HttpContext context, OrientationAddRequest req) =>
+{
+    var rt = ParseShellRegionType(req.RegionType);
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.AddOrientationCopy(src, dst, req.Name, rt, req.RegionName, req.CoordinateSystemName, req.ReferenceAxis, req.RotationAngleDeg, req.SymbolDensity));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/orientation/replace", (HttpContext context, OrientationReplaceRequest req) =>
+{
+    var rt = ParseOptionalShellRegionType(req.RegionType);
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.ReplaceOrientationCopy(src, dst, req.ExistingName, rt, req.RegionName, req.CoordinateSystemName, req.ReferenceAxis, req.RotationAngleDeg, req.SymbolDensity));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/orientation/rename", (HttpContext context, OrientationRenameRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.RenameOrientationCopy(src, dst, req.OldName, req.NewName));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/orientation/duplicate", (HttpContext context, OrientationDuplicateRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.DuplicateOrientationCopy(src, dst, req.SourceName, req.CopyName));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/orientation/active", (HttpContext context, OrientationActiveRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.SetOrientationActiveCopy(src, dst, req.Name, req.Active));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/orientation/delete", (HttpContext context, OrientationDeleteRequest req) =>
+{
+    Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.RemoveOrientationCopy(src, dst, req.Name));
+    return Results.Ok(CompositeMutationResult(context));
+});
+
+app.MapPost("/api/workspace/composites/discrete-orientations-xml", (HttpContext context, DiscreteOrientationsXmlRequest req) =>
+{
+    var rt = ParseShellRegionType(req.RegionType);
+    var report = Current(context).RunCompositeEdit((src, dst) =>
+        ProjectComposites.ImportDiscreteOrientationsXmlCopy(src, dst, req.XmlContent, rt, req.RegionName, req.MaterialName, req.Prefix ?? "DiscreteZone", req.Symmetric));
+    return Results.Ok(CompositeMutationResult(context, new { report }));
+});
+
 app.MapGet("/api/workspace/solvers", (AnalysisJobManager jobs) => Results.Ok(jobs.Capabilities()));
 
 app.MapGet("/api/workspace/jobs", (HttpContext context, AnalysisJobManager jobs) =>
