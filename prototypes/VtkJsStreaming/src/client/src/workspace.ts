@@ -36,6 +36,10 @@ import {
   type SolverCapabilitiesView, type TemperatureBCView, type ThermalLoadView,
 } from './analysisTypesEditor';
 import { createOptimizeWorkspaceController, type OptimizeWorkspaceController } from './optimizeEditor';
+import {
+  buildScalarLegendState, createAdvancedPostController,
+  type AdvancedPostController, type PostProcessingOverviewView, type ResultSetView,
+} from './advancedPostEditor';
 
 type TreeNode = ActionTreeNode;
 interface Material { id: string; name: string; youngsModulus: number; poissonsRatio: number; density?: number | null }
@@ -71,6 +75,8 @@ interface State {
   surfaceInteractions?: SurfaceInteractionView[]; contactPairs?: ContactPairView[];
   fieldOutputs?: FieldOutputEditorDataView; historyOutputs?: HistoryOutputEditorDataView;
   fields?: ResultField[]; hasFrd?: boolean; hasDat?: boolean;
+  resultSets?: ResultSetView[]; activeResultSetId?: string | null;
+  postProcessing?: PostProcessingOverviewView | null;
   unitSystem?: string; solvers?: SolverCapabilitiesView | null; jobs?: AnalysisJobView[];
   lastHandoff?: HandoffRecord | null; provenanceNote?: string;
   materialIdentities?: { id: string; name: string }[];
@@ -101,6 +107,10 @@ const editorTabs = element('editor-tabs');
 const contextMenu = element('tree-context-menu');
 const historyDrawer = element('history-drawer');
 let activeHistorySeries: HistorySeriesSummary | null = null;
+let lastFieldSummary: FieldSummaryResponse | null = null;
+let lastNodeProbe: NodeProbeResponse | null = null;
+let lastHistoryCatalog: HistoryResultCatalog | null = null;
+let advancedPost: AdvancedPostController | null = null;
 
 function hydrateStaticSymbols(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>('[data-static-symbol]').forEach(slot => {
@@ -277,7 +287,10 @@ let optimizeController: OptimizeWorkspaceController | null = null;
 
 function setTab(mode: 'prepare' | 'results' | 'optimize'): void {
   if (mode !== 'prepare') closeEditor();
-  if (mode !== 'results') closeHistoryDrawer();
+  if (mode !== 'results') {
+    closeHistoryDrawer();
+    advancedPost?.stopAnimation();
+  }
   if (mode !== 'optimize') {
     optimizeController?.stopPicking();
     optimizeController?.clearPreviewDeformation();
@@ -2109,34 +2122,43 @@ function renderProvenanceAndHistories(): void {
 
   const histBox = element('history-catalog-box');
   const list = element('history-series-list');
-  if (!state.hasDat) {
+  const hasAnyHistories = Boolean(state.hasDat) || ((state.postProcessing?.derivedHistories?.length ?? 0) > 0);
+  if (!hasAnyHistories) {
     histBox.hidden = true;
     list.replaceChildren();
+    lastHistoryCatalog = null;
     closeHistoryDrawer();
+    advancedPost?.sync();
     return;
   }
+  advancedPost?.sync();
+  void refreshHistoryCatalog();
+}
+
+async function refreshHistoryCatalog(): Promise<void> {
+  const histBox = element('history-catalog-box');
+  const list = element('history-series-list');
   const rev = state.revision;
-  void (async () => {
-    try {
-      const catalog = await (await api('/api/workspace/results/histories')).json() as HistoryResultCatalog;
-      if (state.revision !== rev) return;
-      list.replaceChildren();
-      if (!catalog.series.length) { histBox.hidden = true; return; }
-      histBox.hidden = false;
-      for (const series of catalog.series) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'history-series-btn';
-        const strong = document.createElement('strong');
-        strong.textContent = `${series.set} · ${series.field} · ${series.component}`;
-        const meta = document.createElement('span');
-        meta.textContent = `${series.entries.length} ${series.entries.length === 1 ? 'entry' : 'entries'} · ${series.samples} samples${series.unit ? ` · ${series.unit}` : ''}`;
-        btn.append(strong, meta);
-        btn.onclick = () => void run(() => openHistorySeries(series));
-        list.append(btn);
-      }
-    } catch { histBox.hidden = true; }
-  })();
+  try {
+    const catalog = await (await api('/api/workspace/results/histories')).json() as HistoryResultCatalog;
+    if (state.revision !== rev) return;
+    lastHistoryCatalog = catalog;
+    list.replaceChildren();
+    if (!catalog.series.length) { histBox.hidden = true; return; }
+    histBox.hidden = false;
+    for (const series of catalog.series) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'history-series-btn';
+      const strong = document.createElement('strong');
+      strong.textContent = `${series.set} · ${series.field} · ${series.component}${series.isDerived ? ' [derived]' : ''}`;
+      const meta = document.createElement('span');
+      meta.textContent = `${series.entries.length} ${series.entries.length === 1 ? 'entry' : 'entries'} · ${series.samples} samples${series.unit ? ` · ${series.unit}` : ''}`;
+      btn.append(strong, meta);
+      btn.onclick = () => void run(() => openHistorySeries(series));
+      list.append(btn);
+    }
+  } catch { histBox.hidden = true; }
 }
 
 async function openHistorySeries(series: HistorySeriesSummary): Promise<void> {
@@ -2178,12 +2200,13 @@ async function refreshFieldSummary(fieldIndex: number): Promise<void> {
   try {
     const summary = await (await api(`/api/workspace/results/summary?field=${fieldIndex}`)).json() as FieldSummaryResponse;
     if (state.revision !== rev || fieldSelect.value !== String(fieldIndex)) return;
+    lastFieldSummary = summary;
     stats.replaceChildren();
     const pairs: [string, string][] = [
       ['Minimum', `${formatMetric(summary.minimum)} ${summary.units} (#${summary.minimumNodeId})`],
       ['Maximum', `${formatMetric(summary.maximum)} ${summary.units} (#${summary.maximumNodeId})`],
       ['Mean', `${formatMetric(summary.mean)} ${summary.units}`],
-      ['Nodes', summary.valueCount.toLocaleString()],
+      ['Nodes', summary.missingCount ? `${summary.valueCount.toLocaleString()} (${summary.missingCount} NaN)` : summary.valueCount.toLocaleString()],
     ];
     for (const [label, value] of pairs) {
       const box = document.createElement('div');
@@ -2196,7 +2219,8 @@ async function refreshFieldSummary(fieldIndex: number): Promise<void> {
     const probeInput = element<HTMLInputElement>('probe-node-id');
     if (!probeInput.value) probeInput.value = String(summary.maximumNodeId);
     card.hidden = false;
-  } catch { card.hidden = true; }
+    void advancedPost?.syncSceneOverlays();
+  } catch { lastFieldSummary = null; card.hidden = true; }
 }
 
 element<HTMLFormElement>('probe-form').onsubmit = event => {
@@ -2208,6 +2232,8 @@ element<HTMLFormElement>('probe-form').onsubmit = event => {
   void run(async () => {
     const params = new URLSearchParams({ field: String(fieldIndex), nodeId: String(nodeId), scale: String(scale) });
     const probe = await (await api('/api/workspace/results/probe?' + params.toString())).json() as NodeProbeResponse;
+    lastNodeProbe = probe;
+    advancedPost?.setLastProbedNode(probe.nodeId);
     const out = element('probe-result');
     out.replaceChildren();
     const line1 = document.createElement('div');
@@ -2281,13 +2307,21 @@ element('run-analysis-btn').onclick = () => openEditor('analysis-job-run', findT
 element('export-input').onclick = () => void run(() => download('input'));
 element('export-handoff').onclick = () => void run(() => download('handoff'));
 
-async function displayScene(): Promise<void> {
-  const sceneKey = JSON.stringify([state.revision, fieldSelect.value, element<HTMLInputElement>('deformation').value]);
-  if (view && displayedManifest && displayedSceneKey === sceneKey) return;
+async function displayScene(override?: { fieldIndex?: number; scale?: number; silent?: boolean }): Promise<void> {
+  if (override?.fieldIndex !== undefined) fieldSelect.value = String(override.fieldIndex);
+  if (override?.scale !== undefined) element<HTMLInputElement>('deformation').value = String(override.scale);
+  const postKey = state.postProcessing
+    ? `${state.postProcessing.complex.activeType}:${state.postProcessing.complex.angleDeg}:${state.postProcessing.derivedFields.map(d => `${d.name}:${d.components.join(',')}`).join('|')}`
+    : '';
+  const sceneKey = JSON.stringify([state.revision, state.activeResultSetId ?? '', postKey, fieldSelect.value, element<HTMLInputElement>('deformation').value]);
+  if (view && displayedManifest && displayedSceneKey === sceneKey) {
+    await advancedPost?.syncSceneOverlays();
+    return;
+  }
   displayedSceneKey = '';
   loading?.abort(); loading = new AbortController();
   const signal = loading.signal;
-  status.textContent = 'Preparing the 3D scene…';
+  if (!override?.silent) status.textContent = 'Preparing the 3D scene…';
   const field = fieldSelect.value === '' ? null : Number(fieldSelect.value);
   const deformationScale = field === null ? 0 : Number(element<HTMLInputElement>('deformation').value);
   const scene = await json('/api/workspace/scene', { revision: state.revision, field, deformationScale }, signal) as {
@@ -2313,7 +2347,21 @@ async function displayScene(): Promise<void> {
   } else {
     displayedManifest = null;
     view?.delete(); viewport.replaceChildren();
-    view = new VtkSceneView(viewport, reportError);
+    element('webgl-recovery-banner').hidden = true;
+    view = new VtkSceneView(
+      viewport,
+      (message) => {
+        element('webgl-recovery-banner').hidden = false;
+        reportError(message);
+      },
+      null,
+      null,
+      () => {
+        element('webgl-recovery-banner').hidden = true;
+        displayedSceneKey = '';
+        void displayScene({ silent: true }).then(() => { status.textContent = 'WebGL context restored and 3D scene recovered.'; });
+      },
+    );
     const activeView = view;
     activeView.setParallelProjection(parallelProjection); activeView.setWorldOrigin(manifest.worldOrigin); activeView.setField(manifest.field);
     activeView.setGraphicsInteraction({
@@ -2327,20 +2375,31 @@ async function displayScene(): Promise<void> {
     activeView.setContoursVisible(element<HTMLInputElement>('scalar-colors').checked);
     activeView.setElementEdgesVisible(element<HTMLInputElement>('mesh-edges').checked);
     let first = true;
-    progress.hidden = false;
+    if (!override?.silent) progress.hidden = false;
     await loader.load(manifest, {
       onGeometry: geometry => { activeView.addGeometry(geometry); if (first) { activeView.resetCamera(); first = false; } },
       onAttributes: attributes => activeView.addAttributes(attributes),
-      onProgress: value => { progress.max = value.totalResources; progress.value = value.completedResources; status.textContent = `Loading 3D resources ${value.completedResources}/${value.totalResources}…`; },
+      onProgress: value => { progress.max = value.totalResources; progress.value = value.completedResources; if (!override?.silent) status.textContent = `Loading 3D resources ${value.completedResources}/${value.totalResources}…`; },
     }, signal);
     for (const partName of hiddenParts) activeView.setPartVisibility(partName, false);
     activeView.setCameraView(element<HTMLSelectElement>('camera').value as CameraView);
+    if (deformationScale === 0) activeView.captureUndeformedSnapshot();
     showSelection();
   }
-  view.setScalarLegend({ type: 'prepomax.scalar-legend.updated-v1', visible: displayingField && element<HTMLInputElement>('scalar-colors').checked,
+  const viewSettings = state.postProcessing?.viewSettings;
+  if (viewSettings && displayingField) {
+    view.setColorMap(viewSettings.colorMap);
+    view.setCustomScalarRange(!viewSettings.legendAuto && viewSettings.legendMin !== null && viewSettings.legendMax !== null
+      ? [viewSettings.legendMin, viewSettings.legendMax] : null);
+    view.setContoursVisible(viewSettings.plotMode === 'ColorContours' && element<HTMLInputElement>('scalar-colors').checked);
+    view.setUndeformedOverlay(viewSettings.showUndeformedOverlay);
+  }
+  view.setScalarLegend({ type: 'prepomax.scalar-legend.updated-v1', visible: displayingField && element<HTMLInputElement>('scalar-colors').checked && (viewSettings?.plotMode ?? 'ColorContours') === 'ColorContours',
     fieldName: manifest.field.name, componentName: manifest.field.component, unit: manifest.field.units,
-    complexComponent: '', minMaxType: 'Automatic', numberFormat: 'G4', drawBackground: true, drawBorder: false,
-    minimum: manifest.field.displayedRange[0], maximum: manifest.field.displayedRange[1],
+    complexComponent: state.postProcessing?.complex?.hasComplex ? state.postProcessing.complex.activeType : '',
+    minMaxType: viewSettings && !viewSettings.legendAuto ? 'Custom range' : 'Automatic', numberFormat: 'G4', drawBackground: true, drawBorder: false,
+    minimum: viewSettings && !viewSettings.legendAuto && viewSettings.legendMin !== null ? viewSettings.legendMin : manifest.field.displayedRange[0],
+    maximum: viewSettings && !viewSettings.legendAuto && viewSettings.legendMax !== null ? viewSettings.legendMax : manifest.field.displayedRange[1],
     colors: [[.23, .30, .75], [.55, .69, .99], [.86, .86, .86], [.96, .6, .48], [.71, .02, .15]],
   });
   element<HTMLButtonElement>('fit').disabled = false; element<HTMLSelectElement>('camera').disabled = false;
@@ -2350,14 +2409,98 @@ async function displayScene(): Promise<void> {
   syncPartVisibilityRows();
   element('scene-counts').textContent = `${scene.points.toLocaleString()} points · ${scene.triangles.toLocaleString()} triangles`;
   element('field-summary').textContent = field !== null ? `Range ${manifest.field.displayedRange.map(value => value.toPrecision(5)).join(' to ')} ${manifest.field.units}` : 'Undeformed mesh geometry';
-  if (field !== null) void refreshFieldSummary(field);
-  else element('field-probe-card').hidden = true;
-  status.textContent = field !== null ? 'Result field displayed.' : 'Mesh geometry displayed.';
+  if (field !== null) await refreshFieldSummary(field);
+  else {
+    lastFieldSummary = null;
+    element('field-probe-card').hidden = true;
+    await advancedPost?.syncSceneOverlays();
+  }
+  if (!override?.silent) status.textContent = field !== null ? 'Result field displayed.' : 'Mesh geometry displayed.';
   displayedManifest = manifest;
   displayedSceneKey = sceneKey;
 }
 
-(window as unknown as { __workspaceDiagnostics?: () => unknown }).__workspaceDiagnostics = () => ({
+element('webgl-recover-btn').onclick = () => void run(async () => {
+  element('web-error').hidden = true;
+  view?.delete();
+  view = null;
+  viewport.replaceChildren();
+  displayedSceneKey = '';
+  displayedManifest = null;
+  await displayScene();
+  await advancedPost?.syncSceneOverlays();
+  element('webgl-recovery-banner').hidden = true;
+  status.textContent = '3D viewport restored cleanly.';
+});
+
+advancedPost = createAdvancedPostController(element('m09-advanced-post-root'), {
+  api,
+  run,
+  refresh,
+  displayScene,
+  openHistorySeries,
+  setStatus: (msg) => { status.textContent = msg; },
+  getState: () => ({
+    hasProject: state.hasProject,
+    readOnly: Boolean(state.readOnly),
+    revision: state.revision,
+    fields: state.fields ?? [],
+    resultSets: state.resultSets ?? [],
+    postProcessing: state.postProcessing ?? null,
+    coordinateSystems: state.coordinateSystems ?? [],
+    nodeSets: state.nodeSets ?? [],
+    elementSets: state.elementSets ?? [],
+    surfaces: state.surfaces ?? [],
+    parts: state.parts ?? [],
+  }),
+  getSelectedFieldIndex: () => fieldSelect.value === '' ? null : Number(fieldSelect.value),
+  setSelectedFieldIndex: (index) => { fieldSelect.value = String(index); },
+  getDeformationScale: () => Number(element<HTMLInputElement>('deformation').value) || 0,
+  setDeformationScale: (scale) => { element<HTMLInputElement>('deformation').value = String(scale); },
+  getLastSummary: () => lastFieldSummary,
+  getLastProbe: () => lastNodeProbe,
+  getHistoryCatalog: () => lastHistoryCatalog,
+  refreshHistories: refreshHistoryCatalog,
+  getSceneBounds: () => view?.getSceneBounds() ?? null,
+  applyViewPresentation: (settings, summary, complex) => {
+    if (!view) return;
+    view.setColorMap(settings.colorMap);
+    view.setCustomScalarRange(!settings.legendAuto && settings.legendMin !== null && settings.legendMax !== null
+      ? [settings.legendMin, settings.legendMax] : null);
+    const contoursOn = settings.plotMode === 'ColorContours' && element<HTMLInputElement>('scalar-colors').checked;
+    view.setContoursVisible(contoursOn);
+    view.setUndeformedOverlay(settings.showUndeformedOverlay);
+    if (displayingField && summary) {
+      const legend = buildScalarLegendState(summary, settings, complex);
+      view.setScalarLegend({ ...legend, visible: contoursOn });
+    }
+  },
+  applySectionPlane: (point, normal) => {
+    if (!view) return;
+    if (point && normal) view.setSectionView(point, normal);
+    else view.removeSectionView();
+  },
+  applyExplodedOffsets: async (offsets, animate) => {
+    if (!view) return;
+    await view.setExplodedViewPreview(offsets, animate, animate ? 250 : 0);
+  },
+  clearExplodedOffsets: () => {
+    view?.cancelExplodedViewPreview();
+    view?.render();
+  },
+  applyTransformations: (matrices, visible) => {
+    view?.setTransformations(matrices, visible);
+  },
+  applyAnnotations: (annotations) => {
+    view?.setAnnotations(annotations);
+  },
+  capturePng: async (transparent, magnification) => {
+    if (!view) throw new Error('Open a project before capturing the viewport.');
+    return await view.capturePng({ transparent, magnification });
+  },
+});
+
+(window as unknown as { __workspaceDiagnostics?: () => unknown; __captureViewportPng?: (transparent: boolean, mag: number) => Promise<{ width: number; height: number; transparent: boolean; headerHex: string }> }).__workspaceDiagnostics = () => ({
   renderer: view?.getDiagnostics() ?? null,
   partVisibility: view?.getPartVisibility() ?? {},
   navMode: navController.mode,
@@ -2365,7 +2508,20 @@ async function displayScene(): Promise<void> {
   boxZoomActive,
   parallelProjection,
   hiddenParts: [...hiddenParts],
+  sectionView: view?.getSectionViewState() ?? null,
+  explodedOffsets: view?.getExplodedOffsets() ?? {},
+  transformations: view?.getTransformationDiagnostics() ?? null,
+  colorMap: view?.getColorMapName() ?? '',
+  animation: advancedPost?.getAnimationDiagnostics() ?? null,
+  contextLost: view?.isContextLost() ?? false,
 });
+(window as unknown as { __captureViewportPng?: (transparent: boolean, mag: number) => Promise<{ width: number; height: number; transparent: boolean; headerHex: string }> }).__captureViewportPng = async (transparent: boolean, mag: number) => {
+  if (!view) throw new Error('No active view.');
+  const cap = await view.capturePng({ transparent, magnification: mag });
+  const buf = new Uint8Array(await cap.blob.slice(0, 26).arrayBuffer());
+  const headerHex = Array.from(buf).map(b => b.toString(16).padStart(2, '0')).join('');
+  return { width: cap.width, height: cap.height, transparent: cap.transparent, headerHex };
+};
 
 optimizeController = createOptimizeWorkspaceController(element('optimize-root'), {
   api,

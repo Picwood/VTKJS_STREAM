@@ -9,14 +9,15 @@ namespace PrePoMax.Persistence;
 public sealed record AnalysisSnapshot(string Name, byte[] Input, byte[]? Frd = null, byte[]? Dat = null,
     byte[]? ModelMetadata = null, byte[]? ModelMesh = null, byte[]? BinaryResults = null,
     byte[]? GeometrySource = null, string? GeometryFileName = null, byte[]? GeometryTopology = null,
-    byte[]? MaterialIdentities = null, byte[]? SectionIdentities = null, byte[]? NodeSetIdentities = null, byte[]? ElementSetIdentities = null, byte[]? SurfaceIdentities = null);
+    byte[]? MaterialIdentities = null, byte[]? SectionIdentities = null, byte[]? NodeSetIdentities = null, byte[]? ElementSetIdentities = null, byte[]? SurfaceIdentities = null,
+    byte[]? PostProcessing = null);
 public sealed record AnalysisArchiveInfo(string Name, int Version, string[] Payloads);
 
 public static class AnalysisArchive
 {
     public const long MaxPayloadBytes = 1536L * 1024 * 1024;
     private const string Format = "prepomax-analysis-snapshot";
-    private static readonly string[] PayloadNames = ["analysis.inp", "results.frd", "history.dat", "model.json", "model.mesh", "results.bin", "geometry.source", "geometry.topology.json", "material-identities.json", "section-identities.json", "nodeset-identities.json", "elementset-identities.json", "surface-identities.json"];
+    private static readonly string[] PayloadNames = ["analysis.inp", "results.frd", "history.dat", "model.json", "model.mesh", "results.bin", "geometry.source", "geometry.topology.json", "material-identities.json", "section-identities.json", "nodeset-identities.json", "elementset-identities.json", "surface-identities.json", "postprocess.json"];
     private sealed record Payload(string Name, long Length, string Sha256);
     private sealed record Manifest(string Format, int Version, string Name, Payload[] Payloads, string? GeometryFileName = null);
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -63,8 +64,10 @@ public static class AnalysisArchive
             throw new InvalidDataException("Element-set identities require bounded node-set identities.");
         if (snapshot.SurfaceIdentities != null && (snapshot.ElementSetIdentities == null || snapshot.SurfaceIdentities.Length > ProjectSurfaceIdentities.MaximumBytes))
             throw new InvalidDataException("Surface identities require bounded element-set identities.");
+        if (snapshot.PostProcessing != null && (snapshot.SurfaceIdentities == null || snapshot.PostProcessing.Length > PostProcessingState.MaximumBytes))
+            throw new InvalidDataException("Post-processing state requires bounded surface identities.");
         var values = new[] { snapshot.Input, snapshot.Frd, snapshot.Dat, snapshot.ModelMetadata, snapshot.ModelMesh,
-            snapshot.BinaryResults, snapshot.GeometrySource, snapshot.GeometryTopology, snapshot.MaterialIdentities, snapshot.SectionIdentities, snapshot.NodeSetIdentities, snapshot.ElementSetIdentities, snapshot.SurfaceIdentities };
+            snapshot.BinaryResults, snapshot.GeometrySource, snapshot.GeometryTopology, snapshot.MaterialIdentities, snapshot.SectionIdentities, snapshot.NodeSetIdentities, snapshot.ElementSetIdentities, snapshot.SurfaceIdentities, snapshot.PostProcessing };
         long total = 0;
         for (int i = 0; i < values.Length; i++)
         {
@@ -74,10 +77,11 @@ public static class AnalysisArchive
             values[i] = bytes.ToArray();
         }
         if (values[7] != null) CadTopologyCodec.Deserialize(values[7]!, values[6]!);
+        if (values[13] != null) PostProcessingState.Deserialize(values[13]!);
         var payloads = values.Select((bytes, i) => bytes == null ? null :
             new Payload(PayloadNames[i], bytes.LongLength, Convert.ToHexString(SHA256.HashData(bytes))))
             .OfType<Payload>().ToArray();
-        var manifest = new Manifest(Format, snapshot.SurfaceIdentities != null ? 11 : snapshot.ElementSetIdentities != null ? 10 : snapshot.NodeSetIdentities != null ? 9 : snapshot.SectionIdentities != null ? 8 : snapshot.MaterialIdentities != null ? 7 : snapshot.GeometryTopology != null ? 6 : snapshot.GeometrySource != null ? 5 : snapshot.BinaryResults != null ? 4 :
+        var manifest = new Manifest(Format, snapshot.PostProcessing != null ? 12 : snapshot.SurfaceIdentities != null ? 11 : snapshot.ElementSetIdentities != null ? 10 : snapshot.NodeSetIdentities != null ? 9 : snapshot.SectionIdentities != null ? 8 : snapshot.MaterialIdentities != null ? 7 : snapshot.GeometryTopology != null ? 6 : snapshot.GeometrySource != null ? 5 : snapshot.BinaryResults != null ? 4 :
             snapshot.ModelMesh != null ? 3 : snapshot.ModelMetadata != null ? 2 : 1, snapshot.Name, payloads,
             snapshot.GeometryFileName);
         string destination = Path.GetFullPath(path);
@@ -127,10 +131,12 @@ public static class AnalysisArchive
         if (binaryResults != null) ResultPayload.Read(binaryResults);
         byte[]? geometryTopology = data.GetValueOrDefault("geometry.topology.json");
         if (geometryTopology != null) CadTopologyCodec.Deserialize(geometryTopology, data["geometry.source"]);
+        byte[]? postProcessing = data.GetValueOrDefault("postprocess.json");
+        if (postProcessing != null) PostProcessingState.Deserialize(postProcessing);
         return new AnalysisSnapshot(manifest.Name, data["analysis.inp"], data.GetValueOrDefault("results.frd"),
             data.GetValueOrDefault("history.dat"), data.GetValueOrDefault("model.json"), data.GetValueOrDefault("model.mesh"),
             binaryResults, data.GetValueOrDefault("geometry.source"), manifest.GeometryFileName, geometryTopology,
-            data.GetValueOrDefault("material-identities.json"), data.GetValueOrDefault("section-identities.json"), data.GetValueOrDefault("nodeset-identities.json"), data.GetValueOrDefault("elementset-identities.json"), data.GetValueOrDefault("surface-identities.json"));
+            data.GetValueOrDefault("material-identities.json"), data.GetValueOrDefault("section-identities.json"), data.GetValueOrDefault("nodeset-identities.json"), data.GetValueOrDefault("elementset-identities.json"), data.GetValueOrDefault("surface-identities.json"), postProcessing);
     }
 
     public static AnalysisArchiveInfo Describe(string path)
@@ -208,7 +214,7 @@ public static class AnalysisArchive
                 ?? throw new InvalidDataException("Empty manifest.");
         }
         catch (JsonException ex) { throw new InvalidDataException("Invalid manifest.", ex); }
-        if (manifest.Format != Format || manifest.Version is < 1 or > 11) throw new InvalidDataException("Unsupported archive format/version.");
+        if (manifest.Format != Format || manifest.Version is < 1 or > 12) throw new InvalidDataException("Unsupported archive format/version.");
         if (string.IsNullOrWhiteSpace(manifest.Name) || manifest.Name.Length > 1024 || manifest.Payloads == null)
             throw new InvalidDataException("Missing analysis metadata.");
         bool legacyShape = manifest.Version < 5 && !entries.ContainsKey("geometry.topology.json") &&
@@ -219,18 +225,20 @@ public static class AnalysisArchive
         bool geometryShape = manifest.Version is 5 or 6 &&
             (manifest.Version == 6) == entries.ContainsKey("geometry.topology.json") && entries.ContainsKey("model.json") &&
             entries.ContainsKey("geometry.source") && manifest.GeometryFileName != null;
-        bool identityShape = manifest.Version is >= 7 and <= 11 && entries.ContainsKey("material-identities.json") && entries.ContainsKey("model.json") &&
+        bool identityShape = manifest.Version is >= 7 and <= 12 && entries.ContainsKey("material-identities.json") && entries.ContainsKey("model.json") &&
             (manifest.Version >= 8) == entries.ContainsKey("section-identities.json") &&
             (manifest.Version >= 9) == entries.ContainsKey("nodeset-identities.json") &&
             (manifest.Version >= 10) == entries.ContainsKey("elementset-identities.json") &&
-            (manifest.Version == 11) == entries.ContainsKey("surface-identities.json") &&
+            (manifest.Version >= 11) == entries.ContainsKey("surface-identities.json") &&
+            (manifest.Version == 12) == entries.ContainsKey("postprocess.json") &&
             entries.ContainsKey("geometry.source") == (manifest.GeometryFileName != null) &&
             (!entries.ContainsKey("geometry.topology.json") || entries.ContainsKey("geometry.source"));
         if (manifest.Version < 7 && entries.ContainsKey("material-identities.json") ||
             manifest.Version < 8 && entries.ContainsKey("section-identities.json") ||
             manifest.Version < 9 && entries.ContainsKey("nodeset-identities.json") ||
             manifest.Version < 10 && entries.ContainsKey("elementset-identities.json") ||
-            manifest.Version < 11 && entries.ContainsKey("surface-identities.json") || !legacyShape && !geometryShape && !identityShape)
+            manifest.Version < 11 && entries.ContainsKey("surface-identities.json") ||
+            manifest.Version < 12 && entries.ContainsKey("postprocess.json") || !legacyShape && !geometryShape && !identityShape)
             throw new InvalidDataException("Model metadata does not match archive version.");
         if (manifest.GeometryFileName != null) ValidateGeometryFileName(manifest.GeometryFileName);
         return manifest;
@@ -260,6 +268,8 @@ public static class AnalysisArchive
             throw new InvalidDataException("Element-set identity payload exceeds size limit.");
         if (payload.Name == "surface-identities.json" && payload.Length > ProjectSurfaceIdentities.MaximumBytes)
             throw new InvalidDataException("Surface identity payload exceeds size limit.");
+        if (payload.Name == "postprocess.json" && payload.Length > PostProcessingState.MaximumBytes)
+            throw new InvalidDataException("Post-processing state payload exceeds size limit.");
         if (payload.Length > MaxPayloadBytes - total) throw new InvalidDataException("Archive exceeds payload limit.");
         total += payload.Length;
         return entry;

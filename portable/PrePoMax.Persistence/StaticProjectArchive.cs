@@ -12,7 +12,8 @@ public sealed record ReopenedStaticProject(FeModel Model, byte[]? Frd, byte[]? D
                                            ProjectSectionIdentity[] SectionIdentities,
                                            ProjectNodeSetIdentity[] NodeSetIdentities,
                                            ProjectElementSetIdentity[] ElementSetIdentities,
-                                           ProjectSurfaceIdentity[] SurfaceIdentities);
+                                           ProjectSurfaceIdentity[] SurfaceIdentities,
+                                           PostProcessingState? PostProcessing = null);
 
 public static class StaticProjectArchive
 {
@@ -23,7 +24,8 @@ public static class StaticProjectArchive
             ProjectSectionIdentities.Reconcile(project.Model, project.SectionIdentities),
             ProjectNodeSetIdentities.Reconcile(project.Model, project.NodeSetIdentities),
             ProjectElementSetIdentities.Reconcile(project.Model, project.ElementSetIdentities),
-            ProjectSurfaceIdentities.Reconcile(project.Model, project.SurfaceIdentities));
+            ProjectSurfaceIdentities.Reconcile(project.Model, project.SurfaceIdentities),
+            project.PostProcessing);
 
     /// <summary>Save a model. New models get new IDs; callers resaving an opened project should
     /// use the project overload or supply its identity map explicitly.</summary>
@@ -32,7 +34,8 @@ public static class StaticProjectArchive
                             ProjectMaterialIdentity[]? materialIdentities = null,
                             ProjectSectionIdentity[]? sectionIdentities = null,
                             ProjectNodeSetIdentity[]? nodeSetIdentities = null,
-                            ProjectElementSetIdentity[]? elementSetIdentities = null, ProjectSurfaceIdentity[]? surfaceIdentities = null)
+                            ProjectElementSetIdentity[]? elementSetIdentities = null, ProjectSurfaceIdentity[]? surfaceIdentities = null,
+                            PostProcessingState? postProcessing = null)
     {
         CadFaceSizingBinding.Validate(model, geometrySource);
         var archive = StaticModelMetadata.SerializeArchive(model);
@@ -41,10 +44,11 @@ public static class StaticProjectArchive
         byte[] nodeSets = ProjectNodeSetIdentities.Serialize(nodeSetIdentities ?? ProjectNodeSetIdentities.Reconcile(model, []), model);
         byte[] elementSets = ProjectElementSetIdentities.Serialize(elementSetIdentities ?? ProjectElementSetIdentities.Reconcile(model, []), model);
         byte[] surfaces = ProjectSurfaceIdentities.Serialize(surfaceIdentities ?? ProjectSurfaceIdentities.Reconcile(model, []), model);
+        byte[]? postBytes = postProcessing is { IsDefault: false } ? PostProcessingState.Serialize(postProcessing) : null;
         byte[] input = Encoding.UTF8.GetBytes(StaticModelMetadata.ExportInput(model));
         AnalysisArchive.Save(path, new AnalysisSnapshot(model.Name, input, frd, dat, archive.Metadata, archive.Mesh,
             binaryResults, geometrySource?.Data, geometrySource?.FileName,
-            geometrySource?.Topology is { } topology ? CadTopologyCodec.Serialize(topology, geometrySource.Data) : null, identities, sections, nodeSets, elementSets, surfaces));
+            geometrySource?.Topology is { } topology ? CadTopologyCodec.Serialize(topology, geometrySource.Data) : null, identities, sections, nodeSets, elementSets, surfaces, postBytes));
     }
 
     public static ReopenedStaticProject Open(string path)
@@ -75,7 +79,8 @@ public static class StaticProjectArchive
         var surfaces = snapshot.SurfaceIdentities == null
             ? ProjectSurfaceIdentities.FromLegacy(snapshot.ModelMetadata, snapshot.ModelMesh, model)
             : ProjectSurfaceIdentities.Deserialize(snapshot.SurfaceIdentities, model);
-        return new ReopenedStaticProject(model, snapshot.Frd, snapshot.Dat, snapshot.BinaryResults, geometry, identities, sections, nodeSets, elementSets, surfaces);
+        var postProcessing = snapshot.PostProcessing == null ? null : PostProcessingState.Deserialize(snapshot.PostProcessing);
+        return new ReopenedStaticProject(model, snapshot.Frd, snapshot.Dat, snapshot.BinaryResults, geometry, identities, sections, nodeSets, elementSets, surfaces, postProcessing);
     }
 
     /// <summary>Validates the full archive while retaining only payloads required for geometry publication.</summary>

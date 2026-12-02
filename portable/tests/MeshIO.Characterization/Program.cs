@@ -324,6 +324,7 @@ try
         M03M04Checks.Run(Check);
         await M07GeometryMeshingChecks.Run(Check);
         await M08AnalysisTypesChecks.Run(Check);
+        M09AdvancedPostChecks.Run(Check);
         VertexMorphOptimizationChecks.Run(Check);
         ProjectMaterialIdentityChecks.Run(Check);
         ProjectMaterialLifecycleChecks.Run(Check);

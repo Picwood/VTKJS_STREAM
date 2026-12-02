@@ -389,6 +389,30 @@ dynamic/harmonic step families remain open before `M08` can move to `passed`.
 **Gate:** M09-T01–T03. Compare every numeric output and missing-value mask before
 visual comparisons. Display normalization must never alter physical values.
 
+**Implementation update 2026-12-01 (`in_progress`):** Core fixes (`FeResults.cs`
+`Filter2` bug, `AllElements` limit + `NaN` missing masks, constant equations;
+`MyNCalc.cs` headless initialization), versioned persistence
+(`PostProcessingState.cs`, optional PMA v12 `postprocess.json` keeping plain
+archives at v11, durable `ResultSets` + `postprocess.json` in
+`DurableProjectStore.cs`), portable post-processing engine
+(`ProjectAdvancedPostProcessing.cs` with derived Equation/Limit/Envelope/CS
+Transform fields, `Filter1`/`Filter2`, complex harmonic modes, all 7 derived
+history families, history command journal replay, Householder/Linear/Rodrigues
+transformations, PrePoMax-bounded exploded view, and scale-independent
+annotations), web host APIs (`/api/workspace/results/{postprocess,sets,complex,
+derived-fields,field-export,derived-histories,history-journal,annotations,
+transformations,view-settings,exploded-view}`), and browser VTK.js UI
+(`vtkSceneView.ts`, `advancedPostEditor.ts`, `resultsHistory.ts`) are
+implemented and verified across `.NET` (`4,704` checks under `en-US` & `it-IT`,
+`4,632` CI-safe without external tools, `358` `CaeResults` checks), Vitest
+(`149/149`), live HTTP + CalculiX (`25/25` checks including multi-owner
+isolation and server restart durability), and Chromium WebGL2 Playwright
+(`m09-advanced-post.spec.mts` + M05/M06/M08 regressions, including 1×/2× RGBA
+PNG capture and `WEBGL_lose_context` recovery) (`docs/M09_ADVANCED_POST_PROCESSING.md`,
+`docs/evidence/M09-advanced-post-2026-12-01/`). Desktop-oracle differential runs
+against native PrePoMax Python test scripts, affine-fit histories, and
+section-cut solid cap geometry remain open before `M09` can move to `passed`.
+
 ### M10 — Composite workflows
 
 1. Port composite section/layer/symmetry/parameter and material orientation

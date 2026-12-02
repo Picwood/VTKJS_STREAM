@@ -7,6 +7,9 @@ export interface HistorySeriesSummary {
   samples: number;
   minimumTime: number | null;
   maximumTime: number | null;
+  isDerived?: boolean;
+  xAxisLabel?: string;
+  xAxisUnit?: string;
 }
 
 export interface HistoryResultCatalog {
@@ -20,11 +23,14 @@ export interface HistoryResultTable {
   component: string;
   columns: string[];
   rows: Array<Array<number | string | null>>;
+  xAxisLabel?: string;
+  xAxisUnit?: string;
 }
 
 export interface FieldSummaryResponse {
   field: { name: string; component: string; step: number; increment: number; time: number };
   valueCount: number;
+  missingCount?: number;
   units: string;
   minimum: number;
   minimumNodeId: number;
@@ -128,10 +134,13 @@ export function renderHistoryChart(container: HTMLElement, table: HistoryResultT
   }
   addEl('text', { x: padL - 6, y: padT + 8, 'text-anchor': 'end', fill: '#5b6f86', 'font-size': 9 }, formatMetric(maxY));
   addEl('text', { x: padL - 6, y: padT + plotH, 'text-anchor': 'end', fill: '#5b6f86', 'font-size': 9 }, formatMetric(minY));
-  addEl('text', { x: padL, y: height - 8, 'text-anchor': 'start', fill: '#5b6f86', 'font-size': 9 }, `t=${formatMetric(minX)}`);
-  addEl('text', { x: padL + plotW, y: height - 8, 'text-anchor': 'end', fill: '#5b6f86', 'font-size': 9 }, `t=${formatMetric(maxX)}`);
+  const xLabel = table.xAxisLabel && table.xAxisLabel !== 'Time' ? table.xAxisLabel : 'time';
+  const xUnitStr = table.xAxisUnit && table.xAxisUnit !== '/' ? ` (${table.xAxisUnit})` : '';
+  const xPrefix = xLabel === 'time' ? 't=' : `${xLabel}=`;
+  addEl('text', { x: padL, y: height - 8, 'text-anchor': 'start', fill: '#5b6f86', 'font-size': 9 }, `${xPrefix}${formatMetric(minX)}`);
+  addEl('text', { x: padL + plotW, y: height - 8, 'text-anchor': 'end', fill: '#5b6f86', 'font-size': 9 }, `${xPrefix}${formatMetric(maxX)}`);
   addEl('text', { x: padL + plotW / 2, y: height - 8, 'text-anchor': 'middle', fill: '#7a8ca2', 'font-size': 9 },
-    `${table.component}${unit ? ` (${unit})` : ''} vs time`);
+    `${table.component}${unit && unit !== '/' ? ` (${unit})` : ''} vs ${xLabel}${xUnitStr}`);
 
   const maxPlotted = Math.min(seriesCount, 12);
   for (let c = 0; c < maxPlotted; c++) {

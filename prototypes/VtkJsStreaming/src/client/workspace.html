@@ -67,9 +67,10 @@
             <div id="probe-result" class="probe-result"></div>
           </div>
           <div id="history-catalog-box" class="history-box" hidden>
-            <div class="history-box-title"><span class="btn-symbol" data-static-symbol="history-output" aria-hidden="true"></span><span>History results (DAT)</span></div>
+            <div class="history-box-title"><span class="btn-symbol" data-static-symbol="history-output" aria-hidden="true"></span><span>History results (DAT & derived)</span></div>
             <div id="history-series-list" class="history-series-list"></div>
           </div>
+          <div id="m09-advanced-post-root" class="m09-advanced-post" hidden></div>
         </section>
         <section id="optimize-panel" hidden>
           <div class="panel-label">OPTIMIZE · VERTEX MORPHING</div>
@@ -80,6 +81,7 @@
       <section class="view-panel" aria-label="Model viewport">
         <div class="view-toolbar"><button id="fit" disabled>Fit model</button><label>View <select id="camera" disabled><option value="isometric">Isometric</option><option value="front">Front</option><option value="back">Back</option><option value="left">Left</option><option value="right">Right</option><option value="top">Top</option><option value="bottom">Bottom</option></select></label><button id="projection-toggle" type="button" class="toolbar-toggle active" aria-pressed="true" title="Toggle Orthographic / Perspective projection" disabled>Ortho</button><button id="box-zoom-toggle" type="button" class="toolbar-toggle" aria-pressed="false" title="Drag a box in the viewport to zoom" disabled>Box zoom</button><label>Nav <select id="nav-mode" title="Viewport mouse navigation mode"><option value="trackball">Standard</option><option value="prepomax">PrePoMax</option></select></label><label><input id="scalar-colors" type="checkbox" checked /> Scalar colors</label><label><input id="mesh-edges" type="checkbox" checked /> Mesh edges</label><span id="scene-counts"></span></div>
         <div id="web-viewport"><div id="empty-state"><div class="empty-card"><span class="empty-mark symbol-badge symbol-badge-lg" data-static-symbol="field-output" aria-hidden="true"></span><h1>A workspace for your analysis.</h1><p>Prepare your model here. Run your solver externally.<br />Bring the results back to inspect them in 3D.</p><button id="empty-open" class="primary">Open a project, CAD or mesh</button><small>PMA projects · CAD (STEP / IGES / BREP / STL) · CalculiX / Abaqus INP · FRD · Medit · Gmsh 2.2</small></div></div></div>
+        <div id="webgl-recovery-banner" class="webgl-recovery-banner" role="status" hidden><span>WebGL context was lost — your model and results are preserved.</span><button id="webgl-recover-btn" type="button" class="primary">Restore 3D view</button></div>
         <aside id="editor-drawer" class="editor-drawer" hidden aria-label="Object editor">
           <div id="editor-header" class="editor-header">
             <span id="editor-symbol" class="symbol-badge symbol-badge-md" aria-hidden="true"></span>

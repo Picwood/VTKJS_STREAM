@@ -2,7 +2,7 @@
 
 Generated from [parity/plan.json](parity/plan.json), updated 2026-11-26. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
 
-**53 acceptance cases** (26 in_progress, 4 passed, 23 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
+**53 acceptance cases** (29 in_progress, 4 passed, 20 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
 
 Implementation order, release gates, comparison rules, numerical thresholds and evidence requirements are in the [roadmap](PREPOMAC_IMPLEMENTATION_ROADMAP.md). Cases with `web_only` reference mode cover online behavior absent from desktop Prepomac. `mixed` cases retain desktop semantics and add an explicitly adapted hosted/native boundary.
 
@@ -610,11 +610,11 @@ Evidence: [REPORT.md](evidence/M08-analysis-solvers-2026-11-30/REPORT.md), [summ
 
 ## M09 — Advanced results, histories and presentation
 
-Milestone prerequisites: M06. Status: **planned**.
+Milestone prerequisites: M06. Status: **in_progress**.
 
 ### M09-T01 — Derived fields, complex results, filters and transforms
 
-Status: **planned**. Policy: `field-numerical-visual`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `field-numerical-visual`. Reference mode: `desktop`.
 
 References: [Test_Result_Field_Outputs.py](../../../../APIs/Python/Test_Scripts/Test_Result_Field_Outputs.py), [Test_Result_Regions_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Result_Regions_Coverage.py), [Test_Result_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Result_Coverage.py).
 
@@ -624,11 +624,15 @@ Fixtures: Fixed real/complex result artifacts; equations, limits, envelopes, fil
 2. Compare transforms against identical local axes/reference points and preserve physical tensor/vector meaning.
 3. Verify clone/rename/delete/export/persistence and source result immutability.
 
-Evidence: none recorded.
+Implemented derived field outputs (Equation including constant expressions, Limit with AllElements/Parts/ElementSets & NaN missing-value masks, Envelope MAX/MIN/AVERAGE, Vector & Tensor Coordinate System Transforms preserving von Mises/trace invariants), Filter1 & Filter2 (fixed FeResults Filter2 bug), complex harmonic modes (Real/Imaginary/Magnitude/Phase/RealAtAngle/Max/Min hiding internal helpers), full CRUD lifecycle guards, CSV export preserving NaN, byte-for-byte FRD immutability, and PMA v12 / durable postprocess.json persistence. Verified across MeshIO.Characterization (4,704 checks en-US & it-IT, 4,632 CI-safe), live HTTP + CalculiX (test-m09-advanced-post.py), and Chromium WebGL2 (m09-advanced-post.spec.mts). Desktop-oracle differential runs remain open.
+
+Implementation: [M09_ADVANCED_POST_PROCESSING.md](M09_ADVANCED_POST_PROCESSING.md), [MyNCalc.cs](../CaeGlobals/NCalc/MyNCalc.cs), [ResultFieldOutputLimit.cs](../CaeResults/FieldOutput/ResultFieldOutputLimit.cs), [FeResults.cs](../CaeResults/FeResults.cs), [PostProcessingState.cs](../portable/PrePoMax.Persistence/PostProcessingState.cs), [AnalysisArchive.cs](../portable/PrePoMax.Persistence/AnalysisArchive.cs), [StaticProjectArchive.cs](../portable/PrePoMax.Persistence/StaticProjectArchive.cs), [ProjectAdvancedPostProcessing.cs](../portable/PrePoMax.Application/ProjectAdvancedPostProcessing.cs), [ProjectResults.cs](../portable/PrePoMax.Application/ProjectResults.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [M09AdvancedPostChecks.cs](../portable/tests/MeshIO.Characterization/M09AdvancedPostChecks.cs), [advancedPostEditor.ts](../prototypes/VtkJsStreaming/src/client/src/advancedPostEditor.ts), [m09-advanced-post.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m09-advanced-post.spec.mts), [test-m09-advanced-post.py](../scripts/test-m09-advanced-post.py).
+
+Evidence: [REPORT.md](evidence/M09-advanced-post-2026-12-01/REPORT.md), [summary.json](evidence/M09-advanced-post-2026-12-01/summary.json).
 
 ### M09-T02 — Derived histories and history command recording
 
-Status: **planned**. Policy: `field-numerical-visual`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `field-numerical-visual`. Reference mode: `desktop`.
 
 References: [Test_Result_History_Outputs.py](../../../../APIs/Python/Test_Scripts/Test_Result_History_Outputs.py), [Test_Record_And_Run_History_Output.py](../../../../APIs/Python/Test_Scripts/Test_Record_And_Run_History_Output.py).
 
@@ -638,11 +642,15 @@ Fixtures: From-field/equation/integration/merged/extracted/XY/table histories wi
 2. Generated plot data and derived-history dependencies survive edit/reopen; graph display does not replace numeric assertions.
 3. Recorded history operations replay with the same input/result associations.
 
-Evidence: none recorded.
+Implemented all 7 PrePoMax derived history families (from_field, from_equation, from_integration Volume/Surface/Line x Geometry/Field/FieldByGeometry, from_merged_histories with linear interpolation on mismatched time axes, from_extracted_entry, xy with custom X-axis label/unit & multi-entry refusal, from_table), Filter1/Filter2 (Minimum/Maximum/Sum/Average on Row/Column/Rows/Columns), CSV/TSV export, custom X-axis SVG chart rendering, and history command journal recording + atomic replay across result sets & restarts. Verified in MeshIO.Characterization, live HTTP + CalculiX, and Chromium WebGL2. Desktop-oracle differential runs and affine-fit history variant remain open.
+
+Implementation: [M09_ADVANCED_POST_PROCESSING.md](M09_ADVANCED_POST_PROCESSING.md), [PostProcessingState.cs](../portable/PrePoMax.Persistence/PostProcessingState.cs), [ProjectAdvancedPostProcessing.cs](../portable/PrePoMax.Application/ProjectAdvancedPostProcessing.cs), [ProjectHistoryResults.cs](../portable/PrePoMax.Application/ProjectHistoryResults.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [M09AdvancedPostChecks.cs](../portable/tests/MeshIO.Characterization/M09AdvancedPostChecks.cs), [resultsHistory.ts](../prototypes/VtkJsStreaming/src/client/src/resultsHistory.ts), [advancedPostEditor.ts](../prototypes/VtkJsStreaming/src/client/src/advancedPostEditor.ts), [m09-advanced-post.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m09-advanced-post.spec.mts), [test-m09-advanced-post.py](../scripts/test-m09-advanced-post.py).
+
+Evidence: [REPORT.md](evidence/M09-advanced-post-2026-12-01/REPORT.md), [summary.json](evidence/M09-advanced-post-2026-12-01/summary.json).
 
 ### M09-T03 — Result lifecycle, view modes, annotations and animation
 
-Status: **planned**. Policy: `geometry-visual`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `geometry-visual`. Reference mode: `desktop`.
 
 References: [Test_Api_View_Results.py](../../../../APIs/Python/Test_Scripts/Test_Api_View_Results.py), [Test_Api_View_Exploded.py](../../../../APIs/Python/Test_Scripts/Test_Api_View_Exploded.py), [Test_Result_Coverage.py](../../../../APIs/Python/Test_Scripts/Test_Result_Coverage.py), [Test_Api_Topology.py](../../../../APIs/Python/Test_Scripts/Test_Api_Topology.py).
 
@@ -652,7 +660,11 @@ Fixtures: Multiple results/frames, exploded/section views, known queries and ann
 2. Probes/extrema/annotations report physical values and units at the correct source IDs, independently of visual scale.
 3. Verify animation frame sequence/timing state, clipping/explode/transforms, capture and reconnect/context-loss recovery.
 
-Evidence: none recorded.
+Implemented durable multi-result sets (add/activate/rename/delete without mutating model revision or selection IDs, cross-owner 404 isolation, restart survival), 3 view modes & 5 color maps (CoolToWarm/Rainbow/Viridis/Plasma/Grayscale), display-only custom legend clamping preserving physical probe/annotation values, undeformed wireframe ghost overlay, interactive section cut plane, PrePoMax-bounded exploded view with refusal validation, exact 4x4 Symmetry/LinearPattern/CircularPattern result transformations, persistent 3D annotations + Auto Min/Max callouts, frame/scale/complex-phase animation player, 1x-4x opaque & transparent RGBA PNG capture, and live WebGL context-loss recovery banner & viewport rebuild. Verified in MeshIO.Characterization, Vitest (149/149), live HTTP + CalculiX (25/25), and Chromium WebGL2 Playwright. Desktop-oracle differential runs and section-cut solid interior cap generation remain open.
+
+Implementation: [M09_ADVANCED_POST_PROCESSING.md](M09_ADVANCED_POST_PROCESSING.md), [PostProcessingState.cs](../portable/PrePoMax.Persistence/PostProcessingState.cs), [DurableProjectStore.cs](../portable/PrePoMax.Application/DurableProjectStore.cs), [ProjectAdvancedPostProcessing.cs](../portable/PrePoMax.Application/ProjectAdvancedPostProcessing.cs), [ProjectScene.cs](../portable/PrePoMax.Application/ProjectScene.cs), [RendererHost.cs](../portable/PrePoMax.Application/RendererHost.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [vtkSceneView.ts](../prototypes/VtkJsStreaming/src/client/src/vtkSceneView.ts), [advancedPostEditor.ts](../prototypes/VtkJsStreaming/src/client/src/advancedPostEditor.ts), [advancedPostEditor.test.ts](../prototypes/VtkJsStreaming/src/client/src/advancedPostEditor.test.ts), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [workspace.css](../prototypes/VtkJsStreaming/src/client/src/workspace.css), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [m09-advanced-post.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m09-advanced-post.spec.mts), [test-m09-advanced-post.py](../scripts/test-m09-advanced-post.py).
+
+Evidence: [REPORT.md](evidence/M09-advanced-post-2026-12-01/REPORT.md), [summary.json](evidence/M09-advanced-post-2026-12-01/summary.json).
 
 ## M10 — Composites and material orientation workflows
 

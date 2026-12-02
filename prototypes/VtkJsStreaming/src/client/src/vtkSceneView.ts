@@ -458,7 +458,8 @@ function updateScreenScaledPipelines(window: VtkGenericRenderWindow,
 }
 
 function formatLegendValue(value: number, format: string): string {
-  const digits = Number.parseInt(format.slice(1), 10);
+  const parsed = Number.parseInt(format.slice(1), 10);
+  const digits = Number.isInteger(parsed) && parsed >= 1 && parsed <= 16 ? parsed : 4;
   let result: string;
   if (format[0] === 'E') result = value.toExponential(digits - 1).replace('e', 'E');
   else {
@@ -539,6 +540,11 @@ export class VtkSceneView {
   #sectionPlane: VtkPlane | null = null;
   #sectionPoint: [number, number, number] | null = null;
   #sectionNormal: [number, number, number] | null = null;
+  #customScalarRange: [number, number] | null = null;
+  #undeformedSnapshot: Array<{ positions: Float32Array; connectivity: Uint32Array }> = [];
+  #undeformedOverlayActors: Array<{ actor: VtkActor; mapper: VtkMapper; polyData: VtkPolyData }> = [];
+  #undeformedOverlayVisible = false;
+  readonly #onContextRestored: (() => void) | null;
   #viewportAppearance: HostViewportAppearanceMessage = {
     type: 'prepomax.viewport-appearance.updated-v1', gradient: false,
     topRgb: [0.87, 0.91, 0.95], bottomRgb: [0.87, 0.91, 0.95],
@@ -559,10 +565,12 @@ export class VtkSceneView {
 
   public constructor(container: HTMLElement, onContextError: (message: string) => void,
                      annotationInteractions: AnnotationInteractionCallbacks | null = null,
-                     cameraChanged: ((camera: CameraParameters) => void) | null = null) {
+                     cameraChanged: ((camera: CameraParameters) => void) | null = null,
+                     onContextRestored: (() => void) | null = null) {
     this.#container = container;
     this.#annotationInteractions = annotationInteractions;
     this.#cameraChanged = cameraChanged;
+    this.#onContextRestored = onContextRestored;
     this.#window = vtkGenericRenderWindow.newInstance({ background: [0.87, 0.91, 0.95] });
     this.#window.setContainer(container);
     this.#window.resize();
@@ -663,7 +671,176 @@ export class VtkSceneView {
     canvas?.addEventListener('webglcontextrestored', () => {
       this.#contextLost = false;
       this.render();
+      this.#onContextRestored?.();
     });
+  }
+
+  public isContextLost(): boolean {
+    return this.#contextLost;
+  }
+
+  public getColorMapName(): string {
+    return this.#colorMapName;
+  }
+
+  public setCustomScalarRange(range: readonly [number, number] | null): void {
+    this.#customScalarRange = range ? [range[0], range[1]] : null;
+    this.#updateLookupTable();
+    const displayed = this.#displayedScalarRange();
+    for (const pipeline of this.#chunks.values()) {
+      pipeline.mapper.setLookupTable(this.#lookupTable);
+      pipeline.mapper.setScalarRange(displayed);
+    }
+    for (const pipeline of this.#sectionPipelines) {
+      pipeline.mapper.setLookupTable(this.#lookupTable);
+      pipeline.mapper.setScalarRange(displayed);
+    }
+    this.render();
+  }
+
+  public getSceneBounds(): [number, number, number, number, number, number] | null {
+    if (this.#chunks.size === 0) return null;
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    let minZ = Infinity, maxZ = -Infinity;
+    for (const pipeline of this.#chunks.values()) {
+      const b = pipeline.relativeBounds;
+      if (b[0] < minX) minX = b[0];
+      if (b[1] > maxX) maxX = b[1];
+      if (b[2] < minY) minY = b[2];
+      if (b[3] > maxY) maxY = b[3];
+      if (b[4] < minZ) minZ = b[4];
+      if (b[5] > maxZ) maxZ = b[5];
+    }
+    if (!Number.isFinite(minX)) return null;
+    return [
+      minX + this.#worldOrigin[0], maxX + this.#worldOrigin[0],
+      minY + this.#worldOrigin[1], maxY + this.#worldOrigin[1],
+      minZ + this.#worldOrigin[2], maxZ + this.#worldOrigin[2],
+    ];
+  }
+
+  public getSectionViewState(): { active: boolean; point: [number, number, number] | null; normal: [number, number, number] | null } {
+    return {
+      active: this.#sectionPlane !== null,
+      point: this.#sectionPoint ? [...this.#sectionPoint] : null,
+      normal: this.#sectionNormal ? [...this.#sectionNormal] : null,
+    };
+  }
+
+  public getExplodedOffsets(): Record<string, [number, number, number]> {
+    const out: Record<string, [number, number, number]> = {};
+    for (const [k, v] of this.#explodedOffsets.entries()) out[k] = [...v];
+    return out;
+  }
+
+  public captureUndeformedSnapshot(): void {
+    this.#undeformedSnapshot = [];
+    for (const pipeline of this.#chunks.values()) {
+      if (!pipeline.pickable) continue;
+      this.#undeformedSnapshot.push({
+        positions: new Float32Array(pipeline.positions),
+        connectivity: new Uint32Array(pipeline.connectivity),
+      });
+    }
+    if (this.#undeformedOverlayVisible) this.#rebuildUndeformedOverlay();
+  }
+
+  public setUndeformedOverlay(visible: boolean): void {
+    this.#undeformedOverlayVisible = visible;
+    this.#rebuildUndeformedOverlay();
+    this.render();
+  }
+
+  #clearUndeformedOverlay(): void {
+    const renderer = this.#window.getRenderer();
+    for (const item of this.#undeformedOverlayActors) {
+      renderer.removeActor(item.actor);
+      item.actor.delete();
+      item.mapper.delete();
+      item.polyData.delete();
+    }
+    this.#undeformedOverlayActors.length = 0;
+  }
+
+  #rebuildUndeformedOverlay(): void {
+    this.#clearUndeformedOverlay();
+    if (!this.#undeformedOverlayVisible || this.#undeformedSnapshot.length === 0) return;
+    const renderer = this.#window.getRenderer();
+    for (const snap of this.#undeformedSnapshot) {
+      const polyData = vtkPolyData.newInstance();
+      polyData.getPoints().setData(new Float32Array(snap.positions), 3);
+      polyData.getPolys().setData(toVtkTriangleCells(snap.connectivity));
+      const mapper = vtkMapper.newInstance({ scalarVisibility: false });
+      mapper.setInputData(polyData);
+      if (this.#sectionPlane) mapper.addClippingPlane(this.#sectionPlane);
+      const actor = vtkActor.newInstance();
+      actor.setMapper(mapper);
+      actor.setPickable(false);
+      const prop = actor.getProperty();
+      prop.setRepresentationToWireframe();
+      prop.setColor(0.28, 0.36, 0.46);
+      prop.setOpacity(0.28);
+      prop.setLineWidth(1);
+      renderer.addActor(actor);
+      this.#undeformedOverlayActors.push({ actor, mapper, polyData });
+    }
+  }
+
+  public async capturePng(options: { transparent?: boolean; magnification?: number } = {}): Promise<{
+    blob: Blob; width: number; height: number; transparent: boolean;
+  }> {
+    const transparent = Boolean(options.transparent);
+    const mag = options.magnification ?? 1;
+    if (typeof mag !== 'number' || !Number.isInteger(mag) || mag < 1 || mag > 4) {
+      throw new Error('Viewport capture magnification must be an integer between 1 and 4.');
+    }
+    const glCanvas = this.#container.querySelector('canvas');
+    if (!glCanvas || glCanvas.width <= 0 || glCanvas.height <= 0) {
+      throw new Error('Viewport WebGL canvas is not ready.');
+    }
+    const renderer = this.#window.getRenderer();
+    const renderWindow = this.#window.getRenderWindow();
+    const prevBg = [...renderer.getBackground()] as [number, number, number];
+    const prevBg2 = [...renderer.getBackground2()] as [number, number, number];
+    const prevGrad = renderer.getGradientBackground();
+
+    try {
+      if (transparent) {
+        renderer.setGradientBackground(false);
+        (renderer as unknown as { setBackground(r: number, g: number, b: number, a?: number): void }).setBackground(0, 0, 0, 0);
+      }
+      renderWindow.render();
+      const gl = glCanvas.getContext('webgl2') ?? glCanvas.getContext('webgl');
+      gl?.finish();
+
+      const outW = glCanvas.width * mag;
+      const outH = glCanvas.height * mag;
+      const out = document.createElement('canvas');
+      out.width = outW;
+      out.height = outH;
+      const ctx = out.getContext('2d');
+      if (!ctx) throw new Error('2D canvas capture context unavailable.');
+      if (!transparent) {
+        ctx.fillStyle = `rgb(${Math.round(prevBg[0] * 255)}, ${Math.round(prevBg[1] * 255)}, ${Math.round(prevBg[2] * 255)})`;
+        ctx.fillRect(0, 0, outW, outH);
+      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(glCanvas, 0, 0, outW, outH);
+
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        out.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encoding failed.'))), 'image/png');
+      });
+      return { blob, width: outW, height: outH, transparent };
+    } finally {
+      if (transparent) {
+        renderer.setGradientBackground(prevGrad);
+        (renderer as unknown as { setBackground(r: number, g: number, b: number, a?: number): void })
+          .setBackground(prevBg[0], prevBg[1], prevBg[2], 1);
+        renderer.setBackground2(prevBg2[0], prevBg2[1], prevBg2[2]);
+        renderWindow.render();
+      }
+    }
   }
 
   public setField(field: ScalarFieldMetadata): void {
@@ -1492,6 +1669,7 @@ export class VtkSceneView {
     const removedNames = new Set<string>();
     const renderer = this.#window.getRenderer();
     this.#clearTransformedActors();
+    this.#clearUndeformedOverlay();
     this.#morphPreviewBasePositions.clear();
     this.#morphPreviewDeltaT = 0;
     this.#morphPreviewDeltaTVec = [];
@@ -1748,6 +1926,7 @@ export class VtkSceneView {
       for (const overlay of this.#selectionOverlays) overlay.mapper.addClippingPlane(this.#sectionPlane);
       for (const overlay of this.#highlightOverlays) overlay.mapper.addClippingPlane(this.#sectionPlane);
       for (const pipeline of this.#transientPrimitivePipelines) pipeline.mapper.addClippingPlane(this.#sectionPlane);
+      for (const item of this.#undeformedOverlayActors) item.mapper.addClippingPlane(this.#sectionPlane);
     } else {
       this.#sectionPlane.setOrigin(relativePoint);
       this.#sectionPlane.setNormal(normalized);
@@ -1763,6 +1942,7 @@ export class VtkSceneView {
     for (const overlay of this.#selectionOverlays) overlay.mapper.removeClippingPlane(this.#sectionPlane);
     for (const overlay of this.#highlightOverlays) overlay.mapper.removeClippingPlane(this.#sectionPlane);
     for (const pipeline of this.#transientPrimitivePipelines) pipeline.mapper.removeClippingPlane(this.#sectionPlane);
+    for (const item of this.#undeformedOverlayActors) item.mapper.removeClippingPlane(this.#sectionPlane);
     this.#sectionPlane.delete();
     this.#sectionPlane = null;
     this.#sectionPoint = null;
@@ -2619,6 +2799,7 @@ export class VtkSceneView {
     this.#clearCoordinateOverlays();
     this.#clearDirectionalGlyphs();
     this.#clearTransformedActors();
+    this.#clearUndeformedOverlay();
     this.#morphPreviewBasePositions.clear();
     this.#morphPreviewDeltaT = 0;
     this.#morphPreviewDeltaTVec = [];
@@ -2856,9 +3037,7 @@ export class VtkSceneView {
   }
 
   #updateLookupTable(): void {
-    const [minimum, maximum] = this.#hostScalarLegend
-      ? [this.#hostScalarLegend.minimum, this.#hostScalarLegend.maximum]
-      : this.#field?.displayedRange ?? [0, 1];
+    const [minimum, maximum] = this.#displayedScalarRange();
     const span = maximum - minimum;
     this.#lookupTable.removeAllPoints();
     if (this.#hostScalarLegend) {
@@ -2868,12 +3047,28 @@ export class VtkSceneView {
         const value = colors.length === 1 ? minimum : minimum + span * index / (colors.length - 1);
         this.#lookupTable.addRGBPoint(value, color[0], color[1], color[2]);
       }
-    } else if (this.#colorMapName === 'Blue to Red Rainbow') {
+    } else if (this.#colorMapName === 'Blue to Red Rainbow' || this.#colorMapName === 'Rainbow') {
       this.#lookupTable.addRGBPoint(minimum, 0, 0, 1);
       this.#lookupTable.addRGBPoint(minimum + span * 0.25, 0, 1, 1);
       this.#lookupTable.addRGBPoint(minimum + span * 0.5, 0, 1, 0);
       this.#lookupTable.addRGBPoint(minimum + span * 0.75, 1, 1, 0);
       this.#lookupTable.addRGBPoint(maximum, 1, 0, 0);
+    } else if (this.#colorMapName === 'Viridis') {
+      this.#lookupTable.addRGBPoint(minimum, 0.267, 0.005, 0.329);
+      this.#lookupTable.addRGBPoint(minimum + span * 0.25, 0.229, 0.322, 0.546);
+      this.#lookupTable.addRGBPoint(minimum + span * 0.5, 0.128, 0.567, 0.551);
+      this.#lookupTable.addRGBPoint(minimum + span * 0.75, 0.369, 0.789, 0.383);
+      this.#lookupTable.addRGBPoint(maximum, 0.993, 0.906, 0.144);
+    } else if (this.#colorMapName === 'Plasma') {
+      this.#lookupTable.addRGBPoint(minimum, 0.050, 0.030, 0.528);
+      this.#lookupTable.addRGBPoint(minimum + span * 0.25, 0.494, 0.012, 0.658);
+      this.#lookupTable.addRGBPoint(minimum + span * 0.5, 0.798, 0.280, 0.470);
+      this.#lookupTable.addRGBPoint(minimum + span * 0.75, 0.973, 0.580, 0.254);
+      this.#lookupTable.addRGBPoint(maximum, 0.940, 0.975, 0.131);
+    } else if (this.#colorMapName === 'Grayscale') {
+      this.#lookupTable.addRGBPoint(minimum, 0.12, 0.12, 0.14);
+      this.#lookupTable.addRGBPoint(minimum + span * 0.5, 0.55, 0.55, 0.57);
+      this.#lookupTable.addRGBPoint(maximum, 0.96, 0.96, 0.97);
     } else {
       this.#lookupTable.addRGBPoint(minimum, 0.23, 0.30, 0.75);
       this.#lookupTable.addRGBPoint(minimum + span * 0.5, 0.95, 0.95, 0.95);
@@ -2883,6 +3078,7 @@ export class VtkSceneView {
   }
 
   #displayedScalarRange(): [number, number] {
+    if (this.#customScalarRange) return [...this.#customScalarRange];
     return this.#hostScalarLegend
       ? [this.#hostScalarLegend.minimum, this.#hostScalarLegend.maximum]
       : [...(this.#field?.displayedRange ?? [0, 1])];

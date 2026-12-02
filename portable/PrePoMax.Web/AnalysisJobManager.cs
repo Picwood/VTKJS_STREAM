@@ -361,6 +361,7 @@ public sealed class AnalysisJobManager : IHostedService, IAsyncDisposable
             }
             string safeFrdName = DurableArtifactStore.SanitizeFileName($"{job.Name}.frd", "analysis.frd");
             workspace.Commit(commitPath, DurableArtifactStore.KindResultFrd, frdPath, safeFrdName);
+            workspace.RegisterResultSet(job.Name, frdPath, File.Exists(datPath) && new FileInfo(datPath).Length > 0 ? datPath : null, "hosted-calculix", activate: true);
             int rev = workspace.Revision;
             UpdateJob(workspace.ProjectId, workspace.JobsDirectory, jobId, j => j with { OpenedRevision = rev });
             return (rev, Get(workspace.OwnerId, workspace.ProjectId, workspace.JobsDirectory, jobId));

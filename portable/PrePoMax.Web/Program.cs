@@ -24,6 +24,10 @@ builder.WebHost.ConfigureKestrel(options =>
     options.ListenLocalhost(port);
     options.Limits.MaxRequestBodySize = storageOptions.MaxOrdinaryUploadBytes;
 });
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals;
+});
 builder.Services.AddSingleton<AnalysisJobManager>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AnalysisJobManager>());
 builder.Services.AddSingleton<OptimizationJobManager>();
@@ -600,6 +604,7 @@ app.MapPost("/api/workspace/import", async (HttpContext context, WorkspaceStore 
             }
             stop.ThrowIfCancellationRequested();
             workspace.Commit(candidate, DurableArtifactStore.KindSourceImport, candidate, sourceFileName);
+            workspace.SyncPostProcessingFromArchiveIfPresent();
             return Results.Ok(new { revision = workspace.Revision, importWarnings });
         }
         else if (standaloneFrd)
@@ -607,6 +612,7 @@ app.MapPost("/api/workspace/import", async (HttpContext context, WorkspaceStore 
             ProjectExternalResults.OpenStandaloneFrdCopy(candidate, upload, modelName: Path.GetFileNameWithoutExtension(sourceFileName));
             stop.ThrowIfCancellationRequested();
             workspace.Commit(candidate, DurableArtifactStore.KindResultFrd, upload, sourceFileName);
+            workspace.RegisterResultSet(Path.GetFileNameWithoutExtension(sourceFileName), upload, null, "standalone-frd", activate: true);
             return Results.Ok(new { revision = workspace.Revision, importWarnings, standaloneResults = true });
         }
         else if (isGeometry)
@@ -792,7 +798,8 @@ app.MapPost("/api/workspace/results", async (HttpContext context, WorkspaceStore
         ProjectExternalResults.AttachCopy(source, candidate, upload);
         stop.ThrowIfCancellationRequested();
         workspace.Commit(candidate, DurableArtifactStore.KindResultFrd, upload, resultFileName);
-        return Results.Ok(new { revision = workspace.Revision });
+        workspace.RegisterResultSet(Path.GetFileNameWithoutExtension(resultFileName), upload, null, "external-frd", activate: true);
+        return Results.Ok(new { revision = workspace.Revision, resultSets = workspace.ListResultSets() });
     }
     finally
     {
@@ -817,6 +824,7 @@ app.MapPost("/api/workspace/results/dat", async (HttpContext context, WorkspaceS
         ProjectExternalResults.AttachDatCopy(source, candidate, upload);
         stop.ThrowIfCancellationRequested();
         workspace.Commit(candidate, DurableArtifactStore.KindResultDat, upload, datFileName);
+        workspace.AttachDatToActiveResultSet(upload, datFileName);
         return Results.Ok(new { revision = workspace.Revision });
     }
     finally
@@ -860,6 +868,147 @@ app.MapGet("/api/workspace/results/history/export", async (HttpContext context, 
     }
     finally { if (File.Exists(temporary)) File.Delete(temporary); }
 });
+
+// -----------------------------------------------------------------------------
+// M09 Advanced Post-Processing Endpoints (M09-T01, M09-T02, M09-T03)
+// -----------------------------------------------------------------------------
+
+app.MapGet("/api/workspace/results/postprocess", (HttpContext context) =>
+    Results.Ok(Current(context).GetPostProcessingOverview()));
+
+app.MapGet("/api/workspace/results/sets", (HttpContext context) =>
+    Results.Ok(new { resultSets = Current(context).ListResultSets() }));
+
+app.MapPost("/api/workspace/results/sets", async (HttpContext context, WorkspaceStore store) =>
+{
+    var workspace = Current(context);
+    workspace.RequireProject();
+    string upload = workspace.NewPath(".frd");
+    long limit = workspace.OrdinaryUploadLimit();
+    if (limit == 0) throw new WorkspaceException(413, "Your account storage quota is full. Delete unused projects to free space.");
+    string resultFileName = DurableArtifactStore.SanitizeFileName(DecodeHeaderFileName(context.Request.Headers["X-File-Name"].ToString()), "results.frd");
+    string setName = DecodeHeaderFileName(context.Request.Headers["X-Result-Set-Name"].ToString());
+    if (string.IsNullOrWhiteSpace(setName)) setName = Path.GetFileNameWithoutExtension(resultFileName);
+    bool activate = !string.Equals(context.Request.Headers["X-Activate"].ToString(), "false", StringComparison.OrdinalIgnoreCase);
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+    timeoutCts.CancelAfter(store.Options.OperationTimeout);
+    var stop = timeoutCts.Token;
+    try
+    {
+        await ReceiveAsync(context, upload, limit, stop);
+        var record = workspace.RegisterResultSet(setName, upload, null, "result-set-upload", activate);
+        return Results.Ok(new { revision = workspace.Revision, resultSetId = record.ResultSetId, name = record.Name, resultSets = workspace.ListResultSets() });
+    }
+    finally { if (File.Exists(upload)) File.Delete(upload); }
+});
+
+app.MapPost("/api/workspace/results/sets/{resultSetId:guid}/activate", (HttpContext context, Guid resultSetId) =>
+{
+    var workspace = Current(context);
+    workspace.ActivateResultSet(resultSetId);
+    return Results.Ok(new { revision = workspace.Revision, activeResultSetId = resultSetId, resultSets = workspace.ListResultSets() });
+});
+
+app.MapPost("/api/workspace/results/sets/{resultSetId:guid}/rename", (HttpContext context, Guid resultSetId, ResultSetRenameRequest request) =>
+{
+    var workspace = Current(context);
+    workspace.RenameResultSet(resultSetId, request.Name);
+    return Results.Ok(new { resultSets = workspace.ListResultSets() });
+});
+
+app.MapDelete("/api/workspace/results/sets/{resultSetId:guid}", (HttpContext context, Guid resultSetId) =>
+{
+    var workspace = Current(context);
+    workspace.DeleteResultSet(resultSetId);
+    return Results.Ok(new { resultSets = workspace.ListResultSets() });
+});
+
+app.MapPost("/api/workspace/results/complex", (HttpContext context, ComplexSettingsRequest request) =>
+    Results.Ok(Current(context).SetComplexSettings(request.Type, request.AngleDeg)));
+
+app.MapPost("/api/workspace/results/derived-fields/add", (HttpContext context, DerivedFieldDefinition request) =>
+    Results.Ok(Current(context).MutateDerivedField((p, s) => ProjectAdvancedPostProcessing.AddDerivedField(p, s, request))));
+
+app.MapPost("/api/workspace/results/derived-fields/replace", (HttpContext context, DerivedFieldReplaceRequest request) =>
+    Results.Ok(Current(context).MutateDerivedField((p, s) => ProjectAdvancedPostProcessing.ReplaceDerivedField(p, s, request.ExistingName, request.Definition))));
+
+app.MapPost("/api/workspace/results/derived-fields/rename", (HttpContext context, DerivedRenameRequest request) =>
+    Results.Ok(Current(context).MutateDerivedField((p, s) => ProjectAdvancedPostProcessing.RenameDerivedField(p, s, request.OldName, request.NewName))));
+
+app.MapPost("/api/workspace/results/derived-fields/duplicate", (HttpContext context, DerivedDuplicateRequest request) =>
+    Results.Ok(Current(context).MutateDerivedField((p, s) => ProjectAdvancedPostProcessing.DuplicateDerivedField(p, s, request.SourceName, request.CopyName))));
+
+app.MapPost("/api/workspace/results/derived-fields/remove-components", (HttpContext context, DerivedRemoveComponentsRequest request) =>
+    Results.Ok(Current(context).MutateDerivedField((p, s) => ProjectAdvancedPostProcessing.RemoveDerivedFieldComponents(p, s, request.FieldName, request.Components))));
+
+app.MapPost("/api/workspace/results/derived-fields/delete", (HttpContext context, DerivedDeleteRequest request) =>
+    Results.Ok(Current(context).MutateDerivedField((_, s) => ProjectAdvancedPostProcessing.DeleteDerivedField(s, request.Name))));
+
+app.MapGet("/api/workspace/results/field-export", async (HttpContext context, string field, int step, int increment, string? delimiter) =>
+{
+    var workspace = Current(context);
+    string sep = (delimiter ?? "comma").ToLowerInvariant() switch
+    {
+        "comma" or "," => ",",
+        "semicolon" or ";" => ";",
+        "tab" or "\t" => "\t",
+        _ => throw new WorkspaceException(400, "Delimiter must be comma, semicolon or tab.")
+    };
+    string ext = sep == "\t" ? "tsv" : "csv";
+    byte[] bytes = workspace.ExportFieldCsv(field, step, increment, sep);
+    context.Response.ContentType = sep == "\t" ? "text/tab-separated-values; charset=utf-8" : "text/csv; charset=utf-8";
+    string safeField = DurableArtifactStore.SanitizeFileName(field, "field");
+    context.Response.Headers.ContentDisposition = $"attachment; filename=\"{safeField}-s{step}-i{increment}.{ext}\"";
+    await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+});
+
+app.MapPost("/api/workspace/results/derived-histories/add", (HttpContext context, DerivedHistoryDefinition request) =>
+    Results.Ok(Current(context).MutateDerivedHistory((p, s, rs) => ProjectAdvancedPostProcessing.AddDerivedHistory(p, s, request, rs))));
+
+app.MapPost("/api/workspace/results/derived-histories/replace", (HttpContext context, DerivedHistoryReplaceRequest request) =>
+    Results.Ok(Current(context).MutateDerivedHistory((p, s, rs) => ProjectAdvancedPostProcessing.ReplaceDerivedHistory(p, s, request.ExistingName, request.Definition, rs))));
+
+app.MapPost("/api/workspace/results/derived-histories/rename", (HttpContext context, DerivedRenameRequest request) =>
+    Results.Ok(Current(context).MutateDerivedHistory((p, s, rs) => ProjectAdvancedPostProcessing.RenameDerivedHistory(p, s, request.OldName, request.NewName, rs))));
+
+app.MapPost("/api/workspace/results/derived-histories/duplicate", (HttpContext context, DerivedDuplicateRequest request) =>
+    Results.Ok(Current(context).MutateDerivedHistory((p, s, rs) => ProjectAdvancedPostProcessing.DuplicateDerivedHistory(p, s, request.SourceName, request.CopyName, rs))));
+
+app.MapPost("/api/workspace/results/derived-histories/delete", (HttpContext context, DerivedDeleteRequest request) =>
+    Results.Ok(Current(context).MutateDerivedHistory((_, s, rs) => ProjectAdvancedPostProcessing.DeleteDerivedHistory(s, request.Name, rs))));
+
+app.MapGet("/api/workspace/results/history-journal", (HttpContext context) =>
+    Results.Ok(new { journal = Current(context).PostProcessing.HistoryJournal }));
+
+app.MapPost("/api/workspace/results/history-journal/replay", (HttpContext context, HistoryJournalReplayRequest? request) =>
+{
+    var (overview, report) = Current(context).ReplayHistoryJournal(request?.Journal);
+    return Results.Ok(new { postProcessing = overview, report });
+});
+
+app.MapPost("/api/workspace/results/history-journal/clear", (HttpContext context) =>
+    Results.Ok(Current(context).ClearHistoryJournal()));
+
+app.MapGet("/api/workspace/results/annotations", (HttpContext context, int field, double? scale) =>
+    Results.Ok(new { annotations = Current(context).ResolveAnnotations(field, scale ?? 0) }));
+
+app.MapPost("/api/workspace/results/annotations", (HttpContext context, ResultAnnotationDefinition request) =>
+    Results.Ok(Current(context).UpsertAnnotation(request)));
+
+app.MapDelete("/api/workspace/results/annotations/{id}", (HttpContext context, string id) =>
+    Results.Ok(Current(context).DeleteAnnotation(id)));
+
+app.MapPost("/api/workspace/results/transformations", (HttpContext context, ResultTransformationDefinition request) =>
+    Results.Ok(Current(context).UpsertTransformation(request)));
+
+app.MapDelete("/api/workspace/results/transformations/{name}", (HttpContext context, string name) =>
+    Results.Ok(Current(context).DeleteTransformation(name)));
+
+app.MapPost("/api/workspace/results/view-settings", (HttpContext context, ResultViewSettings request) =>
+    Results.Ok(Current(context).UpdateViewSettings(request)));
+
+app.MapPost("/api/workspace/results/exploded-view", (HttpContext context, ExplodedViewRequest request) =>
+    Results.Ok(Current(context).ComputeExplodedView(request)));
 
 app.MapGet("/api/workspace/solvers", (AnalysisJobManager jobs) => Results.Ok(jobs.Capabilities()));
 
@@ -1045,7 +1194,13 @@ app.MapGet("/api/workspace/download/{kind:regex(^(project|input|handoff)$)}", as
     if (kind == "project")
     {
         context.Response.Headers.ContentDisposition = $"attachment; filename=analysis-r{workspace.Revision}.pma";
-        await context.Response.SendFileAsync(source, context.RequestAborted);
+        string temporaryPma = workspace.NewPath(".pma");
+        try
+        {
+            string downloadPath = workspace.ExportDownloadWithPostProcessing(temporaryPma);
+            await context.Response.SendFileAsync(downloadPath, context.RequestAborted);
+        }
+        finally { if (File.Exists(temporaryPma)) File.Delete(temporaryPma); }
         return;
     }
     if (kind == "handoff")

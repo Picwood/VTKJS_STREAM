@@ -2776,8 +2776,7 @@ namespace CaeResults
                         sourceComponentName = rfol.ComponentName;
                         newFieldName = rfol.Name;
                         newComponentNames = rfol.GetComponentNames();
-                        fieldData = GetFieldData(resultFieldOutput.Name, newComponentNames[0], entry.Key, incrementId, true);
-                        unit = GetFieldUnitAbbreviation(fieldData);
+                        unit = "/";
                     }
                     else if (resultFieldOutput is ResultFieldOutputEnvelope rfoen)
                     {
@@ -2787,32 +2786,47 @@ namespace CaeResults
                         newFieldName = rfoen.Name;
                         newComponentNames = rfoen.GetComponentNames();
                         fieldData = GetFieldData(sourceFieldName, sourceComponentName, entry.Key, incrementId, true);
+                        if (fieldData == null) continue;
                         unit = GetFieldUnitAbbreviation(fieldData);
                     }
                     else if (resultFieldOutput is ResultFieldOutputEquation rfoeq)
                     {
                         // Get parent field
                         CheckResultFieldOutputEquation(rfoeq.Equation, out _, out parameterNameFieldNameComponentName);
-                        sourceFieldName = parameterNameFieldNameComponentName.First().Value[0];
-                        sourceComponentName = parameterNameFieldNameComponentName.First().Value[1];
+                        if (parameterNameFieldNameComponentName.Count > 0)
+                        {
+                            sourceFieldName = parameterNameFieldNameComponentName.First().Value[0];
+                            sourceComponentName = parameterNameFieldNameComponentName.First().Value[1];
+                        }
+                        else
+                        {
+                            var firstIncField = GetAllFieldData().FirstOrDefault(f => f.StepId == entry.Key && f.StepIncrementId == incrementId);
+                            if (firstIncField == null) continue;
+                            sourceFieldName = firstIncField.Name;
+                            sourceComponentName = GetField(firstIncField, false).GetComponentNames().First();
+                        }
                         newFieldName = rfoeq.Name;
                         newComponentNames = rfoeq.GetComponentNames();
-                        unit = rfoeq.Unit;
+                        unit = string.IsNullOrEmpty(rfoeq.Unit) ? "/" : rfoeq.Unit;
                     }
                     else if (resultFieldOutput is ResultFieldOutputCoordinateSystemTransform rfocst)
                     {
-                        rfocst.SetComponentNames(GetFieldComponentNames(rfocst.FieldName));
+                        string[] sourceComps = GetFieldComponentNames(rfocst.FieldName);
+                        if (sourceComps == null || sourceComps.Length == 0) continue;
+                        rfocst.SetComponentNames(sourceComps);
                         //
                         sourceFieldName = rfocst.FieldName;
                         sourceComponentName = rfocst.GetComponentNames()[0];
                         newFieldName = rfocst.Name;
                         newComponentNames = rfocst.GetComponentNames();
                         fieldData = GetFieldData(sourceFieldName, sourceComponentName, entry.Key, incrementId, true);
+                        if (fieldData == null) continue;
                         unit = GetFieldUnitAbbreviation(fieldData);
                     }
                     else throw new NotSupportedException();
                     // Get parent field
                     fieldData = GetFieldData(sourceFieldName, sourceComponentName, entry.Key, incrementId, true);
+                    if (fieldData == null) continue;
                     // Prepare field
                     newField = new Field(newFieldName);
                     newField.DataState = DataStateEnum.UpdateResultFieldOutput;
@@ -2965,7 +2979,7 @@ namespace CaeResults
             if (resultFieldOutput.Filter1.Type != FieldResultFilterTypeEnum.None)
                 values = FilterFieldValues(values, resultFieldOutput.Filter1);
             if (resultFieldOutput.Filter2.Type != FieldResultFilterTypeEnum.None)
-                values = FilterFieldValues(values, resultFieldOutput.Filter1);
+                values = FilterFieldValues(values, resultFieldOutput.Filter2);
             //
             int count = 0;
             FieldData newFieldData;
@@ -3227,17 +3241,22 @@ namespace CaeResults
                             }
                         }
                     }
-                    else if (resultFieldOutput.LimitPlotBasedOn == LimitPlotBasedOnEnum.ElementSets)
+                    else if (resultFieldOutput.LimitPlotBasedOn == LimitPlotBasedOnEnum.ElementSets ||
+                             resultFieldOutput.LimitPlotBasedOn == LimitPlotBasedOnEnum.AllElements)
                     {
-                        // Collect limits for element sets
+                        // Collect limits for element sets or all elements
                         FeElementSet elementSet;
                         foreach (var itemEntry in resultFieldOutput.ItemNameLimit)
                         {
-                            if (_mesh.ElementSets.TryGetValue(itemEntry.Key, out elementSet) ||
-                                itemEntry.Key == ResultFieldOutputLimit.AllElementsName)
+                            if (resultFieldOutput.LimitPlotBasedOn == LimitPlotBasedOnEnum.AllElements ||
+                                _mesh.ElementSets.TryGetValue(itemEntry.Key, out elementSet) ||
+                                string.Equals(itemEntry.Key, ResultFieldOutputLimit.AllElementsName, StringComparison.OrdinalIgnoreCase))
                             {
-                                if (itemEntry.Key == ResultFieldOutputLimit.AllElementsName)
+                                if (resultFieldOutput.LimitPlotBasedOn == LimitPlotBasedOnEnum.AllElements ||
+                                    string.Equals(itemEntry.Key, ResultFieldOutputLimit.AllElementsName, StringComparison.OrdinalIgnoreCase))
                                     elementSet = new FeElementSet("tmp", _mesh.Elements.Keys.ToArray());
+                                else
+                                    elementSet = _mesh.ElementSets[itemEntry.Key];
                                 //
                                 itemLimit = (float)itemEntry.Value;
                                 if (itemLimit == 0) throw new NotSupportedException();
@@ -3263,11 +3282,19 @@ namespace CaeResults
                 // Compute values
                 for (int i = 0; i < limits.Length; i++)
                 {
-                    // Ratio
-                    valuesRatio[i] = valuesRatio[i] / limits[i];
-                    // Safety factor
-                    if (valuesSafety[i] == 0) valuesSafety[i] = float.NaN; // this can happen after some parts are renamed
-                    else valuesSafety[i] = limits[i] / valuesSafety[i];
+                    if (limits[i] == 0)
+                    {
+                        valuesRatio[i] = float.NaN;
+                        valuesSafety[i] = float.NaN;
+                    }
+                    else
+                    {
+                        // Ratio
+                        valuesRatio[i] = valuesRatio[i] / limits[i];
+                        // Safety factor
+                        if (valuesSafety[i] == 0) valuesSafety[i] = float.NaN;
+                        else valuesSafety[i] = limits[i] / valuesSafety[i];
+                    }
                 }
             }
             //
@@ -3371,7 +3398,17 @@ namespace CaeResults
                     }
                 }
                 //
-                if (numValues < 0) return null;
+                if (numValues < 0)
+                {
+                    if (parameterNameFieldNameComponentName.Count == 0 && _undeformedNodes != null && _undeformedNodes.Count > 0)
+                    {
+                        float constant = (float)MyNCalc.SolveEquation(resultFieldOutput.Equation);
+                        values = new float[_undeformedNodes.Count];
+                        Array.Fill(values, constant);
+                        return new float[][] { values };
+                    }
+                    return null;
+                }
                 // Evaluate the equation
                 foreach (var entry in parameterNameValues) MyNCalc.ExistingParameters[entry.Key] = entry.Value;
                 values = MyNCalc.SolveArrayEquation(resultFieldOutput.Equation).ToFloat();
@@ -3660,27 +3697,35 @@ namespace CaeResults
                     MyNCalc.ExistingParameters[possibleParameter] = count++ * 0.111;
                 }
                 //
+                string trimmed = equation?.Trim() ?? "";
+                if (trimmed.Length <= 1 || !trimmed.StartsWith("=", StringComparison.Ordinal))
+                    throw new CaeException("Equation must start with = sign.");
+                //
                 HashSet<string> parameterNames;
-                bool hasErrors = MyNCalc.HasErrors(equation, out parameterNames);
+                bool hasErrors = MyNCalc.HasErrors(trimmed, out parameterNames);
+                if (hasErrors)
+                    throw new CaeException("Equation has syntax or evaluation errors.");
                 //
-                if (parameterNames == null || parameterNames.Count == 0 ||
-                    parameterNames.Intersect(possibleEquationParameters).Count() == 0)
-                    throw new CaeException("At least one filed output component must be used in the equation.");
-                //
-                string[] tmp;
-                string[] splitter = new string[] { ResultFieldOutputEquation.EquationSeparator };
-                //
-                foreach (var parameterName in parameterNames)
+                if (parameterNames != null && parameterNames.Count > 0)
                 {
-                    tmp = parameterName.Split(splitter, StringSplitOptions.None);
-                    if (tmp.Length != 2) continue;
+                    if (parameterNames.Intersect(possibleEquationParameters).Count() == 0)
+                        throw new CaeException("At least one filed output component must be used in the equation.");
                     //
-                    parentNames.Add(tmp[0]);
-                    parameterNameFieldNameComponentName.Add(parameterName, new string[] { tmp[0], tmp[1] });
+                    string[] tmp;
+                    string[] splitter = new string[] { ResultFieldOutputEquation.EquationSeparator };
+                    //
+                    foreach (var parameterName in parameterNames)
+                    {
+                        tmp = parameterName.Split(splitter, StringSplitOptions.None);
+                        if (tmp.Length != 2) continue;
+                        //
+                        parentNames.Add(tmp[0]);
+                        parameterNameFieldNameComponentName.Add(parameterName, new string[] { tmp[0], tmp[1] });
+                    }
+                    //
+                    if (parentNames.Count == 0)
+                        throw new CaeException("The equation must contain at least one field output reference.");
                 }
-                //
-                if (parentNames.Count == 0)
-                    throw new CaeException("The equation must contain at least one field output reference.");
                 //
                 return null;
             }

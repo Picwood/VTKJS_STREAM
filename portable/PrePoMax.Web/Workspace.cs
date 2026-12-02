@@ -35,13 +35,43 @@ public sealed class Workspace : IAsyncDisposable
 
     // Reuses the validated mesh and topology across picks within one project snapshot.
     private ReopenedStaticProject? _readProject;
+    private ReopenedStaticProject? _effectiveResultProject;
+    private PostProcessingState _postProcessing = PostProcessingState.Empty;
     private object? _description;
     private long _descriptionJobVersion = -1;
     private ResultField[]? _fields;
     private SceneRequest? _sceneRequest;
 
     private ReopenedStaticProject ReadProject() => _readProject ??= StaticProjectArchive.Open(RequireProject());
-    private ResultField[] Fields() => ReadOnlySnapshot?.Fields ?? (_fields ??= ProjectResults.List(ReadProject()));
+
+    public ReopenedStaticProject EffectiveResultProject()
+    {
+        if (_effectiveResultProject != null) return _effectiveResultProject;
+        var baseProject = ReadProject();
+        if (_manifest.ActiveResultSetId is Guid activeId && _manifest.ResultSets is { Length: > 0 } sets)
+        {
+            var active = sets.FirstOrDefault(s => s.ResultSetId == activeId);
+            if (active != null && _store.Artifacts.TryGetVerifiedPath(active.FrdSha256, out string frdPath, out _))
+            {
+                byte[] frdBytes = File.ReadAllBytes(frdPath);
+                byte[]? datBytes = null;
+                if (active.DatSha256 != null && _store.Artifacts.TryGetVerifiedPath(active.DatSha256, out string datPath, out _))
+                    datBytes = File.ReadAllBytes(datPath);
+                return _effectiveResultProject = baseProject with
+                {
+                    Frd = frdBytes,
+                    Dat = datBytes,
+                    BinaryResults = null,
+                    PostProcessing = _postProcessing
+                };
+            }
+        }
+        return _effectiveResultProject = baseProject with { PostProcessing = _postProcessing };
+    }
+
+    public PostProcessingState PostProcessing => _postProcessing;
+
+    private ResultField[] Fields() => ReadOnlySnapshot?.Fields ?? (_fields ??= ProjectResults.List(EffectiveResultProject(), _postProcessing));
 
     public Workspace(DurableProjectStore store, WorkspaceStore hostStore, DurableProjectManifest manifest, bool isLocalPilot)
     {
@@ -79,6 +109,7 @@ public sealed class Workspace : IAsyncDisposable
                 throw new InvalidDataException("A committed project revision blob is missing or corrupt.");
             return path;
         });
+        _postProcessing = _store.LoadPostProcessingState(OwnerId, ProjectId);
     }
 
     public void Touch() => LastAccessedUtc = DateTimeOffset.UtcNow;
@@ -201,7 +232,7 @@ public sealed class Workspace : IAsyncDisposable
             throw new WorkspaceException(400, "Select an existing result field.");
         if (IsReadOnly)
             throw new WorkspaceException(400, "Field summary statistics are available on editable and standalone FRD projects.");
-        try { return ProjectResults.Summarize(ReadProject(), fields[fieldIndex]); }
+        try { return ProjectResults.Summarize(EffectiveResultProject(), fields[fieldIndex], _postProcessing); }
         catch (Exception error) when (error is InvalidDataException or ArgumentException)
         { throw new WorkspaceException(400, error.Message); }
     }
@@ -214,7 +245,7 @@ public sealed class Workspace : IAsyncDisposable
             throw new WorkspaceException(400, "Select an existing result field.");
         if (IsReadOnly)
             throw new WorkspaceException(400, "Node probing is available on editable and standalone FRD projects.");
-        try { return ProjectResults.ProbeNode(ReadProject(), fields[fieldIndex], nodeId, scale); }
+        try { return ProjectResults.ProbeNode(EffectiveResultProject(), fields[fieldIndex], nodeId, scale, _postProcessing); }
         catch (Exception error) when (error is InvalidDataException or ArgumentException or ArgumentOutOfRangeException)
         { throw new WorkspaceException(400, error.Message); }
     }
@@ -222,9 +253,9 @@ public sealed class Workspace : IAsyncDisposable
     public HistoryResultCatalog ListHistories()
     {
         Touch();
-        string path = RequireProject();
+        RequireProject();
         if (IsReadOnly) return new([], []);
-        try { return ProjectHistoryResults.List(path); }
+        try { return ProjectHistoryResults.List(EffectiveResultProject(), _postProcessing); }
         catch (Exception error) when (error is InvalidDataException or ArgumentException)
         { throw new WorkspaceException(400, error.Message); }
     }
@@ -232,9 +263,9 @@ public sealed class Workspace : IAsyncDisposable
     public HistoryResultTable ReadHistory(string setName, string fieldName, string componentName)
     {
         Touch();
-        string path = RequireProject();
+        RequireProject();
         if (IsReadOnly) throw new WorkspaceException(400, "History table reading is not available on large read-only archives.");
-        try { return ProjectHistoryResults.Read(path, setName, fieldName, componentName); }
+        try { return ProjectHistoryResults.Read(EffectiveResultProject(), setName, fieldName, componentName, _postProcessing); }
         catch (Exception error) when (error is InvalidDataException or ArgumentException or NotSupportedException)
         { throw new WorkspaceException(400, error.Message); }
     }
@@ -242,11 +273,408 @@ public sealed class Workspace : IAsyncDisposable
     public void ExportHistory(string destination, string[]? setNames, string delimiter)
     {
         Touch();
-        string path = RequireProject();
+        RequireProject();
         if (IsReadOnly) throw new WorkspaceException(400, "History export is not available on large read-only archives.");
-        try { ProjectHistoryResults.Export(path, destination, setNames, delimiter); }
+        try { ProjectHistoryResults.Export(EffectiveResultProject(), destination, setNames, delimiter, _postProcessing); }
         catch (Exception error) when (error is InvalidDataException or ArgumentException or NotSupportedException)
         { throw new WorkspaceException(400, error.Message); }
+    }
+
+    // -------------------------------------------------------------------------
+    // M09 Advanced Post-Processing & Multiple Result Sets
+    // -------------------------------------------------------------------------
+
+    private void PersistPostProcessing(PostProcessingState next)
+    {
+        _store.SavePostProcessingState(OwnerId, ProjectId, next);
+        _postProcessing = next;
+        _effectiveResultProject = null;
+        _fields = null;
+        _description = null;
+        _sceneRequest = null;
+        Scene = null;
+        Renderer?.ClearResultSession();
+    }
+
+    public void SyncPostProcessingFromArchiveIfPresent()
+    {
+        if (ProjectPath == null || IsReadOnly) return;
+        var loaded = ReadProject().PostProcessing;
+        if (loaded is { IsDefault: false })
+            PersistPostProcessing(loaded);
+    }
+
+    public PostProcessingOverview GetPostProcessingOverview()
+    {
+        Touch();
+        if (ProjectPath == null || IsReadOnly)
+            return new PostProcessingOverview(
+                new ComplexResultStatus(false, "Real", 0, ProjectAdvancedPostProcessing.ComplexResultTypes),
+                [], [], [], [], [], new ResultViewSettings());
+        return ProjectAdvancedPostProcessing.BuildOverview(EffectiveResultProject(), _postProcessing);
+    }
+
+    public object[] ListResultSets()
+    {
+        Touch();
+        var sets = _manifest.ResultSets ?? [];
+        return sets.Select(s => (object)new
+        {
+            id = s.ResultSetId,
+            name = s.Name,
+            frdFileName = s.FrdFileName,
+            frdBytes = s.FrdByteLength,
+            frdSha256 = s.FrdSha256,
+            datFileName = s.DatFileName,
+            datBytes = s.DatByteLength,
+            hasDat = s.DatSha256 != null,
+            source = s.Source,
+            revision = s.Revision,
+            createdUtc = s.CreatedUtc,
+            hasComplex = s.HasComplex,
+            active = _manifest.ActiveResultSetId == s.ResultSetId
+        }).ToArray();
+    }
+
+    public DurableResultSetRecord RegisterResultSet(string name, string frdPath, string? datPath, string source, bool activate = true)
+    {
+        Touch();
+        var project = ReadProject();
+        // Validate compatibility with current editable model mesh before storing
+        byte[] frdBytes = File.ReadAllBytes(frdPath);
+        byte[]? datBytes = datPath != null && File.Exists(datPath) && new FileInfo(datPath).Length > 0
+            ? File.ReadAllBytes(datPath) : null;
+        var trialProject = project with { Frd = frdBytes, Dat = datBytes, BinaryResults = null };
+        bool hasComplex;
+        try
+        {
+            var hydrated = ProjectAdvancedPostProcessing.HydrateResults(trialProject, PostProcessingState.Empty, out _, out hasComplex);
+            if (ProjectResults.Fields(hydrated).Length == 0)
+                throw new InvalidDataException("The FRD contains no supported nodal fields.");
+        }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or NotSupportedException)
+        {
+            throw new WorkspaceException(400, ex.Message);
+        }
+
+        string safeName = string.IsNullOrWhiteSpace(name) ? Path.GetFileNameWithoutExtension(frdPath) : name.Trim();
+        if (safeName.Length > 80) safeName = safeName[..80];
+        var existingSets = (_manifest.ResultSets ?? []).ToList();
+        string uniqueName = safeName;
+        int suffix = 2;
+        while (existingSets.Any(s => string.Equals(s.Name, uniqueName, StringComparison.OrdinalIgnoreCase)))
+            uniqueName = $"{safeName} ({suffix++})";
+
+        long needed = frdBytes.LongLength + (datBytes?.LongLength ?? 0);
+        _store.EnsureCanFitAdditionalBytes(OwnerId, needed);
+        var frdBlob = _store.Artifacts.StoreFile(frdPath);
+        string? datSha = null;
+        long datByteLen = 0;
+        string? safeDatName = null;
+        if (datBytes != null && datPath != null)
+        {
+            var datBlob = _store.Artifacts.StoreFile(datPath);
+            datSha = datBlob.Sha256;
+            datByteLen = datBlob.ByteLength;
+            safeDatName = DurableArtifactStore.SanitizeFileName(Path.GetFileName(datPath), "results.dat");
+        }
+
+        var record = new DurableResultSetRecord(
+            Guid.NewGuid(),
+            uniqueName,
+            frdBlob.Sha256,
+            frdBlob.ByteLength,
+            DurableArtifactStore.SanitizeFileName(Path.GetFileName(frdPath), "results.frd"),
+            datSha,
+            datByteLen,
+            safeDatName,
+            source,
+            Revision,
+            DateTimeOffset.UtcNow,
+            hasComplex);
+
+        existingSets.Add(record);
+        Guid? activeId = activate ? record.ResultSetId : _manifest.ActiveResultSetId;
+        _manifest = _store.SaveResultSets(OwnerId, ProjectId, existingSets.ToArray(), activeId);
+        if (activate)
+        {
+            _effectiveResultProject = null;
+            _fields = null;
+            _description = null;
+            _sceneRequest = null;
+            Scene = null;
+            Renderer?.ClearResultSession();
+        }
+        else _description = null;
+        return record;
+    }
+
+    public void AttachDatToActiveResultSet(string datPath, string datFileName)
+    {
+        if (_manifest.ActiveResultSetId is not Guid activeId || _manifest.ResultSets is not { Length: > 0 } sets) return;
+        int idx = Array.FindIndex(sets, s => s.ResultSetId == activeId);
+        if (idx < 0) return;
+        var datBlob = _store.Artifacts.StoreFile(datPath);
+        var list = sets.ToArray();
+        list[idx] = list[idx] with
+        {
+            DatSha256 = datBlob.Sha256,
+            DatByteLength = datBlob.ByteLength,
+            DatFileName = DurableArtifactStore.SanitizeFileName(datFileName, "results.dat")
+        };
+        _manifest = _store.SaveResultSets(OwnerId, ProjectId, list, activeId);
+        _effectiveResultProject = null;
+        _description = null;
+    }
+
+    public void ActivateResultSet(Guid resultSetId)
+    {
+        Touch();
+        var sets = _manifest.ResultSets ?? [];
+        var target = sets.FirstOrDefault(s => s.ResultSetId == resultSetId)
+            ?? throw new WorkspaceException(404, "Result set not found in this project.");
+        if (!_store.Artifacts.TryGetVerifiedPath(target.FrdSha256, out string frdPath, out _))
+            throw new WorkspaceException(404, "Stored FRD blob for this result set is missing.");
+        // Verify compatibility with the current editable model mesh before switching
+        var baseProject = ReadProject();
+        var trial = baseProject with { Frd = File.ReadAllBytes(frdPath), Dat = null, BinaryResults = null };
+        try { _ = ProjectResults.List(trial, PostProcessingState.Empty); }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException)
+        {
+            throw new WorkspaceException(400, $"Result set '{target.Name}' is incompatible with the current model mesh: {ex.Message}");
+        }
+        _manifest = _store.SaveResultSets(OwnerId, ProjectId, sets, resultSetId);
+        _effectiveResultProject = null;
+        _fields = null;
+        _description = null;
+        _sceneRequest = null;
+        Scene = null;
+        Renderer?.ClearResultSession();
+    }
+
+    public void RenameResultSet(Guid resultSetId, string newName)
+    {
+        Touch();
+        string clean = string.IsNullOrWhiteSpace(newName) ? "" : newName.Trim();
+        if (clean.Length is 0 or > 80) throw new WorkspaceException(400, "Result set name must be 1–80 characters.");
+        var sets = (_manifest.ResultSets ?? []).ToArray();
+        int idx = Array.FindIndex(sets, s => s.ResultSetId == resultSetId);
+        if (idx < 0) throw new WorkspaceException(404, "Result set not found in this project.");
+        if (sets.Where((_, i) => i != idx).Any(s => string.Equals(s.Name, clean, StringComparison.OrdinalIgnoreCase)))
+            throw new WorkspaceException(400, $"A result set named '{clean}' already exists.");
+        sets[idx] = sets[idx] with { Name = clean };
+        _manifest = _store.SaveResultSets(OwnerId, ProjectId, sets, _manifest.ActiveResultSetId);
+        _description = null;
+    }
+
+    public void DeleteResultSet(Guid resultSetId)
+    {
+        Touch();
+        var sets = (_manifest.ResultSets ?? []).ToList();
+        int idx = sets.FindIndex(s => s.ResultSetId == resultSetId);
+        if (idx < 0) throw new WorkspaceException(404, "Result set not found in this project.");
+        sets.RemoveAt(idx);
+        Guid? nextActive = _manifest.ActiveResultSetId == resultSetId
+            ? (sets.Count > 0 ? sets[^1].ResultSetId : null)
+            : _manifest.ActiveResultSetId;
+        _manifest = _store.SaveResultSets(OwnerId, ProjectId, sets.ToArray(), nextActive);
+        _effectiveResultProject = null;
+        _fields = null;
+        _description = null;
+        _sceneRequest = null;
+        Scene = null;
+        Renderer?.ClearResultSession();
+    }
+
+    private string? ActiveResultSetName()
+    {
+        if (_manifest.ActiveResultSetId is Guid id && _manifest.ResultSets is { Length: > 0 } sets)
+            return sets.FirstOrDefault(s => s.ResultSetId == id)?.Name;
+        return null;
+    }
+
+    public PostProcessingOverview SetComplexSettings(string type, double angleDeg)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        try
+        {
+            var next = ProjectAdvancedPostProcessing.SetComplexSettings(_postProcessing, type, angleDeg);
+            PersistPostProcessing(next);
+            return GetPostProcessingOverview();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidDataException)
+        { throw new WorkspaceException(400, ex.Message); }
+    }
+
+    public PostProcessingOverview MutateDerivedField(Func<ReopenedStaticProject, PostProcessingState, PostProcessingState> op)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        try
+        {
+            var next = op(EffectiveResultProject(), _postProcessing);
+            PersistPostProcessing(next);
+            return GetPostProcessingOverview();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidDataException or InvalidOperationException or NotSupportedException)
+        { throw new WorkspaceException(400, ex.Message); }
+    }
+
+    public PostProcessingOverview MutateDerivedHistory(Func<ReopenedStaticProject, PostProcessingState, string?, PostProcessingState> op)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        try
+        {
+            var next = op(EffectiveResultProject(), _postProcessing, ActiveResultSetName());
+            PersistPostProcessing(next);
+            return GetPostProcessingOverview();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidDataException or InvalidOperationException or NotSupportedException)
+        { throw new WorkspaceException(400, ex.Message); }
+    }
+
+    public (PostProcessingOverview Overview, HistoryJournalReplayReport Report) ReplayHistoryJournal(HistoryCommandRecord[]? externalJournal = null)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        try
+        {
+            var (next, report) = ProjectAdvancedPostProcessing.ReplayHistoryJournal(
+                EffectiveResultProject(), _postProcessing, externalJournal, ActiveResultSetName());
+            PersistPostProcessing(next);
+            return (GetPostProcessingOverview(), report);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidDataException or InvalidOperationException or NotSupportedException)
+        { throw new WorkspaceException(400, ex.Message); }
+    }
+
+    public PostProcessingOverview ClearHistoryJournal()
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        PersistPostProcessing(_postProcessing with { HistoryJournal = [] });
+        return GetPostProcessingOverview();
+    }
+
+    public byte[] ExportFieldCsv(string fieldName, int stepId, int incrementId, string delimiter)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        try { return ProjectAdvancedPostProcessing.ExportFieldToCsv(EffectiveResultProject(), _postProcessing, fieldName, stepId, incrementId, delimiter); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidDataException)
+        { throw new WorkspaceException(400, ex.Message); }
+    }
+
+    public ResolvedAnnotation[] ResolveAnnotations(int fieldIndex, double scale)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        var fields = Fields();
+        if (fieldIndex < 0 || fieldIndex >= fields.Length)
+            throw new WorkspaceException(400, "Select an existing result field.");
+        try { return ProjectAdvancedPostProcessing.ResolveAnnotations(EffectiveResultProject(), _postProcessing, fields[fieldIndex], scale); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidDataException)
+        { throw new WorkspaceException(400, ex.Message); }
+    }
+
+    public PostProcessingOverview UpsertAnnotation(ResultAnnotationDefinition def)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        var project = EffectiveResultProject();
+        if (!project.Model.Mesh.Nodes.ContainsKey(def.NodeId))
+            throw new WorkspaceException(400, $"Node {def.NodeId} does not exist in the mesh.");
+        string id = string.IsNullOrWhiteSpace(def.Id) ? Guid.NewGuid().ToString("N")[..12] : def.Id.Trim();
+        string name = string.IsNullOrWhiteSpace(def.Name) ? $"Node #{def.NodeId}" : def.Name.Trim();
+        if (name.Length > 80) throw new WorkspaceException(400, "Annotation name must be at most 80 characters.");
+        string text = (def.Text ?? "").Trim();
+        if (text.Length > 240) throw new WorkspaceException(400, "Annotation text must be at most 240 characters.");
+        var clean = new ResultAnnotationDefinition(id, name, def.NodeId, text, def.Visible, def.Offset);
+        var list = _postProcessing.Annotations.ToList();
+        int idx = list.FindIndex(a => string.Equals(a.Id, id, StringComparison.Ordinal));
+        if (idx >= 0) list[idx] = clean; else list.Add(clean);
+        PersistPostProcessing(_postProcessing with { Annotations = list.ToArray() });
+        return GetPostProcessingOverview();
+    }
+
+    public PostProcessingOverview DeleteAnnotation(string id)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        var list = _postProcessing.Annotations.Where(a => !string.Equals(a.Id, id, StringComparison.Ordinal)).ToArray();
+        PersistPostProcessing(_postProcessing with { Annotations = list });
+        return GetPostProcessingOverview();
+    }
+
+    public PostProcessingOverview UpsertTransformation(ResultTransformationDefinition def)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        try
+        {
+            var valid = ProjectAdvancedPostProcessing.ValidateTransformation(def);
+            var list = _postProcessing.Transformations.ToList();
+            int idx = list.FindIndex(t => string.Equals(t.Name, valid.Name, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0) list[idx] = valid; else list.Add(valid);
+            PersistPostProcessing(_postProcessing with { Transformations = list.ToArray() });
+            return GetPostProcessingOverview();
+        }
+        catch (Exception ex) when (ex is ArgumentException)
+        { throw new WorkspaceException(400, ex.Message); }
+    }
+
+    public PostProcessingOverview DeleteTransformation(string name)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        var list = _postProcessing.Transformations
+            .Where(t => !string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        PersistPostProcessing(_postProcessing with { Transformations = list });
+        return GetPostProcessingOverview();
+    }
+
+    public PostProcessingOverview UpdateViewSettings(ResultViewSettings settings)
+    {
+        Touch();
+        RequireEditablePostProcessing();
+        try
+        {
+            var valid = ProjectAdvancedPostProcessing.ValidateViewSettings(settings);
+            PersistPostProcessing(_postProcessing with { ViewSettings = valid });
+            return GetPostProcessingOverview();
+        }
+        catch (Exception ex) when (ex is ArgumentException)
+        { throw new WorkspaceException(400, ex.Message); }
+    }
+
+    public ExplodedViewResult ComputeExplodedView(ExplodedViewRequest req)
+    {
+        Touch();
+        RequireProject();
+        if (IsReadOnly) throw new WorkspaceException(400, "Exploded view computation requires an editable or standalone FRD project.");
+        try { return ProjectAdvancedPostProcessing.ComputeExplodedView(ReadProject().Model.Mesh, req); }
+        catch (Exception ex) when (ex is ArgumentException)
+        { throw new WorkspaceException(400, ex.Message); }
+    }
+
+    public string ExportDownloadWithPostProcessing(string destination)
+    {
+        Touch();
+        string path = RequireProject();
+        if (IsReadOnly || _postProcessing.IsDefault)
+            return path;
+        var project = EffectiveResultProject() with { PostProcessing = _postProcessing };
+        StaticProjectArchive.Save(destination, project);
+        return destination;
+    }
+
+    private void RequireEditablePostProcessing()
+    {
+        RequireProject();
+        if (IsReadOnly)
+            throw new WorkspaceException(400, "Advanced post-processing definitions require an editable or standalone FRD project.");
     }
 
     public byte[] BuildCodeAsterHandoffZip()
@@ -382,8 +810,11 @@ public sealed class Workspace : IAsyncDisposable
             fieldOutputs = ProjectFieldOutputs.Read(model),
             historyOutputs = ProjectHistoryOutputs.Read(model),
             fields = Fields(),
-            hasFrd = project.Frd != null || project.BinaryResults != null,
-            hasDat = project.Dat is { Length: > 0 },
+            hasFrd = EffectiveResultProject().Frd != null || EffectiveResultProject().BinaryResults != null,
+            hasDat = EffectiveResultProject().Dat is { Length: > 0 },
+            resultSets = ListResultSets(),
+            activeResultSetId = _manifest.ActiveResultSetId,
+            postProcessing = GetPostProcessingOverview(),
             unitSystem = model.UnitSystem.UnitSystemType.ToString(),
             solvers = _hostStore.Jobs.Capabilities(),
             jobs = _hostStore.Jobs.List(OwnerId, ProjectId, JobsDirectory),
@@ -422,7 +853,11 @@ public sealed class Workspace : IAsyncDisposable
         Touch();
         int before = Revision;
         var receipt = operation(_commands);
-        if (Revision != before) InvalidateScene();
+        if (Revision != before)
+        {
+            ClearActiveResultSetSelection();
+            InvalidateScene();
+        }
         return receipt;
     }
 
@@ -484,9 +919,20 @@ public sealed class Workspace : IAsyncDisposable
         try
         {
             _commands.Commit(candidate);
+            if (!string.Equals(artifactKind, DurableArtifactStore.KindResultFrd, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(artifactKind, DurableArtifactStore.KindResultDat, StringComparison.OrdinalIgnoreCase))
+            {
+                ClearActiveResultSetSelection();
+            }
             InvalidateScene();
         }
         finally { _pendingArtifactSource = null; }
+    }
+
+    private void ClearActiveResultSetSelection()
+    {
+        if (_manifest.ActiveResultSetId == null) return;
+        _manifest = _store.SaveResultSets(OwnerId, ProjectId, _manifest.ResultSets ?? [], null);
     }
 
     internal async Task<ResultSessionAccess?> CommitReadOnlyAsync(string candidate, string dotnet, string server,
@@ -529,12 +975,14 @@ public sealed class Workspace : IAsyncDisposable
     {
         Touch();
         _commands.MoveHistory(redo);
+        ClearActiveResultSetSelection();
         InvalidateScene();
     }
 
     private void InvalidateScene(bool clearResults = true)
     {
         _readProject = null;
+        _effectiveResultProject = null;
         _description = null;
         _fields = null;
         _sceneRequest = null;
@@ -572,7 +1020,15 @@ public sealed class Workspace : IAsyncDisposable
                 ResultCacheDirectory());
         }
         _sceneRequest = null;
-        Scene = await Renderer.PublishAsync(path, stop, field, request.DeformationScale, reuseResultGeometry: true);
+        ReopenedStaticProject? resultOverride = !IsReadOnly && field != null &&
+            (_manifest.ActiveResultSetId != null || !_postProcessing.IsDefault)
+            ? EffectiveResultProject()
+            : null;
+        PostProcessingState? postOverride = !IsReadOnly && field != null && !_postProcessing.IsDefault
+            ? _postProcessing
+            : null;
+        Scene = await Renderer.PublishAsync(path, stop, field, request.DeformationScale, reuseResultGeometry: true,
+            postProcessing: postOverride, resultProjectOverride: resultOverride);
         _sceneRequest = request;
         return Scene;
     }
@@ -891,4 +1347,13 @@ public sealed record AuthCredentialsRequest(string Username, string Password);
 public sealed record ProjectCreateRequest(string? Name = null, bool Activate = true);
 public sealed record ProjectRenameRequest(string Name);
 public sealed record SelectionStateRequest(string? SelectedKey);
+public sealed record ComplexSettingsRequest(string Type, double AngleDeg = 0);
+public sealed record DerivedFieldReplaceRequest(string ExistingName, DerivedFieldDefinition Definition);
+public sealed record DerivedRenameRequest(string OldName, string NewName);
+public sealed record DerivedDuplicateRequest(string SourceName, string? CopyName = null);
+public sealed record DerivedRemoveComponentsRequest(string FieldName, string[] Components);
+public sealed record DerivedDeleteRequest(string Name);
+public sealed record DerivedHistoryReplaceRequest(string ExistingName, DerivedHistoryDefinition Definition);
+public sealed record HistoryJournalReplayRequest(HistoryCommandRecord[]? Journal = null);
+public sealed record ResultSetRenameRequest(string Name);
 public sealed class WorkspaceException(int status, string message) : Exception(message) { public int Status { get; } = status; }

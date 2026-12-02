@@ -14,13 +14,14 @@ public static class ProjectScene
 
     public static void Export(string projectPath, string outputPath, ResultField? field = null, double deformationScale = 0, int[]? selectedNodes = null,
                               ProjectResultSession? resultSession = null, CancellationToken cancellationToken = default,
-                              ProjectElementFace[]? selectedFaces = null)
-        => ExportCore(projectPath, outputPath, field, deformationScale, selectedNodes, selectedFaces, resultSession, cancellationToken);
+                              ProjectElementFace[]? selectedFaces = null, PostProcessingState? postProcessing = null)
+        => ExportCore(projectPath, outputPath, field, deformationScale, selectedNodes, selectedFaces, resultSession, cancellationToken, postProcessing: postProcessing);
 
     internal static ProjectSceneExport ExportCore(string projectPath, string outputPath, ResultField? field, double deformationScale = 0,
                                       int[]? selectedNodes = null, ProjectElementFace[]? selectedFaces = null,
                                       ProjectResultSession? resultSession = null, CancellationToken cancellationToken = default,
-                                      ResultValues? preparedResult = null, string? sceneScratchDirectory = null)
+                                      ResultValues? preparedResult = null, string? sceneScratchDirectory = null,
+                                      PostProcessingState? postProcessing = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!double.IsFinite(deformationScale) || Math.Abs(deformationScale) > 1_000_000)
@@ -31,8 +32,9 @@ public static class ProjectScene
         var faceSelection = selectedFaces ?? Array.Empty<ProjectElementFace>();
         if ((markers.Length != 0 || faceSelection.Length != 0) && field != null)
             throw new NotSupportedException("Selection preview uses undeformed mesh geometry.");
-        var selected = preparedResult ?? (field == null ? null : resultSession == null
-            ? ProjectResults.Values(projectPath, field, deformationScale != 0)
+        bool useHydrated = postProcessing is { IsDefault: false };
+        var selected = preparedResult ?? (field == null ? null : (resultSession == null || useHydrated)
+            ? ProjectResults.Values(projectPath, field, deformationScale != 0, postProcessing)
             : resultSession.Values(projectPath, field, deformationScale != 0, cancellationToken, surfaceOnly: true));
         var model = field == null ? StaticProjectArchive.OpenModelForScene(projectPath, sceneScratchDirectory, cancellationToken) : null;
         var sceneMesh = selected?.Topology ?? new SceneTopology(model!.Mesh);

@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-01",
+  "milestones": ["M09"],
+  "cases": ["M09-T01", "M09-T02", "M09-T03"],
+  "status": "in_progress",
+  "reason_not_passed": "Desktop-oracle differential runs against native PrePoMax Python test scripts (Test_Result_Field_Outputs.py, Test_Result_History_Outputs.py, Test_Record_And_Run_History_Output.py, Test_Api_View_Results.py, Test_Api_View_Exploded.py) have not yet been executed; affine-fit history variant and section-cut interior solid cap geometry remain open.",
+  "tool_versions": {
+    "calculix": "2.21",
+    "renderer": "vtk.js WebGL2"
+  },
+  "numerical_fixtures_verified": {
+    "multi_result_load_ratio": { "case1_u1": 0.00743934, "case2_over_case1": 2.999997, "expected": 3.0, "passed": true },
+    "derived_equation_norm_mises": { "max": 5.11833, "matches_mises_over_235": true, "passed": true },
+    "cs_transform_von_mises_invariant": { "local_mean": 1129.6502, "global_mean": 1129.6502, "passed": true },
+    "partial_element_set_limit_nan_mask": { "missing_count": 12, "csv_preserves_nan": true, "passed": true },
+    "complex_harmonic_probe": { "real": 12.0, "magnitude": 20.0, "real_at_90deg": -16.0, "passed": true },
+    "integration_histories": { "volume_geometry": 4.0, "surface_geometry": 1.0, "passed": true },
+    "xy_history_and_journal_replay": { "replayed_commands": 10, "replayed_case1_ratio": 0.333333, "passed": true },
+    "png_viewport_capture": { "opaque_1x": true, "transparent_2x_rgba": true, "passed": true },
+    "webgl_context_loss_recovery": { "banner_shown": true, "restored_actors_gt_0": true, "passed": true }
+  },
+  "verified_suites": {
+    "dotnet_web_build": { "status": "passed", "warnings": 0, "errors": 0 },
+    "meshio_characterization_en_US_and_it_IT": { "status": "passed", "checks": 4704 },
+    "meshio_characterization_no_external_tools": { "status": "passed", "checks": 4632 },
+    "caeresults_characterization": { "status": "passed", "checks": 358 },
+    "client_vitest": { "status": "passed", "files": 37, "tests": 149 },
+    "client_build": { "status": "passed" },
+    "python_m09_live_http_calculix": { "status": "passed", "checks": 25, "restart_durable": true },
+    "playwright_m09_and_regressions": {
+      "status": "passed",
+      "specs": [
+        "m09-advanced-post.spec.mts",
+        "m05-m06.spec.mts",
+        "m08-analysis-solvers.spec.mts"
+      ],
+      "passed": 3,
+      "failed": 0
+    }
+  },
+  "visual_checks": {
+    "viridis_custom_legend_and_3d_annotations": "verified_in_chromium_webgl2",
+    "xy_derived_history_chart_drawer": "verified_in_chromium_webgl2",
+    "section_cut_symmetry_transform_exploded_ghost": "verified_in_chromium_webgl2",
+    "webgl_context_loss_restore_recovery": "verified_in_chromium_webgl2"
+  }
+}

@@ -13,7 +13,7 @@ public sealed record ResultSample(int NodeId, float Value);
 public sealed record ResultLoadTimings(double ArchiveMilliseconds, double DecodeMilliseconds);
 public sealed record ResultFingerprint(ResultField Field, int ValueCount, string Units,
                                        float Minimum, int MinimumNodeId, float Maximum, int MaximumNodeId,
-                                       double Mean, string Sha256, ResultSample[] Samples);
+                                       double Mean, string Sha256, ResultSample[] Samples, int MissingCount = 0);
 public sealed record ResultNodeProbe(ResultField Field, int NodeId, float Value, string Units,
                                      double X, double Y, double Z, double Scale,
                                      double DeformedX, double DeformedY, double DeformedZ,
@@ -21,38 +21,47 @@ public sealed record ResultNodeProbe(ResultField Field, int NodeId, float Value,
 internal sealed record ResultValues(Dictionary<int, float> Values, string Units,
                                     Dictionary<int, Vector3>? Displacements, SceneTopology Topology);
 
-/// <summary>Static real-valued nodal fields from an editable archive's FRD or versioned binary result payload.</summary>
+/// <summary>Static, modal, buckling, complex and derived nodal fields from an editable archive's FRD or binary result payload.</summary>
 public static class ProjectResults
 {
-    public static ResultField[] List(string path)
+    public static ResultField[] List(string path, PostProcessingState? postProcessing = null)
     {
+        if (postProcessing != null)
+        {
+            var project = StaticProjectArchive.Open(path);
+            return List(project, postProcessing);
+        }
         var results = Load(path, default, out _);
         return results == null ? [] : Fields(results);
     }
 
-    public static ResultField[] List(ReopenedStaticProject project)
+    public static ResultField[] List(ReopenedStaticProject project, PostProcessingState? postProcessing = null)
     {
-        var results = project.BinaryResults != null ? ReadBinary(project) : project.Frd != null ? Read(project) : null;
-        return results == null ? [] : Fields(results);
+        if (project.BinaryResults == null && project.Frd == null) return [];
+        var effective = postProcessing ?? project.PostProcessing;
+        var results = ProjectAdvancedPostProcessing.HydrateResults(project, effective, out _, out _);
+        return Fields(results);
     }
 
     /// <summary>Deterministic node/value evidence for comparison with another result reader.</summary>
-    public static ResultFingerprint Fingerprint(string path, ResultField selected)
-        => Fingerprint(Values(path, selected), selected);
+    public static ResultFingerprint Fingerprint(string path, ResultField selected, PostProcessingState? postProcessing = null)
+        => Fingerprint(Values(path, selected, false, postProcessing), selected);
 
-    public static ResultFingerprint Summarize(ReopenedStaticProject project, ResultField selected)
-        => Fingerprint(Values(project, selected), selected);
+    public static ResultFingerprint Summarize(ReopenedStaticProject project, ResultField selected, PostProcessingState? postProcessing = null)
+        => Fingerprint(Values(project, selected, false, postProcessing), selected);
 
     /// <summary>Queries physical value and undeformed/deformed coordinates at a single node ID.</summary>
-    public static ResultNodeProbe ProbeNode(string path, ResultField selected, int nodeId, double scale = 0)
-        => ProbeNode(StaticProjectArchive.Open(path), selected, nodeId, scale);
+    public static ResultNodeProbe ProbeNode(string path, ResultField selected, int nodeId, double scale = 0, PostProcessingState? postProcessing = null)
+        => ProbeNode(StaticProjectArchive.Open(path), selected, nodeId, scale, postProcessing);
 
-    public static ResultNodeProbe ProbeNode(ReopenedStaticProject project, ResultField selected, int nodeId, double scale = 0)
+    public static ResultNodeProbe ProbeNode(ReopenedStaticProject project, ResultField selected, int nodeId, double scale = 0, PostProcessingState? postProcessing = null)
     {
         if (!double.IsFinite(scale) || Math.Abs(scale) > 1_000_000)
             throw new ArgumentOutOfRangeException(nameof(scale), "Deformation scale must be finite within ±1000000.");
-        var results = project.BinaryResults != null ? ReadBinary(project) : project.Frd != null ? Read(project) :
+        if (project.BinaryResults == null && project.Frd == null)
             throw new InvalidDataException("Project contains no results.");
+        var effective = postProcessing ?? project.PostProcessing;
+        var results = ProjectAdvancedPostProcessing.HydrateResults(project, effective, out _, out _);
         var catalog = Fields(results);
         bool hasDisp = catalog.Contains(new ResultField("DISP", "U1", selected.Step, selected.Increment, selected.Time))
             && catalog.Contains(new ResultField("DISP", "U2", selected.Step, selected.Increment, selected.Time))
@@ -81,40 +90,67 @@ public static class ProjectResults
         float minimum = float.PositiveInfinity, maximum = float.NegativeInfinity;
         int minimumId = 0, maximumId = 0;
         double sum = 0, correction = 0;
+        int finiteCount = 0, missingCount = 0;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Span<byte> pair = stackalloc byte[8];
         foreach (int id in ids)
         {
             float value = values.Values[id];
+            BinaryPrimitives.WriteInt32LittleEndian(pair, id);
+            if (float.IsNaN(value))
+            {
+                missingCount++;
+                BinaryPrimitives.WriteInt32LittleEndian(pair[4..], 0x7FC00000);
+                hash.AppendData(pair);
+                continue;
+            }
+            finiteCount++;
             if (value < minimum) { minimum = value; minimumId = id; }
             if (value > maximum) { maximum = value; maximumId = id; }
             double adjusted = value - correction;
             double next = sum + adjusted;
             correction = (next - sum) - adjusted;
             sum = next;
-            BinaryPrimitives.WriteInt32LittleEndian(pair, id);
             BinaryPrimitives.WriteInt32LittleEndian(pair[4..], BitConverter.SingleToInt32Bits(value));
             hash.AppendData(pair);
         }
-        int[] sampleIndexes = [0, (ids.Length - 1) / 4, (ids.Length - 1) / 2,
-                               3 * (ids.Length - 1) / 4, ids.Length - 1];
-        var samples = sampleIndexes.Distinct().Select(index =>
-            new ResultSample(ids[index], values.Values[ids[index]])).ToArray();
-        return new(selected, ids.Length, values.Units, minimum, minimumId, maximum, maximumId,
-            sum / ids.Length, Convert.ToHexString(hash.GetHashAndReset()), samples);
+        int[] sampleSource = missingCount == 0 ? ids : ids.Where(id => float.IsFinite(values.Values[id])).ToArray();
+        ResultSample[] samples = sampleSource.Length == 0
+            ? []
+            : new[] { 0, (sampleSource.Length - 1) / 4, (sampleSource.Length - 1) / 2,
+                      3 * (sampleSource.Length - 1) / 4, sampleSource.Length - 1 }
+                .Distinct()
+                .Select(index => new ResultSample(sampleSource[index], values.Values[sampleSource[index]]))
+                .ToArray();
+        return new(selected, ids.Length, values.Units,
+            finiteCount > 0 ? minimum : float.NaN, minimumId,
+            finiteCount > 0 ? maximum : float.NaN, maximumId,
+            finiteCount > 0 ? sum / finiteCount : double.NaN,
+            Convert.ToHexString(hash.GetHashAndReset()), samples, missingCount);
     }
 
-    internal static ResultField[] Fields(FeResults results) => results.GetAllFieldData()
-        .Where(data => data.StepType is StepTypeEnum.Static or StepTypeEnum.Frequency or StepTypeEnum.Buckling)
-        .SelectMany(data => results.GetField(data, false).GetComponentNames()
-            .Select(component => new ResultField(data.Name, component, data.StepId, data.StepIncrementId, data.Time)))
-        .ToArray();
+    internal static ResultField[] Fields(FeResults results)
+    {
+        bool hasComplex = results.ContainsComplexResults();
+        return results.GetAllFieldData()
+            .Where(data => data.StepType is StepTypeEnum.Static or StepTypeEnum.Frequency or StepTypeEnum.Buckling or StepTypeEnum.SteadyStateDynamics)
+            .Where(data => !hasComplex || !ProjectAdvancedPostProcessing.IsInternalComplexHelper(data.Name))
+            .SelectMany(data => results.GetField(data, false).GetComponentNames()
+                .Select(component => new ResultField(data.Name, component, data.StepId, data.StepIncrementId, data.Time)))
+            .ToArray();
+    }
 
-    internal static ResultValues Values(ReopenedStaticProject project, ResultField selected, bool displacement = false)
-        => Values(Read(project), selected, displacement);
+    internal static ResultValues Values(ReopenedStaticProject project, ResultField selected, bool displacement = false,
+                                        PostProcessingState? postProcessing = null)
+        => Values(ProjectAdvancedPostProcessing.HydrateResults(project, postProcessing ?? project.PostProcessing, out _, out _), selected, displacement);
 
-    internal static ResultValues Values(string path, ResultField selected, bool displacement = false)
-        => Values(Load(path, default, out _) ?? throw new InvalidDataException("Project contains no results."), selected, displacement);
+    internal static ResultValues Values(string path, ResultField selected, bool displacement = false,
+                                        PostProcessingState? postProcessing = null)
+    {
+        if (postProcessing != null)
+            return Values(StaticProjectArchive.Open(path), selected, displacement, postProcessing);
+        return Values(Load(path, default, out _) ?? throw new InvalidDataException("Project contains no results."), selected, displacement);
+    }
 
     internal static ResultValues Values(FeResults results, ResultField selected, bool displacement,
                                         SceneTopology? topology = null, int[]? projectedNodeIds = null)
@@ -126,7 +162,9 @@ public static class ProjectResults
         float[]? ReadValues(FieldData field) => projectedNodeIds == null ? results.GetValues(field, ids)
             : field.Valid ? results.GetField(field)?.GetComponentValues(field.Component) : null;
         var values = ReadValues(data);
-        if (values == null || values.Length != ids.Length || values.Any(value => !float.IsFinite(value)))
+        bool allowNaN = results.ContainsResultFieldOutput(selected.Name);
+        if (values == null || values.Length != ids.Length ||
+            values.Any(value => float.IsInfinity(value) || (!allowNaN && float.IsNaN(value))))
             throw new InvalidDataException("The selected field has missing or non-finite nodal values.");
         Dictionary<int, Vector3>? vectors = null;
         if (displacement)
@@ -151,6 +189,9 @@ public static class ProjectResults
         return new(ids.Select((id, index) => (id, value: values[index])).ToDictionary(x => x.id, x => x.value),
             results.GetFieldUnitAbbreviation(data), vectors, topology ?? new SceneTopology(results.Mesh));
     }
+
+    internal static FeResults ReadRaw(ReopenedStaticProject project)
+        => project.BinaryResults != null ? ReadBinary(project) : Read(project);
 
     private static FeResults Read(ReopenedStaticProject project)
     {
@@ -227,7 +268,9 @@ public static class ProjectResults
         double archiveMilliseconds = watch.Elapsed.TotalMilliseconds;
         cancellationToken.ThrowIfCancellationRequested();
         watch.Restart();
-        var results = project.Frd == null && project.BinaryResults == null ? null : Read(project);
+        var results = project.Frd == null && project.BinaryResults == null
+            ? null
+            : ProjectAdvancedPostProcessing.HydrateResults(project, project.PostProcessing, out _, out _);
         cancellationToken.ThrowIfCancellationRequested();
         timings = new(archiveMilliseconds, watch.Elapsed.TotalMilliseconds);
         return results;

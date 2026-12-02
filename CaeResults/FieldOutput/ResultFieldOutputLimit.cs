@@ -24,7 +24,9 @@ namespace CaeResults
         [StandardValue("Parts", DisplayName = "Parts", Description = "Parts")]
         Parts,
         [StandardValue("ElementSets", DisplayName = "Element sets", Description = "Element sets")]
-        ElementSets
+        ElementSets,
+        [StandardValue("AllElements", DisplayName = "All elements", Description = "All elements")]
+        AllElements
     }
 
 

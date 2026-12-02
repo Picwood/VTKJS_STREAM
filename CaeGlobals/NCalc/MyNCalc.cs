@@ -28,11 +28,15 @@ namespace CaeGlobals
     public static class MyNCalc
     {
         // Variables                                                                                                                
-        public static OrderedDictionary<string, object> _existingParameters = null;
+        public static OrderedDictionary<string, object> _existingParameters = new OrderedDictionary<string, object>("ExistingParameters");
         public static OrderedDictionary<string, object> ExistingParameters
         {
-            get { return _existingParameters; }
-            set { _existingParameters = value; }
+            get
+            {
+                if (_existingParameters == null) _existingParameters = new OrderedDictionary<string, object>("ExistingParameters");
+                return _existingParameters;
+            }
+            set { _existingParameters = value ?? new OrderedDictionary<string, object>("ExistingParameters"); }
         }
         public static Func<int, int, double> Dist;
         public static Func<int, int, double> DistX;

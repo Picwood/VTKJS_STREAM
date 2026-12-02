@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Runtime;
 using System.Text;
+using PrePoMax.Persistence;
 
 namespace PrePoMax.Application;
 
@@ -140,13 +141,20 @@ public sealed class RendererHost : IAsyncDisposable
     /// <summary>Call serially, including field listing. Returns only non-secret scene metadata; retains the session internally.</summary>
     public async Task<RendererSceneSummary> PublishAsync(string projectPath, CancellationToken cancellationToken = default,
         ResultField? field = null, double deformationScale = 0, int[]? selectedNodes = null,
-        ProjectElementFace[]? selectedFaces = null, bool reuseResultGeometry = false, bool prepareSurface = false)
+        ProjectElementFace[]? selectedFaces = null, bool reuseResultGeometry = false, bool prepareSurface = false,
+        PostProcessingState? postProcessing = null, ReopenedStaticProject? resultProjectOverride = null)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         LastPublication = null;
         var totalWatch = Stopwatch.StartNew();
         ResultValues? preparedResult = null;
-        if (reuseResultGeometry && field != null && selectedNodes is not { Length: > 0 } && selectedFaces is not { Length: > 0 } &&
+        bool customPost = resultProjectOverride != null || (postProcessing is { IsDefault: false });
+        if (customPost && field != null)
+        {
+            var effectiveProj = resultProjectOverride ?? StaticProjectArchive.Open(projectPath);
+            preparedResult = ProjectResults.Values(effectiveProj, field, deformationScale != 0, postProcessing);
+        }
+        else if (reuseResultGeometry && field != null && selectedNodes is not { Length: > 0 } && selectedFaces is not { Length: > 0 } &&
             _resultGeometry is { } publishedGeometry && publishedGeometry.MatchesGeometry(field, deformationScale))
         {
             preparedResult = _results.Values(projectPath, field, false, cancellationToken, surfaceOnly: true);
@@ -169,7 +177,7 @@ public sealed class RendererHost : IAsyncDisposable
                 selectedNodes is not { Length: > 0 } && selectedFaces is not { Length: > 0 })
                 surface = await PreparedSurface.OpenAsync(projectPath, scene, cancellationToken);
             var exported = surface == null ? ProjectScene.ExportCore(projectPath, scene, field, deformationScale,
-                selectedNodes, selectedFaces, _results, cancellationToken, preparedResult, directory) : null;
+                selectedNodes, selectedFaces, _results, cancellationToken, preparedResult, directory, postProcessing) : null;
             await using var stream = surface?.Stream ?? File.OpenRead(scene);
             double exportMilliseconds = watch.Elapsed.TotalMilliseconds;
             long sceneBytes = stream.Length - stream.Position;

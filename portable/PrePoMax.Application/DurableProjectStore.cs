@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using PrePoMax.Persistence;
 
 namespace PrePoMax.Application;
 
@@ -17,10 +18,15 @@ public sealed record DurableCompletedCommand(Guid OperationId, string CommandTyp
 public sealed record DurableHandoffRecord(int Revision, string InputFileName, string InputSha256,
     long InputBytes, string UnitSystem, DateTimeOffset ExportedUtc);
 
+public sealed record DurableResultSetRecord(Guid ResultSetId, string Name, string FrdSha256, long FrdByteLength,
+    string FrdFileName, string? DatSha256, long DatByteLength, string? DatFileName, string Source,
+    int Revision, DateTimeOffset CreatedUtc, bool HasComplex = false);
+
 public sealed record DurableProjectManifest(int Version, Guid ProjectId, Guid OwnerId, string Name,
     DateTimeOffset CreatedUtc, DateTimeOffset UpdatedUtc, int Revision, int Position,
     string? SelectedTreeKey, DurableRevisionEntry[] History, DurableCompletedCommand[] CompletedCommands,
-    DurableArtifactRecord[] Artifacts, DurableHandoffRecord? LastHandoff = null)
+    DurableArtifactRecord[] Artifacts, DurableHandoffRecord? LastHandoff = null,
+    DurableResultSetRecord[]? ResultSets = null, Guid? ActiveResultSetId = null)
 {
     [JsonIgnore]
     public DurableRevisionEntry? Current => Position >= 0 && Position < History.Length ? History[Position] : null;
@@ -181,6 +187,70 @@ public sealed class DurableProjectStore
         }
     }
 
+    public DurableProjectManifest SaveResultSets(Guid ownerId, Guid projectId, DurableResultSetRecord[] resultSets, Guid? activeResultSetId)
+    {
+        ArgumentNullException.ThrowIfNull(resultSets);
+        foreach (var rs in resultSets)
+        {
+            if (!Artifacts.TryGetVerifiedPath(rs.FrdSha256, out _, out _))
+                throw new InvalidDataException($"Result set '{rs.Name}' FRD blob is missing or corrupt.");
+            if (rs.DatSha256 != null && !Artifacts.TryGetVerifiedPath(rs.DatSha256, out _, out _))
+                throw new InvalidDataException($"Result set '{rs.Name}' DAT blob is missing or corrupt.");
+        }
+        lock (_sync)
+        {
+            var current = RequireOwnedProjectLocked(ownerId, projectId);
+            var updated = current with
+            {
+                ResultSets = resultSets,
+                ActiveResultSetId = activeResultSetId,
+                UpdatedUtc = DateTimeOffset.UtcNow
+            };
+            CheckDiskQuotasLocked(ownerId, updated);
+            PersistManifestLocked(updated);
+            _manifests[projectId] = updated;
+            Artifacts.CollectGarbage(CollectLiveHashesLocked(), cleanStaging: false);
+            return updated;
+        }
+    }
+
+    public PostProcessingState LoadPostProcessingState(Guid ownerId, Guid projectId)
+    {
+        lock (_sync)
+        {
+            RequireOwnedProjectLocked(ownerId, projectId);
+            string path = Path.Combine(ProjectDirectory(projectId), "postprocess.json");
+            if (!File.Exists(path)) return PostProcessingState.Empty;
+            try { return PostProcessingState.Deserialize(File.ReadAllBytes(path)); }
+            catch (Exception error) when (error is IOException or InvalidDataException)
+            { return PostProcessingState.Empty; }
+        }
+    }
+
+    public void SavePostProcessingState(Guid ownerId, Guid projectId, PostProcessingState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        byte[] bytes = PostProcessingState.Serialize(state);
+        lock (_sync)
+        {
+            RequireOwnedProjectLocked(ownerId, projectId);
+            string dir = ProjectDirectory(projectId);
+            DurableArtifactStore.EnsurePrivateDirectory(dir);
+            string path = Path.Combine(dir, "postprocess.json");
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(bytes);
+                    stream.Flush(flushToDisk: true);
+                }
+                File.Move(temp, path, overwrite: true);
+            }
+            finally { DurableArtifactStore.TryDelete(temp); }
+        }
+    }
+
     public DurableGarbageReport DeleteProject(Guid ownerId, Guid projectId)
     {
         string projectDir;
@@ -237,6 +307,16 @@ public sealed class DurableProjectStore
         foreach (var artifact in next.Artifacts)
             if (!Artifacts.TryGetVerifiedPath(artifact.Sha256, out _, out _))
                 throw new InvalidDataException("Referenced project artifact is missing or corrupt.");
+        if (next.ResultSets != null)
+        {
+            foreach (var rs in next.ResultSets)
+            {
+                if (!Artifacts.TryGetVerifiedPath(rs.FrdSha256, out _, out _))
+                    throw new InvalidDataException("Referenced result set FRD blob is missing or corrupt.");
+                if (rs.DatSha256 != null && !Artifacts.TryGetVerifiedPath(rs.DatSha256, out _, out _))
+                    throw new InvalidDataException("Referenced result set DAT blob is missing or corrupt.");
+            }
+        }
 
         lock (_sync)
         {
@@ -331,6 +411,16 @@ public sealed class DurableProjectStore
             foreach (var artifact in manifest.Artifacts)
                 if (!Artifacts.TryGetVerifiedPath(artifact.Sha256, out _, out _))
                     throw new InvalidDataException($"Committed artifact blob missing or corrupt for project {manifest.ProjectId}.");
+            if (manifest.ResultSets != null)
+            {
+                foreach (var rs in manifest.ResultSets)
+                {
+                    if (!Artifacts.TryGetVerifiedPath(rs.FrdSha256, out _, out _))
+                        throw new InvalidDataException($"Committed result set FRD blob missing or corrupt for project {manifest.ProjectId}.");
+                    if (rs.DatSha256 != null && !Artifacts.TryGetVerifiedPath(rs.DatSha256, out _, out _))
+                        throw new InvalidDataException($"Committed result set DAT blob missing or corrupt for project {manifest.ProjectId}.");
+                }
+            }
             _manifests[manifest.ProjectId] = manifest;
         }
         // Safe startup GC removes any blobs/staging left behind by crashed publications before manifest rename.
@@ -355,6 +445,14 @@ public sealed class DurableProjectStore
         {
             foreach (var entry in manifest.History) live.Add(entry.BlobSha256.ToLowerInvariant());
             foreach (var artifact in manifest.Artifacts) live.Add(artifact.Sha256.ToLowerInvariant());
+            if (manifest.ResultSets != null)
+            {
+                foreach (var rs in manifest.ResultSets)
+                {
+                    live.Add(rs.FrdSha256.ToLowerInvariant());
+                    if (rs.DatSha256 != null) live.Add(rs.DatSha256.ToLowerInvariant());
+                }
+            }
         }
         return live;
     }
@@ -406,6 +504,14 @@ public sealed class DurableProjectStore
     {
         foreach (var entry in manifest.History) blobs[entry.BlobSha256.ToLowerInvariant()] = entry.ByteLength;
         foreach (var artifact in manifest.Artifacts) blobs[artifact.Sha256.ToLowerInvariant()] = artifact.ByteLength;
+        if (manifest.ResultSets != null)
+        {
+            foreach (var rs in manifest.ResultSets)
+            {
+                blobs[rs.FrdSha256.ToLowerInvariant()] = rs.FrdByteLength;
+                if (rs.DatSha256 != null) blobs[rs.DatSha256.ToLowerInvariant()] = rs.DatByteLength;
+            }
+        }
     }
 
     private static string NormalizeProjectName(string? name)
