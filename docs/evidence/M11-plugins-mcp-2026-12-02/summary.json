@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-02",
+  "milestones": ["M11"],
+  "cases": ["M11-T07"],
+  "deferred_legacy_cases": ["M11-T01", "M11-T02", "M11-T03", "M11-T04", "M11-T05", "M11-T06"],
+  "status": "in_progress",
+  "reason_not_passed": "M11 pivoted to the User Plugin Platform, PrePoMax + CalculiX MCP Server, and AI Provider Integrations (M11-T07 implemented and verified). Live cloud API runs against commercial OpenAI/Anthropic/Gemini keys, container/seccomp isolation for untrusted public multi-tenant Python plugins, and legacy bespoke desktop tools (M11-T01..T06) remain open/deferred.",
+  "tool_versions": {
+    "calculix": "2.21",
+    "mcp_protocol": "2025-03-26",
+    "mcp_tool_count": 21,
+    "renderer": "vtk.js WebGL2"
+  },
+  "capabilities_verified": {
+    "durable_agent_threads": { "tabs": ["codex", "claude", "api"], "promote_to_plugin": true, "origin_thread_provenance": true, "multi_owner_isolated": true, "restart_durable": true, "passed": true },
+    "durable_owner_plugin_library": { "starter_templates": 4, "zip_export_import": true, "shareable_json": true, "zip_slip_blocked": true, "restart_durable": true, "passed": true },
+    "hybrid_plugin_runtime": { "declarative_workflows": true, "python_sdk_sandbox": true, "ast_escape_blocked": ["subprocess", "socket", "open"], "permission_guard": true, "passed": true },
+    "streamable_http_mcp_server": { "endpoint": "/api/mcp", "bearer_pat_sha256_only": true, "tools": 21, "resources": 4, "prompts": 3, "scope_enforced": true, "revocation_401": true, "passed": true },
+    "local_agent_cli_extensions": { "supported": ["codex_cli", "claude_code_cli", "gemini_cli"], "external_mcp_only": ["antigravity", "cursor"], "sse_streaming": true, "ephemeral_pat_auto_revoked": true, "passed": true },
+    "coding_agent_bundles": { "clients": ["antigravity", "claude-code", "codex", "vscode", "stdio-bridge"], "antigravity_mcp_config_spec": true, "passed": true },
+    "byok_ai_harness": { "providers": ["openai", "anthropic", "gemini", "openai_compatible"], "aes_256_gcm_at_rest": true, "mutation_approval_gate": true, "passed": true },
+    "calculix_domain_harness": { "deck_linter": true, "card_reference_count": 18, "solver_log_diagnostics": true, "passed": true }
+  },
+  "verified_suites": {
+    "dotnet_web_build": { "status": "passed", "warnings": 0, "errors": 0 },
+    "meshio_characterization_en_US": { "status": "passed", "checks": 4918 },
+    "meshio_characterization_it_IT": { "status": "passed", "checks": 4918 },
+    "meshio_characterization_no_external_tools": { "status": "passed", "checks": 4808 },
+    "caeresults_characterization": { "status": "passed", "checks": 358 },
+    "client_vitest": { "status": "passed", "files": 39, "tests": 160 },
+    "client_build": { "status": "passed" },
+    "python_m11_live_http_mcp_sandbox": { "status": "passed", "checks": 37, "restart_durable": true },
+    "playwright_m11_and_regressions": {
+      "status": "passed",
+      "specs": [
+        "m11-plugins-ai.spec.mts",
+        "m08-analysis-solvers.spec.mts",
+        "m09-advanced-post.spec.mts",
+        "m10-composites.spec.mts"
+      ],
+      "passed": 4,
+      "failed": 0
+    }
+  },
+  "visual_checks": {
+    "codex_agent_thread_and_plugin_promotion": "verified_in_chromium_webgl2",
+    "ai_api_thread_accept_modifications": "verified_in_chromium_webgl2",
+    "plugins_library_reuse_and_share": "verified_in_chromium_webgl2",
+    "mcp_connectors_and_calculix_deck_linter": "verified_in_chromium_webgl2"
+  }
+}

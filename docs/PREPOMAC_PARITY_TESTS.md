@@ -2,7 +2,7 @@
 
 Generated from [parity/plan.json](parity/plan.json), updated 2026-11-26. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
 
-**53 acceptance cases** (33 in_progress, 4 passed, 16 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
+**54 acceptance cases** (34 in_progress, 4 passed, 16 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
 
 Implementation order, release gates, comparison rules, numerical thresholds and evidence requirements are in the [roadmap](PREPOMAC_IMPLEMENTATION_ROADMAP.md). Cases with `web_only` reference mode cover online behavior absent from desktop Prepomac. `mixed` cases retain desktop semantics and add an explicitly adapted hosted/native boundary.
 
@@ -745,9 +745,9 @@ Implementation: [M10_COMPOSITES_ORIENTATIONS.md](M10_COMPOSITES_ORIENTATIONS.md)
 
 Evidence: [REPORT.md](evidence/M10-composites-2026-12-02/REPORT.md), [summary.json](evidence/M10-composites-2026-12-02/summary.json).
 
-## M11 — Prepomac custom mechanical and result tools
+## M11 — User plugin platform, AI/MCP harness, and custom mechanical/result tools
 
-Milestone prerequisites: M04, M05, M06. Status: **planned**.
+Milestone prerequisites: M04, M05, M06. Status: **in_progress**.
 
 ### M11-T01 — Cylinder lifecycle and SRSuntour mesh generation
 
@@ -842,6 +842,24 @@ Additional completion prerequisites: M07, M08.
 Current reference inventory extension 2026-11-16. These four validators were not executed or qualified by the node-set slice.
 
 Evidence: none recorded.
+
+### M11-T07 — User plugin platform, PrePoMax + CalculiX MCP harness, and AI provider integrations
+
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `web_only`.
+
+References: [test-m11-plugins-mcp.py](../scripts/test-m11-plugins-mcp.py).
+
+Fixtures: composite_shells.inp, starter declarative/Python SDK plugins, scoped PAT MCP client calls, and coding-agent integration bundles.
+
+1. Durable plugins, scoped SHA-256 PATs, and AES-256-GCM encrypted BYOK AI connections survive restarts and enforce strict multi-owner isolation.
+2. Sandboxed Python plugins execute via the prepomax SDK bridge while blocking forbidden imports/calls (subprocess, socket, open) and undeclared tool permissions.
+3. Streamable HTTP MCP server exposes 21 specialized Online PrePoMax + CalculiX tools with scope enforcement and immediate revocation.
+
+Strategic M11 platform track enabling user-created automated workflows and experimental plugins instead of hardcoding bespoke tools like SRSuntour (M11-T01..T06 remain deferred). Verified across MeshIO.Characterization (4,900 checks en-US & it_IT.UTF-8, 4,790 CI-safe), Vitest (158/158), live HTTP+MCP+Sandbox (test-m11-plugins-mcp.py, 30/30), and Chromium WebGL2 (m11-plugins-ai.spec.mts + M08/M09/M10 regressions). Live remote cloud API runs against commercial keys and container-level multi-tenant Python sandboxing remain open.
+
+Implementation: [M11_PLUGIN_AI_MCP_PLATFORM.md](M11_PLUGIN_AI_MCP_PLATFORM.md), [DurablePluginStore.cs](../portable/PrePoMax.Application/DurablePluginStore.cs), [CalculixDomainHarness.cs](../portable/PrePoMax.Application/CalculixDomainHarness.cs), [PluginExecutionEngine.cs](../portable/PrePoMax.Application/PluginExecutionEngine.cs), [WorkspaceMcpServer.cs](../portable/PrePoMax.Web/WorkspaceMcpServer.cs), [AgentIntegrationBundles.cs](../portable/PrePoMax.Web/AgentIntegrationBundles.cs), [AiAssistantHarness.cs](../portable/PrePoMax.Web/AiAssistantHarness.cs), [LocalAgentCliRunner.cs](../portable/PrePoMax.Web/LocalAgentCliRunner.cs), [WorkspaceStore.cs](../portable/PrePoMax.Web/WorkspaceStore.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [M11PluginMcpChecks.cs](../portable/tests/MeshIO.Characterization/M11PluginMcpChecks.cs), [pluginAiEditor.ts](../prototypes/VtkJsStreaming/src/client/src/pluginAiEditor.ts), [pluginAiEditor.test.ts](../prototypes/VtkJsStreaming/src/client/src/pluginAiEditor.test.ts), [m11-plugins-ai.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m11-plugins-ai.spec.mts), [test-m11-plugins-mcp.py](../scripts/test-m11-plugins-mcp.py).
+
+Evidence: [REPORT.md](evidence/M11-plugins-mcp-2026-12-02/REPORT.md), [summary.json](evidence/M11-plugins-mcp-2026-12-02/summary.json).
 
 ## M12 — Fatigue workspace and calculation handoff
 

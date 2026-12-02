@@ -43,6 +43,9 @@ import {
 import {
   createCompositeWorkspaceController, type CompositeWorkspaceController,
 } from './compositeEditor';
+import {
+  createPluginAiWorkspaceController, type PluginAiWorkspaceController,
+} from './pluginAiEditor';
 
 type TreeNode = ActionTreeNode;
 interface Material { id: string; name: string; youngsModulus: number; poissonsRatio: number; density?: number | null }
@@ -285,11 +288,12 @@ async function run(task: () => Promise<void>): Promise<void> {
   }
 }
 
-let activeTabMode: 'prepare' | 'results' | 'optimize' = 'prepare';
+let activeTabMode: 'prepare' | 'results' | 'optimize' | 'plugins' = 'prepare';
 let optimizePickingMode: { mode: 'face' | 'face-angle'; angle: number } | null = null;
 let optimizeController: OptimizeWorkspaceController | null = null;
+let pluginAiController: PluginAiWorkspaceController | null = null;
 
-function setTab(mode: 'prepare' | 'results' | 'optimize'): void {
+function setTab(mode: 'prepare' | 'results' | 'optimize' | 'plugins'): void {
   if (mode !== 'prepare') closeEditor();
   if (mode !== 'results') {
     closeHistoryDrawer();
@@ -303,11 +307,15 @@ function setTab(mode: 'prepare' | 'results' | 'optimize'): void {
   element('prepare-panel').hidden = mode !== 'prepare';
   element('results-panel').hidden = mode !== 'results';
   element('optimize-panel').hidden = mode !== 'optimize';
+  element('plugins-panel').hidden = mode !== 'plugins';
   element('prepare-tab').classList.toggle('active', mode === 'prepare');
   element('results-tab').classList.toggle('active', mode === 'results');
   element('optimize-tab').classList.toggle('active', mode === 'optimize');
+  element('plugins-tab').classList.toggle('active', mode === 'plugins');
   document.querySelector('.web-workspace')?.classList.toggle('optimize-active', mode === 'optimize');
+  document.querySelector('.web-workspace')?.classList.toggle('plugins-active', mode === 'plugins');
   if (mode === 'optimize' && authenticated) void optimizeController?.refresh();
+  if (mode === 'plugins' && authenticated) void pluginAiController?.refresh();
 }
 function tab(results: boolean): void {
   setTab(results ? 'results' : 'prepare');
@@ -315,6 +323,7 @@ function tab(results: boolean): void {
 element('prepare-tab').onclick = () => setTab('prepare');
 element('results-tab').onclick = () => setTab('results');
 element('optimize-tab').onclick = () => setTab('optimize');
+element('plugins-tab').onclick = () => setTab('plugins');
 
 const importDialog = element<HTMLDialogElement>('import-dialog');
 const authDialog = element<HTMLDialogElement>('auth-dialog');
@@ -2533,6 +2542,15 @@ compositeController = createCompositeWorkspaceController(element('m10-composites
   isReadOnly: () => Boolean(state.readOnly),
 });
 
+pluginAiController = createPluginAiWorkspaceController(element('plugins-root'), {
+  api,
+  run,
+  refreshWorkspace: refresh,
+  displayScene: async () => { await displayScene({ silent: true }); },
+  setStatus: (msg) => { status.textContent = msg; },
+  getActiveProjectId: () => state.projectId ?? null,
+});
+
 (window as unknown as { __workspaceDiagnostics?: () => unknown; __captureViewportPng?: (transparent: boolean, mag: number) => Promise<{ width: number; height: number; transparent: boolean; headerHex: string }> }).__workspaceDiagnostics = () => ({
   renderer: view?.getDiagnostics() ?? null,
   partVisibility: view?.getPartVisibility() ?? {},
@@ -2548,6 +2566,7 @@ compositeController = createCompositeWorkspaceController(element('m10-composites
   animation: advancedPost?.getAnimationDiagnostics() ?? null,
   composites: compositeController?.getDiagnostics() ?? null,
   compositeLayers: advancedPost?.getCompositeLayers() ?? null,
+  pluginsAi: pluginAiController?.getDiagnostics() ?? null,
   contextLost: view?.isContextLost() ?? false,
 });
 (window as unknown as { __captureViewportPng?: (transparent: boolean, mag: number) => Promise<{ width: number; height: number; transparent: boolean; headerHex: string }> }).__captureViewportPng = async (transparent: boolean, mag: number) => {

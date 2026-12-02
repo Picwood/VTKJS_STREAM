@@ -454,7 +454,35 @@ GUI-only HDF5/ANSYS ACP drape & CATIA CPD CAD rosette imports (`deferred_gui_onl
 and live Code_Aster `run_aster` execution/qualification (`blocked_unavailable` /
 `unqualified_handoff_only`) remain open before `M10` can move to `passed`.
 
-### M11 — Custom mechanical/result tools
+### M11 — User plugin platform, AI/MCP harness, and custom tools
+
+**Strategic pivot & implementation update 2026-12-02 (`in_progress`):** Rather than
+hardcoding customer-specific desktop tools (e.g., SRSuntour workflows) into the core
+workspace, M11 prioritizes an extensible **User Plugin Platform & AI/MCP Automation
+Harness** ([M11 guide](M11_PLUGIN_AI_MCP_PLATFORM.md),
+[evidence](evidence/M11-plugins-mcp-2026-12-02/REPORT.md)):
+- **Owner-scoped durable plugin library (`DurablePluginStore.cs`)**: create, edit,
+  version, enable/disable, duplicate, pin to projects, and export/import portable
+  `.pmplugin.zip` packages (with zip-slip guards and 4 one-click starter templates).
+- **Hybrid plugin execution engine (`PluginExecutionEngine.cs`)**: supports both
+  declarative multi-step workflow recipes (`{{param}}` / `{{steps.<id>}}` interpolation
+  and least-privilege permission checks) and sandboxed Python SDK scripts
+  (`python3 -I`, AST guard blocking `subprocess`/`socket`/`open()`, bidirectional
+  `prepomax` JSON-RPC bridge), with auto-generated typed parameter UI forms.
+- **Specialized Online PrePoMax + CalculiX MCP server (`WorkspaceMcpServer.cs`,
+  `CalculixDomainHarness.cs`)**: Streamable HTTP JSON-RPC 2.0 endpoint at
+  `POST /api/mcp` authenticated via SHA-256-hashed scoped Personal Access Tokens
+  (`ppm_...`), exposing **21 specialized tools**, **4 resources**, and **3 prompts**
+  for model inspection, `.inp` static linting, CalculiX card lookup, solver log
+  diagnostics, hosted runs, result queries, and plugin authoring/execution.
+- **VS Code-style agent sidebar (`04 Agents & Plugins`), durable threads & local CLI extensions (`LocalAgentCliRunner.cs`, `AiAssistantHarness.cs`, `AgentIntegrationBundles.cs`)**:
+  agent-first top tabs (**Codex**, **Claude**, **AI API**) with durable threads (`/api/ai/threads`), live SSE streaming wired to `/api/mcp` via auto-revoked ephemeral PATs, inline **Accept changes / Reject** modification cards, 1-click **Save plugin** thread promotion (`/promote-plugin`) stamping origin thread & engineering goal onto reusable/shareable `.pmplugin.zip` packages, a clean second-class **Plugins** library for reusing and sharing, and a compact **MCP** tab with downloadable bundles for **Antigravity** (`mcp_config.json` + `plugin.json` + `rules/AGENTS.md` + `SKILL.md`), **Claude Code**, **OpenAI Codex CLI**, **VS Code / Cursor**, and Python stdio bridge.
+- Verified across `.NET` (`4,918` checks `en-US` & `it_IT.UTF-8`, `4,808` CI-safe,
+  `358` `CaeResults`), Vitest (`160/160`), live HTTP + MCP + Local Agent CLI + Durable Threads + Python sandbox + restart
+  durability (`scripts/test-m11-plugins-mcp.py`, `37/37`), and Chromium WebGL2
+  Playwright (`m11-plugins-ai.spec.mts` + M08/M09/M10 regressions, `4/4`).
+- Legacy bespoke desktop tools below (`M11-T01`–`M11-T06`, including SRSuntour)
+  remain explicitly tracked as deferred / lower-priority until requested.
 
 1. Port cylinder lifecycle and SRSuntour extrusion/sweep/chamfer/contact update
    behavior, repeat safety and dependent assignment preservation. Include the

@@ -1419,4 +1419,16 @@ public sealed record OrientationDuplicateRequest(string SourceName, string? Copy
 public sealed record OrientationActiveRequest(string Name, bool Active);
 public sealed record OrientationDeleteRequest(string Name);
 public sealed record DiscreteOrientationsXmlRequest(string XmlContent, string RegionType, string RegionName, string MaterialName, string? Prefix = null, bool Symmetric = false);
+public sealed record PluginSaveRequest(WorkspacePluginDefinition Plugin, bool PinToActiveProject = false);
+public sealed record PluginFromTemplateRequest(string TemplateId, string? CustomSlug = null, bool PinToActiveProject = false);
+public sealed record PluginDuplicateRequest(string? NewSlug = null, string? NewName = null);
+public sealed record PluginEnabledRequest(bool Enabled);
+public sealed record PluginPinRequest(bool Pinned, Guid? ProjectId = null);
+public sealed record PluginRunRequest(Dictionary<string, System.Text.Json.JsonElement>? Parameters = null, int? TimeoutSeconds = null);
+public sealed record ApiTokenCreateRequest(string Name, string[]? Scopes = null, bool PinToActiveProject = false, int? ExpiresInDays = 90);
+public sealed record CalculixLintRequest(string? InpText = null, bool UseActiveModel = true);
+public sealed record CalculixDiagnoseRequest(string? LogText = null, string? StaText = null, string? CvgText = null);
+public sealed record AgentThreadCreateRequest(string AgentTab = "api", string? Title = null, string? Goal = null);
+public sealed record AgentThreadUpdateRequest(string? Title = null, string? Goal = null);
+public sealed record AgentThreadPromotePluginRequest(string? Name = null, string? Slug = null, string? Description = null, bool PinToActiveProject = true);
 public sealed class WorkspaceException(int status, string message) : Exception(message) { public int Status { get; } = status; }

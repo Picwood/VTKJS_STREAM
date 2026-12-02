@@ -10,7 +10,7 @@
   <div class="web-app">
     <header class="web-header">
       <a class="web-brand" href="/">PrePoMax <span>WEB WORKSPACE</span></a>
-      <nav aria-label="Workflow"><button id="prepare-tab" class="active">01 Prepare</button><button id="results-tab">02 Results</button><button id="optimize-tab">03 Optimize</button></nav>
+      <nav aria-label="Workflow"><button id="prepare-tab" class="active">01 Prepare</button><button id="results-tab">02 Results</button><button id="optimize-tab">03 Optimize</button><button id="plugins-tab">04 Agents &amp; Plugins</button></nav>
       <button id="account-button" type="button" class="account-badge">Account</button>
       <button id="open-project" class="primary">Open / import</button>
       <button id="save-project" disabled>Download project</button>
@@ -76,6 +76,9 @@
         <section id="optimize-panel" hidden>
           <div class="panel-label">OPTIMIZE · VERTEX MORPHING</div>
           <div id="optimize-root"></div>
+        </section>
+        <section id="plugins-panel" hidden>
+          <div id="plugins-root" class="m11-host"></div>
         </section>
         <p class="pilot-note">Projects, revisions and managed artifacts are saved durably across server restarts.</p>
       </aside>

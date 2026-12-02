@@ -12,6 +12,11 @@ public sealed class WorkspaceStore : BackgroundService
     public const string Cookie = "PrePoMax.Workspace";
 
     public DurableProjectStore Durable { get; }
+    public DurablePluginStore Plugins { get; }
+    public DurableApiTokenStore ApiTokens { get; }
+    public DurableAiProviderStore AiProviders { get; }
+    public DurableAgentThreadStore Threads { get; }
+    public bool EnableTestAiProvider { get; }
     public DurableStorageOptions Options => Durable.Options;
     public AnalysisJobManager Jobs { get; }
 
@@ -22,7 +27,31 @@ public sealed class WorkspaceStore : BackgroundService
     {
         var options = DurableStorageOptions.FromLookup(key => configuration[key]);
         Durable = new DurableProjectStore(options);
+        Plugins = new DurablePluginStore(options);
+        ApiTokens = new DurableApiTokenStore(options, Durable.Owners);
+        AiProviders = new DurableAiProviderStore(options);
+        Threads = new DurableAgentThreadStore(options);
+        EnableTestAiProvider = configuration["PREPOMAX_WEB_ENABLE_TEST_AI_PROVIDER"] is "1" or "true" or "True";
         Jobs = jobs;
+    }
+
+    public Workspace OpenWorkspaceForOwner(Guid ownerId, Guid? projectId = null)
+    {
+        var owned = Durable.ListProjects(ownerId);
+        Guid targetId = projectId
+            ?? (owned.Length > 0 ? owned[0].ProjectId : Durable.CreateProject(ownerId, "Untitled project").ProjectId);
+        var manifest = Durable.RequireOwnedProject(ownerId, targetId);
+        lock (_sync)
+        {
+            if (_liveProjects.TryGetValue(targetId, out var existing))
+            {
+                existing.Touch();
+                return existing;
+            }
+            var created = new Workspace(Durable, this, manifest, isLocalPilot: false);
+            _liveProjects[targetId] = created;
+            return created;
+        }
     }
 
     public DurableSessionInfo? ResolveSession(string? token) => Durable.Owners.ResolveSession(token);

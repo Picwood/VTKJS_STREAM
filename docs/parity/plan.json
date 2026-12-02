@@ -219,15 +219,19 @@
     },
     {
       "id": "M11",
-      "title": "Prepomac custom mechanical and result tools",
+      "title": "User plugin platform, AI/MCP harness, and custom mechanical/result tools",
       "depends_on": [
         "M04",
         "M05",
         "M06"
       ],
       "stream": "custom",
-      "status": "planned",
-      "completion_evidence": []
+      "status": "in_progress",
+      "completion_evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M11_PLUGIN_AI_MCP_PLATFORM.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M11-plugins-mcp-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M11-plugins-mcp-2026-12-02/summary.json"
+      ]
     },
     {
       "id": "M12",
@@ -2381,6 +2385,53 @@
       "evidence": []
     },
     {
+      "id": "M11-T07",
+      "milestone": "M11",
+      "title": "User plugin platform, PrePoMax + CalculiX MCP harness, and AI provider integrations",
+      "status": "in_progress",
+      "reference_mode": "web_only",
+      "reference_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m11-plugins-mcp.py"
+      ],
+      "fixtures": [
+        "composite_shells.inp, starter declarative/Python SDK plugins, scoped PAT MCP client calls, and coding-agent integration bundles"
+      ],
+      "steps": [
+        "Author, pin, export/import (.pmplugin.zip), and run declarative and sandboxed Python SDK plugins in the durable owner library.",
+        "Connect an external MCP client using a scoped Bearer PAT to POST /api/mcp and exercise tools/list, resources/read, prompts/get, calculix_lint_deck, plugin_save, and plugin_run.",
+        "Download and inspect Antigravity, Claude Code, Codex, VS Code, and stdio-bridge bundles; verify BYOK AI provider encryption, mutation approval gate, multi-owner isolation, and full restart durability."
+      ],
+      "expected": [
+        "Durable plugins, scoped SHA-256 PATs, and AES-256-GCM encrypted BYOK AI connections survive restarts and enforce strict multi-owner isolation.",
+        "Sandboxed Python plugins execute via the prepomax SDK bridge while blocking forbidden imports/calls (subprocess, socket, open) and undeclared tool permissions.",
+        "Streamable HTTP MCP server exposes 21 specialized Online PrePoMax + CalculiX tools with scope enforcement and immediate revocation."
+      ],
+      "comparison_policy": "exact-domain",
+      "additional_dependencies": [],
+      "notes": "Strategic M11 platform track enabling user-created automated workflows and experimental plugins instead of hardcoding bespoke tools like SRSuntour (M11-T01..T06 remain deferred). Verified across MeshIO.Characterization (4,900 checks en-US & it_IT.UTF-8, 4,790 CI-safe), Vitest (158/158), live HTTP+MCP+Sandbox (test-m11-plugins-mcp.py, 30/30), and Chromium WebGL2 (m11-plugins-ai.spec.mts + M08/M09/M10 regressions). Live remote cloud API runs against commercial keys and container-level multi-tenant Python sandboxing remain open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M11_PLUGIN_AI_MCP_PLATFORM.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/DurablePluginStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/CalculixDomainHarness.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/PluginExecutionEngine.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/WorkspaceMcpServer.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/AgentIntegrationBundles.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/AiAssistantHarness.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/LocalAgentCliRunner.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/WorkspaceStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M11PluginMcpChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/pluginAiEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/pluginAiEditor.test.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m11-plugins-ai.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m11-plugins-mcp.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M11-plugins-mcp-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M11-plugins-mcp-2026-12-02/summary.json"
+      ]
+    },
+    {
       "id": "M12-T01",
       "milestone": "M12",
       "title": "Fatigue setup, load histories and portable package",
@@ -3580,6 +3631,13 @@
       "sha256": "2dd68bf62e5158d3144d57dc3e855a6267bba0d413542eccea8e9b1ae8c70c25",
       "cases": [
         "M11-T05"
+      ]
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m11-plugins-mcp.py",
+      "sha256": "40be4e8314ed141adb4807d2ab6589e7c64748c8b259afc3a65212c7f167e06f",
+      "cases": [
+        "M11-T07"
       ]
     }
   ],

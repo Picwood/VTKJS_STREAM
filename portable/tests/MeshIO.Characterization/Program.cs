@@ -326,6 +326,7 @@ try
         await M08AnalysisTypesChecks.Run(Check);
         M09AdvancedPostChecks.Run(Check);
         await M10CompositeChecks.Run(Check);
+        await M11PluginMcpChecks.Run(Check);
         VertexMorphOptimizationChecks.Run(Check);
         ProjectMaterialIdentityChecks.Run(Check);
         ProjectMaterialLifecycleChecks.Run(Check);

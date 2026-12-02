@@ -32,6 +32,8 @@ builder.Services.AddSingleton<AnalysisJobManager>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AnalysisJobManager>());
 builder.Services.AddSingleton<OptimizationJobManager>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<OptimizationJobManager>());
+builder.Services.AddSingleton<AiAssistantHarness>();
+builder.Services.AddSingleton<LocalAgentCliRunner>();
 builder.Services.AddSingleton<WorkspaceStore>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<WorkspaceStore>());
 var app = builder.Build();
@@ -59,10 +61,16 @@ app.Use(async (context, next) =>
     {
         if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method))
         {
-            string origin = context.Request.Headers.Origin.ToString();
-            if (context.Request.Headers["X-Workspace-Request"] != "1" ||
-                origin.Length > 0 && origin != $"{context.Request.Scheme}://{context.Request.Host}")
-                throw new WorkspaceException(403, "Use this workspace's own browser page to make changes.");
+            // External MCP clients (Antigravity, Claude Code, Codex, VS Code) authenticate explicitly via Bearer PATs.
+            bool isBearerMcp = context.Request.Path == "/api/mcp" &&
+                context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
+            if (!isBearerMcp)
+            {
+                string origin = context.Request.Headers.Origin.ToString();
+                if (context.Request.Headers["X-Workspace-Request"] != "1" ||
+                    origin.Length > 0 && origin != $"{context.Request.Scheme}://{context.Request.Host}")
+                    throw new WorkspaceException(403, "Use this workspace's own browser page to make changes.");
+            }
         }
         await next(context);
     }
@@ -108,14 +116,44 @@ app.Use(async (context, next) =>
     if (isPublicAuth) { await next(context); return; }
 
     var store = context.RequestServices.GetRequiredService<WorkspaceStore>();
+
+    // Streamable HTTP MCP endpoint (/api/mcp): accepts scoped Bearer PATs or an active owner session cookie.
+    if (path == "/api/mcp")
+    {
+        string authHeader = context.Request.Headers.Authorization.ToString();
+        if (authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            string bearer = authHeader["Bearer ".Length..].Trim();
+            var resolved = store.ApiTokens.Resolve(bearer)
+                ?? throw new WorkspaceException(401, "Invalid, expired, or revoked PrePoMax API token.");
+            context.Items[typeof(ResolvedApiToken)] = resolved;
+        }
+        else
+        {
+            string? cookieTok = context.Request.Cookies[WorkspaceStore.Cookie];
+            var mcpSession = store.ResolveSession(cookieTok)
+                ?? throw new WorkspaceException(401, "Provide an 'Authorization: Bearer ppm_...' token or an active PrePoMax session.");
+            context.Items[typeof(DurableSessionInfo)] = mcpSession;
+            context.Items["SessionToken"] = cookieTok!;
+        }
+        await next(context);
+        return;
+    }
+
     string? rawToken = context.Request.Cookies[WorkspaceStore.Cookie];
     var session = store.ResolveSession(rawToken)
         ?? throw new WorkspaceException(401, "Your session has expired or is not signed in. Sign in or reload to continue.");
     context.Items[typeof(DurableSessionInfo)] = session;
     context.Items["SessionToken"] = rawToken!;
 
-    // Account and project-collection endpoints enforce ownership directly and do not require holding an active project gate.
-    if (path.StartsWithSegments("/api/auth") || path.StartsWithSegments("/api/projects"))
+    // Account, project-collection, plugin library, AI harness, integration, and CalculiX utility endpoints
+    // enforce ownership directly and acquire per-project workspace gates inside their own executors.
+    if (path.StartsWithSegments("/api/auth") ||
+        path.StartsWithSegments("/api/projects") ||
+        path.StartsWithSegments("/api/plugins") ||
+        path.StartsWithSegments("/api/integrations") ||
+        path.StartsWithSegments("/api/ai") ||
+        path.StartsWithSegments("/api/calculix"))
     {
         await next(context);
         return;
@@ -1444,6 +1482,490 @@ async Task StreamScene(HttpContext context, string sceneId, string? resourceId)
 }
 app.MapGet("/api/v1/scenes/{sceneId}/manifest", (HttpContext context, string sceneId) => StreamScene(context, sceneId, null));
 app.MapGet("/api/v1/scenes/{sceneId}/resources/{resourceId}", (HttpContext context, string sceneId, string resourceId) => StreamScene(context, sceneId, resourceId));
+
+// --- M11: User Plugin Library, CalculiX Domain Harness, AI BYOK Assistant, Coding-Agent Bundles, & MCP Server ---
+
+string OriginBaseUrl(HttpContext context) => $"{context.Request.Scheme}://{context.Request.Host}";
+
+app.MapGet("/api/plugins/templates", () => Results.Ok(new { templates = DurablePluginStore.StarterTemplates }));
+
+app.MapGet("/api/plugins", (HttpContext context, WorkspaceStore store) =>
+{
+    var session = CurrentSession(context);
+    return Results.Ok(new
+    {
+        activeProjectId = session.ActiveProjectId,
+        plugins = store.Plugins.List(session.OwnerId, session.ActiveProjectId),
+        templates = DurablePluginStore.StarterTemplates,
+        tools = WorkspaceToolExecutor.Tools.Select(t => new { t.Name, t.Description, t.RequiredPermission, t.MutatesState }),
+    });
+});
+
+app.MapGet("/api/plugins/{slug}", (HttpContext context, WorkspaceStore store, string slug) =>
+{
+    var session = CurrentSession(context);
+    var plugin = store.Plugins.Find(session.OwnerId, slug)
+        ?? throw new WorkspaceException(404, $"Plugin '{slug}' was not found.");
+    return Results.Ok(new { plugin });
+});
+
+app.MapPost("/api/plugins", (HttpContext context, WorkspaceStore store, PluginSaveRequest req) =>
+{
+    var session = CurrentSession(context);
+    Guid? pinId = req.PinToActiveProject ? session.ActiveProjectId : null;
+    var saved = store.Plugins.Save(session.OwnerId, req.Plugin, pinId);
+    return Results.Ok(new { plugin = saved, plugins = store.Plugins.List(session.OwnerId, session.ActiveProjectId) });
+});
+
+app.MapPost("/api/plugins/from-template", (HttpContext context, WorkspaceStore store, PluginFromTemplateRequest req) =>
+{
+    var session = CurrentSession(context);
+    Guid? pinId = req.PinToActiveProject ? session.ActiveProjectId : null;
+    var saved = store.Plugins.InstantiateTemplate(session.OwnerId, req.TemplateId, req.CustomSlug, pinId);
+    return Results.Ok(new { plugin = saved, plugins = store.Plugins.List(session.OwnerId, session.ActiveProjectId) });
+});
+
+app.MapPost("/api/plugins/{slug}/duplicate", (HttpContext context, WorkspaceStore store, string slug, PluginDuplicateRequest? req) =>
+{
+    var session = CurrentSession(context);
+    try
+    {
+        var copy = store.Plugins.Duplicate(session.OwnerId, slug, req?.NewSlug, req?.NewName);
+        return Results.Ok(new { plugin = copy, plugins = store.Plugins.List(session.OwnerId, session.ActiveProjectId) });
+    }
+    catch (KeyNotFoundException ex) { throw new WorkspaceException(404, ex.Message); }
+});
+
+app.MapPost("/api/plugins/{slug}/enabled", (HttpContext context, WorkspaceStore store, string slug, PluginEnabledRequest req) =>
+{
+    var session = CurrentSession(context);
+    try
+    {
+        var updated = store.Plugins.SetEnabled(session.OwnerId, slug, req.Enabled);
+        return Results.Ok(new { plugin = updated, plugins = store.Plugins.List(session.OwnerId, session.ActiveProjectId) });
+    }
+    catch (KeyNotFoundException ex) { throw new WorkspaceException(404, ex.Message); }
+});
+
+app.MapPost("/api/plugins/{slug}/pin", (HttpContext context, WorkspaceStore store, string slug, PluginPinRequest req) =>
+{
+    var session = CurrentSession(context);
+    Guid projectId = req.ProjectId ?? session.ActiveProjectId
+        ?? throw new WorkspaceException(409, "Open or select a project before pinning a plugin.");
+    store.Durable.RequireOwnedProject(session.OwnerId, projectId);
+    try
+    {
+        var updated = store.Plugins.SetProjectPin(session.OwnerId, slug, projectId, req.Pinned);
+        return Results.Ok(new { plugin = updated, plugins = store.Plugins.List(session.OwnerId, session.ActiveProjectId) });
+    }
+    catch (KeyNotFoundException ex) { throw new WorkspaceException(404, ex.Message); }
+});
+
+app.MapDelete("/api/plugins/{slug}", (HttpContext context, WorkspaceStore store, string slug) =>
+{
+    var session = CurrentSession(context);
+    try
+    {
+        store.Plugins.Delete(session.OwnerId, slug);
+        return Results.Ok(new { plugins = store.Plugins.List(session.OwnerId, session.ActiveProjectId) });
+    }
+    catch (KeyNotFoundException ex) { throw new WorkspaceException(404, ex.Message); }
+});
+
+app.MapGet("/api/plugins/{slug}/export", async (HttpContext context, WorkspaceStore store, string slug) =>
+{
+    var session = CurrentSession(context);
+    byte[] bytes;
+    try { bytes = store.Plugins.ExportZip(session.OwnerId, slug); }
+    catch (KeyNotFoundException ex) { throw new WorkspaceException(404, ex.Message); }
+    context.Response.ContentType = "application/zip";
+    context.Response.Headers.ContentDisposition = $"attachment; filename=\"{slug}.pmplugin.zip\"";
+    await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
+});
+
+app.MapPost("/api/plugins/import", async (HttpContext context, WorkspaceStore store) =>
+{
+    var session = CurrentSession(context);
+    using var ms = new MemoryStream();
+    byte[] buf = new byte[32 * 1024];
+    int n;
+    while ((n = await context.Request.Body.ReadAsync(buf, context.RequestAborted)) > 0)
+    {
+        if (ms.Length + n > DurablePluginStore.MaxZipBytes)
+            throw new WorkspaceException(413, $"Plugin archive exceeds {DurablePluginStore.MaxZipBytes / 1024} KiB limit.");
+        ms.Write(buf, 0, n);
+    }
+    var imported = store.Plugins.ImportZip(session.OwnerId, ms.ToArray(), session.ActiveProjectId);
+    return Results.Ok(new { plugin = imported, plugins = store.Plugins.List(session.OwnerId, session.ActiveProjectId) });
+});
+
+app.MapPost("/api/plugins/{slug}/run", async (HttpContext context, WorkspaceStore store, string slug, PluginRunRequest? req) =>
+{
+    var session = CurrentSession(context);
+    var plugin = store.Plugins.Find(session.OwnerId, slug)
+        ?? throw new WorkspaceException(404, $"Plugin '{slug}' was not found.");
+    var executor = new WorkspaceToolExecutor(store, session.OwnerId, session.ActiveProjectId);
+    int timeout = req?.TimeoutSeconds ?? PluginExecutionEngine.DefaultTimeoutSeconds;
+    try
+    {
+        var run = await PluginExecutionEngine.RunAsync(plugin, req?.Parameters, executor, timeout, context.RequestAborted);
+        store.Plugins.RecordRun(session.OwnerId, plugin.Slug);
+        return Results.Ok(new { run, plugins = store.Plugins.List(session.OwnerId, session.ActiveProjectId) });
+    }
+    catch (InvalidOperationException ex) { throw new WorkspaceException(409, ex.Message); }
+});
+
+// Scoped Personal Access Tokens & Coding-Agent Integration Bundles (Antigravity, Claude Code, Codex, VS Code)
+app.MapGet("/api/integrations/providers", (HttpContext context, WorkspaceStore store) =>
+{
+    var session = CurrentSession(context);
+    string origin = OriginBaseUrl(context);
+    return Results.Ok(new
+    {
+        mcpUrl = origin + "/api/mcp",
+        protocolVersion = WorkspaceMcpServer.ProtocolVersion,
+        serverName = WorkspaceMcpServer.ServerName,
+        toolCount = WorkspaceToolExecutor.Tools.Count,
+        connectors = AgentIntegrationBundles.GetConnectors(origin),
+        tokens = store.ApiTokens.List(session.OwnerId),
+    });
+});
+
+app.MapGet("/api/integrations/tokens", (HttpContext context, WorkspaceStore store) =>
+    Results.Ok(new { tokens = store.ApiTokens.List(CurrentSession(context).OwnerId) }));
+
+app.MapPost("/api/integrations/tokens", (HttpContext context, WorkspaceStore store, ApiTokenCreateRequest req) =>
+{
+    var session = CurrentSession(context);
+    Guid? projectId = req.PinToActiveProject ? session.ActiveProjectId : null;
+    if (projectId.HasValue) store.Durable.RequireOwnedProject(session.OwnerId, projectId.Value);
+    var issued = store.ApiTokens.Issue(session.OwnerId, req.Name, req.Scopes, projectId, req.ExpiresInDays);
+    return Results.Ok(new { issued, tokens = store.ApiTokens.List(session.OwnerId) });
+});
+
+app.MapDelete("/api/integrations/tokens/{tokenId:guid}", (HttpContext context, WorkspaceStore store, Guid tokenId) =>
+{
+    var session = CurrentSession(context);
+    try
+    {
+        store.ApiTokens.Revoke(session.OwnerId, tokenId);
+        return Results.Ok(new { tokens = store.ApiTokens.List(session.OwnerId) });
+    }
+    catch (KeyNotFoundException ex) { throw new WorkspaceException(404, ex.Message); }
+});
+
+app.MapGet("/api/integrations/bundles/{clientId}", async (HttpContext context, string clientId) =>
+{
+    var (zipBytes, fileName) = AgentIntegrationBundles.BuildBundleZip(clientId, OriginBaseUrl(context));
+    context.Response.ContentType = "application/zip";
+    context.Response.Headers.ContentDisposition = $"attachment; filename=\"{fileName}\"";
+    await context.Response.Body.WriteAsync(zipBytes, context.RequestAborted);
+});
+
+// BYOK AI Provider Connections & Tool-Calling Assistant Harness
+app.MapGet("/api/ai/connections", (HttpContext context, WorkspaceStore store) =>
+{
+    var session = CurrentSession(context);
+    return Results.Ok(new
+    {
+        connections = store.AiProviders.List(session.OwnerId),
+        testProviderEnabled = store.EnableTestAiProvider,
+        supportedProviders = store.EnableTestAiProvider
+            ? DurableAiProviderStore.ValidProviders
+            : DurableAiProviderStore.ValidProviders.Where(p => p != "mock_test").ToArray(),
+    });
+});
+
+app.MapPost("/api/ai/connections", (HttpContext context, WorkspaceStore store, AiProviderConnectionSaveRequest req) =>
+{
+    var session = CurrentSession(context);
+    var saved = store.AiProviders.Save(session.OwnerId, req, store.EnableTestAiProvider);
+    return Results.Ok(new { connection = saved, connections = store.AiProviders.List(session.OwnerId) });
+});
+
+app.MapDelete("/api/ai/connections/{connectionId:guid}", (HttpContext context, WorkspaceStore store, Guid connectionId) =>
+{
+    var session = CurrentSession(context);
+    try
+    {
+        store.AiProviders.Delete(session.OwnerId, connectionId);
+        return Results.Ok(new { connections = store.AiProviders.List(session.OwnerId) });
+    }
+    catch (KeyNotFoundException ex) { throw new WorkspaceException(404, ex.Message); }
+});
+
+app.MapPost("/api/ai/connections/{connectionId:guid}/test", async (HttpContext context, WorkspaceStore store, AiAssistantHarness ai, LocalAgentCliRunner cliRunner, Guid connectionId) =>
+{
+    var session = CurrentSession(context);
+    var conn = store.AiProviders.Resolve(session.OwnerId, connectionId)
+        ?? throw new WorkspaceException(404, "AI provider connection not found.");
+    if (conn.Provider is "codex_cli" or "claude_code_cli" or "gemini_cli")
+    {
+        var probe = cliRunner.ProbeAgents(store).FirstOrDefault(a => a.ProviderId == conn.Provider);
+        return Results.Ok(new AiConnectionTestResult(
+            Ok: probe?.CanRunInWorkspace == true,
+            Provider: conn.Provider,
+            Model: conn.Model,
+            Message: probe?.CanRunInWorkspace == true
+                ? $"{probe.Name} CLI ready ({probe.Version ?? "detected"})."
+                : $"{probe?.Name ?? conn.Provider} CLI status: {probe?.Status ?? "unavailable"}. {probe?.InstallHint ?? ""}".Trim(),
+            LatencyMs: 0));
+    }
+    var result = await ai.TestConnectionAsync(conn, context.RequestAborted);
+    return Results.Ok(result);
+});
+
+AiChatResponse RecordThreadTurn(
+    WorkspaceStore store,
+    DurableSessionInfo session,
+    Guid? threadId,
+    string? userPrompt,
+    AiChatResponse response)
+{
+    if (!threadId.HasValue) return response;
+    if (store.Threads.Find(session.OwnerId, threadId.Value) == null) return response;
+
+    var traces = response.ToolTraces
+        .Select(t => new AgentThreadToolTrace(t.ToolName, t.Status, t.Arguments, t.Result, t.Error))
+        .ToArray();
+    var updatedThread = store.Threads.AppendTurn(session.OwnerId, threadId.Value, userPrompt, response.Reply, traces);
+
+    if (response.PluginsMutated || traces.Any(t => t.ToolName.Equals("plugin_save", StringComparison.OrdinalIgnoreCase) && t.Status.Equals("executed", StringComparison.OrdinalIgnoreCase)))
+    {
+        foreach (string slug in updatedThread.GeneratedPluginSlugs)
+            store.Plugins.AttachThreadProvenance(session.OwnerId, slug, updatedThread.ThreadId.ToString(), updatedThread.Title, updatedThread.Goal);
+    }
+
+    return response with { Thread = updatedThread };
+}
+
+// Durable Agent Threads & Thread-to-Plugin Promotion
+app.MapGet("/api/ai/threads", (HttpContext context, WorkspaceStore store, string? agentTab) =>
+{
+    var session = CurrentSession(context);
+    return Results.Ok(new { threads = store.Threads.List(session.OwnerId, agentTab) });
+});
+
+app.MapPost("/api/ai/threads", (HttpContext context, WorkspaceStore store, AgentThreadCreateRequest? req) =>
+{
+    var session = CurrentSession(context);
+    var created = store.Threads.Create(session.OwnerId, session.ActiveProjectId, req?.AgentTab ?? "api", req?.Title, req?.Goal);
+    return Results.Ok(new { thread = created, threads = store.Threads.List(session.OwnerId) });
+});
+
+app.MapGet("/api/ai/threads/{threadId:guid}", (HttpContext context, WorkspaceStore store, Guid threadId) =>
+{
+    var session = CurrentSession(context);
+    var thread = store.Threads.Find(session.OwnerId, threadId)
+        ?? throw new WorkspaceException(404, "Agent thread not found.");
+    return Results.Ok(new { thread });
+});
+
+app.MapPatch("/api/ai/threads/{threadId:guid}", (HttpContext context, WorkspaceStore store, Guid threadId, AgentThreadUpdateRequest req) =>
+{
+    var session = CurrentSession(context);
+    try
+    {
+        var updated = store.Threads.Update(session.OwnerId, threadId, req.Title, req.Goal);
+        return Results.Ok(new { thread = updated, threads = store.Threads.List(session.OwnerId) });
+    }
+    catch (KeyNotFoundException ex) { throw new WorkspaceException(404, ex.Message); }
+});
+
+app.MapDelete("/api/ai/threads/{threadId:guid}", (HttpContext context, WorkspaceStore store, Guid threadId) =>
+{
+    var session = CurrentSession(context);
+    try
+    {
+        store.Threads.Delete(session.OwnerId, threadId);
+        return Results.Ok(new { threads = store.Threads.List(session.OwnerId) });
+    }
+    catch (KeyNotFoundException ex) { throw new WorkspaceException(404, ex.Message); }
+});
+
+app.MapPost("/api/ai/threads/{threadId:guid}/promote-plugin", (HttpContext context, WorkspaceStore store, Guid threadId, AgentThreadPromotePluginRequest? req) =>
+{
+    var session = CurrentSession(context);
+    var thread = store.Threads.Find(session.OwnerId, threadId)
+        ?? throw new WorkspaceException(404, "Agent thread not found.");
+    var def = DurableAgentThreadStore.BuildPluginFromThread(
+        thread,
+        customName: req?.Name,
+        customSlug: req?.Slug,
+        customDescription: req?.Description,
+        author: session.Username);
+
+    // Avoid silently overwriting an unrelated plugin if the user didn't pass an explicit slug
+    if (string.IsNullOrWhiteSpace(req?.Slug))
+    {
+        var existing = store.Plugins.Find(session.OwnerId, def.Slug);
+        if (existing != null && !string.Equals(existing.SourceThreadId, thread.ThreadId.ToString(), StringComparison.OrdinalIgnoreCase))
+        {
+            int suffix = 2;
+            string candidate = $"{def.Slug}-{suffix}";
+            while (store.Plugins.Find(session.OwnerId, candidate) != null)
+                candidate = $"{def.Slug}-{++suffix}";
+            def = def with { Slug = candidate };
+        }
+    }
+
+    Guid? pinId = (req?.PinToActiveProject ?? true) ? session.ActiveProjectId : null;
+    var saved = store.Plugins.Save(session.OwnerId, def, pinId);
+    var updatedThread = store.Threads.LinkPlugin(session.OwnerId, threadId, saved.Slug);
+    return Results.Ok(new
+    {
+        plugin = saved,
+        thread = updatedThread,
+        plugins = store.Plugins.List(session.OwnerId, session.ActiveProjectId),
+        threads = store.Threads.List(session.OwnerId),
+    });
+});
+
+app.MapGet("/api/ai/local-agents", (WorkspaceStore store, LocalAgentCliRunner cliRunner) =>
+    Results.Ok(new
+    {
+        enabled = cliRunner.IsEnabledForHost(store),
+        agents = cliRunner.ProbeAgents(store),
+    }));
+
+app.MapPost("/api/ai/local-agents/run", async (HttpContext context, WorkspaceStore store, LocalAgentCliRunner cliRunner, LocalAgentRunRequest req) =>
+{
+    var session = CurrentSession(context);
+    string mcpUrl = OriginBaseUrl(context) + "/api/mcp";
+    var reply = await cliRunner.RunAsync(store, session, mcpUrl, req, null, context.RequestAborted);
+    reply = RecordThreadTurn(store, session, req.ThreadId, req.Prompt, reply);
+    return Results.Ok(reply);
+});
+
+app.MapPost("/api/ai/local-agents/stream", async (HttpContext context, WorkspaceStore store, LocalAgentCliRunner cliRunner, LocalAgentRunRequest req) =>
+{
+    var session = CurrentSession(context);
+    string mcpUrl = OriginBaseUrl(context) + "/api/mcp";
+    context.Response.StatusCode = 200;
+    context.Response.ContentType = "text/event-stream; charset=utf-8";
+    context.Response.Headers.CacheControl = "no-cache, no-store";
+    context.Response.Headers["X-Accel-Buffering"] = "no";
+
+    async Task WriteSseAsync(LocalAgentStreamEvent ev)
+    {
+        if (ev.Kind == "done" && ev.FinalResponse != null && req.ThreadId.HasValue)
+        {
+            ev = ev with { FinalResponse = RecordThreadTurn(store, session, req.ThreadId, req.Prompt, ev.FinalResponse) };
+        }
+        string json = JsonSerializer.Serialize(ev, WorkspaceToolExecutor.JsonOptions);
+        await context.Response.WriteAsync($"event: {ev.Kind}\ndata: {json}\n\n", context.RequestAborted);
+        await context.Response.Body.FlushAsync(context.RequestAborted);
+    }
+
+    try
+    {
+        await cliRunner.RunAsync(store, session, mcpUrl, req, WriteSseAsync, context.RequestAborted);
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+        await WriteSseAsync(new LocalAgentStreamEvent("error", ex.Message));
+    }
+});
+
+app.MapPost("/api/ai/chat", async (HttpContext context, WorkspaceStore store, AiAssistantHarness ai, LocalAgentCliRunner cliRunner, AiChatRequest req) =>
+{
+    var session = CurrentSession(context);
+    var conn = store.AiProviders.Resolve(session.OwnerId, req.ConnectionId)
+        ?? throw new WorkspaceException(400, "Add an AI provider connection (Codex CLI, Claude Code CLI, OpenAI, Anthropic, Gemini, or OpenAI-compatible endpoint) before starting a chat.");
+    if (conn.Provider is "codex_cli" or "claude_code_cli" or "gemini_cli")
+    {
+        bool allowMutations = !(req.RequireApprovalForMutations ?? conn.RequireApprovalForMutations);
+        var cliReq = new LocalAgentRunRequest(
+            ProviderId: conn.Provider,
+            Prompt: req.Prompt,
+            Model: conn.Model == "default" ? null : conn.Model,
+            AllowMutations: allowMutations,
+            AllowSolver: allowMutations,
+            History: req.History,
+            ThreadId: req.ThreadId);
+        var cliReply = await cliRunner.RunAsync(store, session, OriginBaseUrl(context) + "/api/mcp", cliReq, null, context.RequestAborted);
+        cliReply = RecordThreadTurn(store, session, req.ThreadId, req.Prompt, cliReply);
+        return Results.Ok(cliReply);
+    }
+    var executor = new WorkspaceToolExecutor(store, session.OwnerId, session.ActiveProjectId);
+    var reply = await ai.ChatAsync(conn, req, executor, context.RequestAborted);
+    reply = RecordThreadTurn(store, session, req.ThreadId, req.Prompt, reply);
+    return Results.Ok(reply);
+});
+
+app.MapPost("/api/ai/chat/approve", async (HttpContext context, WorkspaceStore store, AiAssistantHarness ai, AiApproveToolsRequest req) =>
+{
+    var session = CurrentSession(context);
+    var conn = store.AiProviders.Resolve(session.OwnerId, req.ConnectionId)
+        ?? throw new WorkspaceException(400, "AI provider connection not found.");
+    var executor = new WorkspaceToolExecutor(store, session.OwnerId, session.ActiveProjectId);
+    var reply = await ai.ExecuteApprovedCallsAsync(conn, req, executor, context.RequestAborted);
+    reply = RecordThreadTurn(store, session, req.ThreadId, null, reply);
+    return Results.Ok(reply);
+});
+
+// Specialized CalculiX Domain Utilities (Deck Linter, Card Reference, Log Diagnostics)
+app.MapPost("/api/calculix/lint", async (HttpContext context, WorkspaceStore store, CalculixLintRequest? req) =>
+{
+    var session = CurrentSession(context);
+    var executor = new WorkspaceToolExecutor(store, session.OwnerId, session.ActiveProjectId);
+    var args = JsonSerializer.SerializeToElement(new
+    {
+        useActiveModel = req?.UseActiveModel ?? string.IsNullOrWhiteSpace(req?.InpText),
+        inpText = req?.InpText
+    }, WorkspaceToolExecutor.JsonOptions);
+    var report = await executor.ExecuteToolAsync("calculix_lint_deck", args, WorkspaceToolExecutor.FullOwnerPermissions, context.RequestAborted);
+    return Results.Ok(new { report });
+});
+
+app.MapGet("/api/calculix/reference", (string? query) =>
+    Results.Ok(new { cards = CalculixDomainHarness.ListReferenceCards(query) }));
+
+app.MapPost("/api/calculix/diagnose", async (HttpContext context, WorkspaceStore store, CalculixDiagnoseRequest? req) =>
+{
+    var session = CurrentSession(context);
+    var executor = new WorkspaceToolExecutor(store, session.OwnerId, session.ActiveProjectId);
+    var args = JsonSerializer.SerializeToElement(new
+    {
+        logText = req?.LogText,
+        staText = req?.StaText,
+        cvgText = req?.CvgText
+    }, WorkspaceToolExecutor.JsonOptions);
+    var diagnosis = await executor.ExecuteToolAsync("calculix_diagnose_log", args, WorkspaceToolExecutor.FullOwnerPermissions, context.RequestAborted);
+    return Results.Ok(new { diagnosis });
+});
+
+// Streamable HTTP Model Context Protocol (MCP) Endpoint
+app.MapPost("/api/mcp", async (HttpContext context, WorkspaceStore store) =>
+{
+    Guid ownerId;
+    Guid? activeProjectId;
+    Guid? pinnedProjectId;
+    IReadOnlySet<string> perms;
+
+    if (context.Items.TryGetValue(typeof(ResolvedApiToken), out var tokObj) && tokObj is ResolvedApiToken pat)
+    {
+        ownerId = pat.OwnerId;
+        pinnedProjectId = pat.ProjectId;
+        activeProjectId = pat.ProjectId;
+        perms = WorkspaceToolExecutor.PermissionsFromTokenScopes(pat.Scopes);
+    }
+    else
+    {
+        var session = CurrentSession(context);
+        ownerId = session.OwnerId;
+        activeProjectId = session.ActiveProjectId;
+        pinnedProjectId = null;
+        perms = WorkspaceToolExecutor.FullOwnerPermissions;
+    }
+
+    using var doc = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
+    var executor = new WorkspaceToolExecutor(store, ownerId, activeProjectId, pinnedProjectId);
+    var response = await WorkspaceMcpServer.HandleJsonRpcAsync(doc.RootElement, executor, perms, context.RequestAborted);
+    if (response == null) return Results.StatusCode(202);
+    return Results.Json(response, WorkspaceToolExecutor.JsonOptions);
+});
+
 // Deliberately no catch-all renderer proxy: host control, session creation and commands stay private.
 app.MapGet("/", () => Results.Redirect("/workspace.html"));
 app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(clientRoot) });
