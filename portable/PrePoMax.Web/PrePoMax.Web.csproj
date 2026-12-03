@@ -9,5 +9,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="ExternalTools\Fatigue\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="ExternalTools\PythonApi\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

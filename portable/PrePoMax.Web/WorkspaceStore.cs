@@ -20,11 +20,13 @@ public sealed class WorkspaceStore : BackgroundService
     public bool EnableTestAiProvider { get; }
     public DurableStorageOptions Options => Durable.Options;
     public AnalysisJobManager Jobs { get; }
+    public FatigueJobManager Fatigue { get; }
+    public AutomationExecutionManager Automation { get; }
 
     private readonly object _sync = new();
     private readonly Dictionary<Guid, Workspace> _liveProjects = [];
 
-    public WorkspaceStore(IConfiguration configuration, AnalysisJobManager jobs)
+    public WorkspaceStore(IConfiguration configuration, AnalysisJobManager jobs, FatigueJobManager fatigue, AutomationExecutionManager automation)
     {
         var options = DurableStorageOptions.FromLookup(key => configuration[key]);
         Durable = new DurableProjectStore(options);
@@ -35,6 +37,8 @@ public sealed class WorkspaceStore : BackgroundService
         FatigueSnCurves = new DurableFatigueSnCurveStore(options);
         EnableTestAiProvider = configuration["PREPOMAX_WEB_ENABLE_TEST_AI_PROVIDER"] is "1" or "true" or "True";
         Jobs = jobs;
+        Fatigue = fatigue;
+        Automation = automation;
     }
 
     public Workspace OpenWorkspaceForOwner(Guid ownerId, Guid? projectId = null)

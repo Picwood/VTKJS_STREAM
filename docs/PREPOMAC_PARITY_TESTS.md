@@ -2,7 +2,7 @@
 
 Generated from [parity/plan.json](parity/plan.json), updated 2026-11-26. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
 
-**54 acceptance cases** (37 in_progress, 4 passed, 13 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
+**54 acceptance cases** (40 in_progress, 4 passed, 10 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
 
 Implementation order, release gates, comparison rules, numerical thresholds and evidence requirements are in the [roadmap](PREPOMAC_IMPLEMENTATION_ROADMAP.md). Cases with `web_only` reference mode cover online behavior absent from desktop Prepomac. `mixed` cases retain desktop semantics and add an explicitly adapted hosted/native boundary.
 
@@ -921,11 +921,11 @@ Evidence: [M12_FATIGUE_ANALYSIS.md](M12_FATIGUE_ANALYSIS.md), [REPORT.md](eviden
 
 ## M13 — Python/API, journal and automation parity
 
-Milestone prerequisites: M01. Status: **planned**.
+Milestone prerequisites: M01. Status: **in_progress**.
 
 ### M13-T01 — Public Python/API validation and readback
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Api_Enum_Vocabulary.py](../../../../APIs/Python/Test_Scripts/Test_Api_Enum_Vocabulary.py), [Test_Api_Keyword_Arguments.py](../../../../APIs/Python/Test_Scripts/Test_Api_Keyword_Arguments.py), [Test_Api_Session_Rules.py](../../../../APIs/Python/Test_Scripts/Test_Api_Session_Rules.py), [Audit_API_Documentation.py](../../../../APIs/Python/Test_Scripts/Audit_API_Documentation.py), [Audit_API_Coverage.py](../../../../APIs/Python/Test_Scripts/Audit_API_Coverage.py).
 
@@ -937,11 +937,15 @@ Additional completion prerequisites: M08, M09, M10, M11, M12.
 2. Unknown keywords/types/invalid numeric values cannot mutate or record commands.
 3. Run the source API unchanged when the hosted Python adapter is available; any temporary semantic HTTP adapter is explicitly recorded rather than called unchanged-script parity.
 
-Evidence: none recorded.
+Implemented hosted Python pmx SDK semantic adapter (prepomax_pmx_sdk.py over StdioBridge and /api/automation/rpc) with 23 canonical enum vocabularies, 50 documented methods, strict @strict_api keyword/type/finite validation (difflib suggestions, preserved inspect.signature, zero mutation on refusal, clean PythonAPIException without .NET stack traces), IntList.contains() validation, ModelProperties.NumberOfCycles persistence, and managed work_directory confinement. Explicitly recorded as hosted semantic adapter rather than in-process CLR pythonnet unchanged-script parity; retained as in_progress pending M14 cross-host desktop-oracle runs.
+
+Implementation: [ProjectAutomation.cs](../portable/PrePoMax.Application/ProjectAutomation.cs), [StaticModelMetadata.cs](../portable/PrePoMax.Persistence/StaticModelMetadata.cs), [prepomax_pmx_sdk.py](../portable/PrePoMax.Web/ExternalTools/PythonApi/prepomax_pmx_sdk.py), [AutomationExecutionManager.cs](../portable/PrePoMax.Web/AutomationExecutionManager.cs), [journalAutomationEditor.ts](../prototypes/VtkJsStreaming/src/client/src/journalAutomationEditor.ts).
+
+Evidence: [M13_PYTHON_API_JOURNALS_AUTOMATION.md](M13_PYTHON_API_JOURNALS_AUTOMATION.md), [REPORT.md](evidence/M13-python-automation-2026-12-03/REPORT.md), [summary.json](evidence/M13-python-automation-2026-12-03/summary.json).
 
 ### M13-T02 — Recorded scripts, command journals and regeneration
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Rpc_Live_Session.py](../../../../APIs/Python/Test_Scripts/Test_Rpc_Live_Session.py), [Test_Journal_Mesh_Setup.py](../../../../APIs/Python/Test_Scripts/Test_Journal_Mesh_Setup.py), [Test_Record_And_Run_History_Output.py](../../../../APIs/Python/Test_Scripts/Test_Record_And_Run_History_Output.py), [Test_Batch_Run.py](../../../../APIs/Python/Test_Scripts/Test_Batch_Run.py), [Test_Prompt_Refused.py](../../../../APIs/Python/Test_Scripts/Test_Prompt_Refused.py).
 
@@ -953,11 +957,15 @@ Additional completion prerequisites: M07, M09.
 2. Preserve each declared expected exit/report condition, including batch errors 3/4/7 and strict-prompt refusal 5.
 3. Replay paths use managed artifact/work directories; existing unrelated files are not overwritten, and recorded scripts keep their documented scope/import rules.
 
-Evidence: none recorded.
+Implemented durable per-project DurableProjectJournalStore synced with Workspace Undo/Redo branches, recordScript inner-command suppression & local-function isolation (def _recorded_script_N():), partial-failure vs no-op recording, byte-identical normalized CalculiX .inp journal replay onto fresh projects, regeneration with pmx.is_rerun=True, derived history outputs & case-insensitive replace_from_table parity, and exact unattended exit codes (0 Ok, 3 ScriptError, 4 TimedOut, 5 PromptRefused with Warning/OKCancel/refused=True, 7 Cancelled). Verified via 5,050 .NET checks, 34/34 live M13 HTTP E2E checks, and Chromium WebGL2 Playwright; retained as in_progress pending M14 cross-host desktop-oracle runs.
+
+Implementation: [ProjectAutomation.cs](../portable/PrePoMax.Application/ProjectAutomation.cs), [AutomationExecutionManager.cs](../portable/PrePoMax.Web/AutomationExecutionManager.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [journalAutomationEditor.ts](../prototypes/VtkJsStreaming/src/client/src/journalAutomationEditor.ts), [M13AutomationJournalChecks.cs](../portable/tests/MeshIO.Characterization/M13AutomationJournalChecks.cs), [test-m13-python-automation.py](../scripts/test-m13-python-automation.py), [m13-python-journal.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m13-python-journal.spec.mts).
+
+Evidence: [M13_PYTHON_API_JOURNALS_AUTOMATION.md](M13_PYTHON_API_JOURNALS_AUTOMATION.md), [REPORT.md](evidence/M13-python-automation-2026-12-03/REPORT.md), [summary.json](evidence/M13-python-automation-2026-12-03/summary.json).
 
 ### M13-T03 — Automation transports and hosted execution permissions
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `mixed`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `mixed`.
 
 References: [Test_Rpc_Server.py](../../../../APIs/Python/Test_Scripts/Test_Rpc_Server.py), [Test_Rpc_Live_Session.py](../../../../APIs/Python/Test_Scripts/Test_Rpc_Live_Session.py), [Test_Mcp_Http.py](../../../../APIs/Python/Test_Scripts/Test_Mcp_Http.py), [Test_Mcp_Workflow.py](../../../../APIs/Python/Test_Scripts/Test_Mcp_Workflow.py).
 
@@ -970,9 +978,11 @@ Additional completion prerequisites: M06, M02.
 3. Python/native execution runs only inside the defined owned artifact/resource boundary; an arbitrary project upload cannot execute server code.
 4. Mark native job branches planned until an explicit later execution adapter is available; the R1 external-solver handoff remains valid.
 
-Transport-specific desktop assertions need explicit adapters; preserve operation semantics rather than reproducing a named pipe in a browser.
+Transport-specific desktop named pipes are replaced by hosted HTTP JSON-RPC 2.0 (/api/automation/rpc) and Streamable HTTP MCP (/api/mcp, 25 tools including automation_describe_api, journal_get, journal_export_python, python_exec) with Bearer PAT and session cookie auth. Preserves exclusive -32001 BUSY locking, -32602 INVALID_PARAMS, requestTimeoutSeconds async handoff/wait/cancel, readOnly lock across concurrent status calls, head+tail bounded stdout truncation, AST sandbox security blocking subprocess/network escapes, zero auto-execution on upload, unified UI/Python/MCP journal identity, multi-owner isolation, and full restart durability. Retained as in_progress pending M14 integrated cross-host qualification.
 
-Evidence: none recorded.
+Implementation: [AutomationExecutionManager.cs](../portable/PrePoMax.Web/AutomationExecutionManager.cs), [WorkspaceMcpServer.cs](../portable/PrePoMax.Web/WorkspaceMcpServer.cs), [WorkspaceStore.cs](../portable/PrePoMax.Web/WorkspaceStore.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [prepomax_pmx_sdk.py](../portable/PrePoMax.Web/ExternalTools/PythonApi/prepomax_pmx_sdk.py), [pluginAiEditor.ts](../prototypes/VtkJsStreaming/src/client/src/pluginAiEditor.ts), [test-m13-python-automation.py](../scripts/test-m13-python-automation.py).
+
+Evidence: [M13_PYTHON_API_JOURNALS_AUTOMATION.md](M13_PYTHON_API_JOURNALS_AUTOMATION.md), [REPORT.md](evidence/M13-python-automation-2026-12-03/REPORT.md), [summary.json](evidence/M13-python-automation-2026-12-03/summary.json).
 
 ## M14 — Integrated Prepomac parity and production qualification
 

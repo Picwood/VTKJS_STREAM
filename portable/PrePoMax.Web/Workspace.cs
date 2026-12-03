@@ -13,6 +13,8 @@ public sealed class Workspace : IAsyncDisposable
     public string? SelectedTreeKey { get; private set; }
     public string ScratchDirectory { get; }
     public string JobsDirectory { get; }
+    public DurableProjectJournalStore Journal { get; }
+    private int _journalSuppressionDepth;
     public DateTimeOffset LastAccessedUtc { get; private set; } = DateTimeOffset.UtcNow;
 
     private readonly DurableProjectStore _store;
@@ -150,7 +152,7 @@ public sealed class Workspace : IAsyncDisposable
         return null;
     }
 
-    private ResultField[] Fields() => ReadOnlySnapshot?.Fields ?? (_fields ??= ProjectResults.List(EffectiveResultProject(), _postProcessing));
+    internal ResultField[] Fields() => ReadOnlySnapshot?.Fields ?? (_fields ??= ProjectResults.List(EffectiveResultProject(), _postProcessing));
 
     public Workspace(DurableProjectStore store, WorkspaceStore hostStore, DurableProjectManifest manifest, bool isLocalPilot)
     {
@@ -164,6 +166,7 @@ public sealed class Workspace : IAsyncDisposable
         SelectedTreeKey = manifest.SelectedTreeKey;
         ScratchDirectory = store.ProjectScratchDirectory(ProjectId);
         JobsDirectory = store.ProjectJobsDirectory(ProjectId);
+        Journal = new DurableProjectJournalStore(JobsDirectory);
 
         _commands = new ProjectCommandSession(
             ScratchDirectory,
@@ -571,6 +574,9 @@ public sealed class Workspace : IAsyncDisposable
             return sets.FirstOrDefault(s => s.ResultSetId == id)?.Name;
         return null;
     }
+
+    internal string? ActiveResultSetDisplayName() => ActiveResultSetName();
+    internal string[] ResultSetNames() => (_manifest.ResultSets ?? []).Select(s => s.Name).ToArray();
 
     public PostProcessingOverview SetComplexSettings(string type, double angleDeg)
     {
@@ -1050,10 +1056,43 @@ public sealed class Workspace : IAsyncDisposable
         finally { if (!accepted) await RetireRenderer(trial); }
     }
 
+    public void PushJournalSuppression() => Interlocked.Increment(ref _journalSuppressionDepth);
+    public void PopJournalSuppression() => Interlocked.Decrement(ref _journalSuppressionDepth);
+    public bool IsJournalSuppressed => Volatile.Read(ref _journalSuppressionDepth) > 0;
+
+    public void RecordJournalIfAllowed(string actor, string kind, string summary, int revBefore, int revAfter, string pythonCode)
+    {
+        if (IsJournalSuppressed) return;
+        Journal.Record(actor, kind, summary, revBefore, revAfter, pythonCode);
+    }
+
+    public void RecordEditToJournal(EditRequest edit, int revBefore, int revAfter, string actor = "ui")
+    {
+        if (IsJournalSuppressed || revAfter <= revBefore) return;
+        string S(string? v) => DurableProjectJournalStore.PyStr(v);
+        string N(double? v) => DurableProjectJournalStore.PyNum(v ?? 0);
+        string py = edit.Action switch
+        {
+            "material-add" => $"pmx.model.materials.add({S(edit.Name)}, [pmx.create.elastic({N(edit.E)}, {N(edit.Nu)})])",
+            "material-density-save" => $"pmx.model.materials.replace({S(edit.Name)}, properties=[pmx.create.elastic({N(edit.E)}, {N(edit.Nu)}){(edit.Density.HasValue ? $", pmx.create.density({N(edit.Density)})" : "")}])",
+            "material-remove" => $"pmx.model.materials.remove([{S(edit.Name)}])",
+            "boundary-add" when string.Equals(edit.BoundaryKind, "Fixed", StringComparison.OrdinalIgnoreCase) =>
+                $"pmx.model.steps[{S(edit.Step)}].bcs.add_fixed({S(edit.Name)}, pmx.create.region('NodeSetName', {S(edit.Region)}))",
+            "support-add" => $"pmx.model.steps[{S(edit.Step)}].bcs.add_fixed({S(edit.Name)}, pmx.create.region('NodeSetName', {S(edit.Region)}))",
+            "force-add" => $"pmx.model.steps[{S(edit.Step)}].loads.add_concentrated_force({S(edit.Name)}, pmx.create.region('NodeSetName', {S(edit.Region)}), f1={N(edit.F1)}, f2={N(edit.F2)}, f3={N(edit.F3)})",
+            "pressure-add" => $"pmx.model.steps[{S(edit.Step)}].loads.add_pressure({S(edit.Name)}, pmx.create.region('SurfaceName', {S(edit.Region)}), {N(edit.Magnitude)})",
+            "gravity-add" => $"pmx.model.steps[{S(edit.Step)}].loads.add_gravity({S(edit.Name)}, pmx.create.region('ElementSetName', {S(edit.Region)}), f1={N(edit.A1)}, f2={N(edit.A2)}, f3={N(edit.A3)})",
+            "step-add" => $"pmx.model.steps.add_static({S(edit.StepSettings?.Name ?? edit.Name)})",
+            _ => $"# UI action '{edit.Action}' on '{edit.Name ?? edit.Step ?? "model"}'"
+        };
+        Journal.Record(actor, "edit", $"UI {edit.Action} ({edit.Name ?? edit.Step ?? "model"})", revBefore, revAfter, py);
+    }
+
     public void MoveHistory(bool redo)
     {
         Touch();
         _commands.MoveHistory(redo);
+        Journal.SyncUndoRedo(redo, Revision);
         ClearActiveResultSetSelection();
         InvalidateScene();
     }

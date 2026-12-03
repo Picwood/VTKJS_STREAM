@@ -34,6 +34,8 @@ builder.Services.AddSingleton<OptimizationJobManager>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<OptimizationJobManager>());
 builder.Services.AddSingleton<FatigueJobManager>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<FatigueJobManager>());
+builder.Services.AddSingleton<AutomationExecutionManager>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<AutomationExecutionManager>());
 builder.Services.AddSingleton<AiAssistantHarness>();
 builder.Services.AddSingleton<LocalAgentCliRunner>();
 builder.Services.AddSingleton<WorkspaceStore>();
@@ -119,8 +121,9 @@ app.Use(async (context, next) =>
 
     var store = context.RequestServices.GetRequiredService<WorkspaceStore>();
 
-    // Streamable HTTP MCP endpoint (/api/mcp): accepts scoped Bearer PATs or an active owner session cookie.
-    if (path == "/api/mcp")
+    // Streamable HTTP MCP endpoint (/api/mcp) & Hosted Automation RPC (/api/automation/rpc):
+    // accepts scoped Bearer PATs or an active owner session cookie.
+    if (path == "/api/mcp" || path == "/api/automation/rpc")
     {
         string authHeader = context.Request.Headers.Authorization.ToString();
         if (authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
@@ -148,15 +151,18 @@ app.Use(async (context, next) =>
     context.Items[typeof(DurableSessionInfo)] = session;
     context.Items["SessionToken"] = rawToken!;
 
-    // Account, project-collection, plugin library, AI harness, integration, and CalculiX utility endpoints
-    // enforce ownership directly and acquire per-project workspace gates inside their own executors.
+    // Account, project-collection, plugin library, AI harness, integration, CalculiX, fatigue, and automation endpoints
+    // enforce ownership directly and acquire per-project workspace gates inside their own executors (preventing deadlocks during concurrent status/cancel).
     if (path.StartsWithSegments("/api/auth") ||
         path.StartsWithSegments("/api/projects") ||
         path.StartsWithSegments("/api/plugins") ||
         path.StartsWithSegments("/api/integrations") ||
         path.StartsWithSegments("/api/ai") ||
         path.StartsWithSegments("/api/calculix") ||
-        path.StartsWithSegments("/api/fatigue"))
+        path.StartsWithSegments("/api/fatigue") ||
+        path.StartsWithSegments("/api/automation") ||
+        path.StartsWithSegments("/api/workspace/automation") ||
+        path.StartsWithSegments("/api/workspace/journal"))
     {
         await next(context);
         return;
@@ -802,17 +808,22 @@ app.MapPost("/api/workspace/edit", (HttpContext context, EditRequest edit) =>
     }
     if (edit.Action == "material-add")
     {
+        int revBeforeMat = workspace.Revision;
         var receipt = workspace.Create(new MaterialCreateCommand(Guid.NewGuid(), workspace.Revision, edit.Name!,
             edit.E ?? throw new ArgumentException("Supply E."), edit.Nu ?? throw new ArgumentException("Supply nu.")));
+        workspace.RecordEditToJournal(edit, revBeforeMat, workspace.Revision);
         return Results.Ok(new { revision = workspace.Revision, receipt });
     }
     if (edit.Action == "section-assign")
     {
+        int revBeforeSec = workspace.Revision;
         var receipt = workspace.Assign(new MaterialAssignCommand(Guid.NewGuid(), workspace.Revision, edit.Name!, workspace.MaterialId(edit.Region)));
+        workspace.RecordEditToJournal(edit, revBeforeSec, workspace.Revision);
         return Results.Ok(new { revision = workspace.Revision, receipt });
     }
+    int revBeforeEdit = workspace.Revision;
     string candidate = workspace.NewPath();
-    try { workspace.Edit(edit, candidate); workspace.Commit(candidate); }
+    try { workspace.Edit(edit, candidate); workspace.Commit(candidate); workspace.RecordEditToJournal(edit, revBeforeEdit, workspace.Revision); }
     finally { if (candidate != workspace.ProjectPath && File.Exists(candidate)) File.Delete(candidate); }
     return Results.Ok(new { revision = workspace.Revision });
 });
@@ -2103,6 +2114,108 @@ app.MapGet("/api/workspace/fatigue/jobs/{jobId:guid}/package", async (HttpContex
     context.Response.ContentType = "application/zip";
     context.Response.Headers.ContentDisposition = $"attachment; filename=\"fatigue-job-{jobId:N}.zip\"";
     await context.Response.Body.WriteAsync(zipBytes, context.RequestAborted);
+});
+
+// --- M13: Public Python/API (`pmx`), Command Journals, Replay/Regeneration & Hosted JSON-RPC Automation ---
+
+Workspace ResolveAutomationWorkspace(HttpContext context, WorkspaceStore store, out bool forceReadOnly)
+{
+    if (context.Items.TryGetValue(typeof(ResolvedApiToken), out var tokObj) && tokObj is ResolvedApiToken pat)
+    {
+        var perms = WorkspaceToolExecutor.PermissionsFromTokenScopes(pat.Scopes);
+        forceReadOnly = !perms.Contains("mutate_model");
+        return store.OpenWorkspaceForOwner(pat.OwnerId, pat.ProjectId);
+    }
+    var session = CurrentSession(context);
+    forceReadOnly = false;
+    return store.GetOrOpenWorkspace(session, CurrentToken(context), out _);
+}
+
+app.MapGet("/api/automation/vocabulary", () =>
+    Results.Ok(PythonEnumVocabularyRegistry.Describe()));
+
+app.MapGet("/api/automation/sdk/prepomax_pmx_sdk.py", async (HttpContext context, AutomationExecutionManager automation) =>
+{
+    if (automation.SdkPath == null || !File.Exists(automation.SdkPath))
+        throw new WorkspaceException(404, "Bundled prepomax_pmx_sdk.py was not found.");
+    context.Response.ContentType = "text/x-python; charset=utf-8";
+    context.Response.Headers.ContentDisposition = "attachment; filename=\"prepomax_pmx_sdk.py\"";
+    await context.Response.WriteAsync(File.ReadAllText(automation.SdkPath), context.RequestAborted);
+});
+
+app.MapPost("/api/automation/rpc", async (HttpContext context, WorkspaceStore store, FatigueJobManager fatigue, AutomationExecutionManager automation) =>
+{
+    var workspace = ResolveAutomationWorkspace(context, store, out bool forceReadOnly);
+    using var doc = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
+    var response = await automation.HandleRpcAsync(workspace, store, fatigue, doc.RootElement, forceReadOnly, context.RequestAborted);
+    return Results.Json(response, WorkspaceToolExecutor.JsonOptions);
+});
+
+app.MapGet("/api/workspace/journal", (HttpContext context, WorkspaceStore store) =>
+{
+    var workspace = ResolveAutomationWorkspace(context, store, out _);
+    return Results.Ok(workspace.Journal.Snapshot(workspace.Revision, workspace.ProjectName));
+});
+
+app.MapGet("/api/workspace/journal/script", async (HttpContext context, WorkspaceStore store) =>
+{
+    var workspace = ResolveAutomationWorkspace(context, store, out _);
+    var snap = workspace.Journal.Snapshot(workspace.Revision, workspace.ProjectName);
+    context.Response.ContentType = "text/x-python; charset=utf-8";
+    context.Response.Headers.ContentDisposition = "attachment; filename=\"prepomax-journal.py\"";
+    await context.Response.WriteAsync(snap.PythonScript, context.RequestAborted);
+});
+
+app.MapPost("/api/workspace/journal/replay", async (HttpContext context, WorkspaceStore store, FatigueJobManager fatigue, AutomationExecutionManager automation, AutomationReplayRequest? req) =>
+{
+    var workspace = ResolveAutomationWorkspace(context, store, out bool forceReadOnly);
+    var report = await automation.ReplayJournalAsync(workspace, store, fatigue, req ?? new(), isRegenerate: false, forceReadOnly);
+    return Results.Ok(new { report, journal = workspace.Journal.Snapshot(workspace.Revision, workspace.ProjectName) });
+});
+
+app.MapPost("/api/workspace/journal/regenerate", async (HttpContext context, WorkspaceStore store, FatigueJobManager fatigue, AutomationExecutionManager automation, AutomationReplayRequest? req) =>
+{
+    var workspace = ResolveAutomationWorkspace(context, store, out bool forceReadOnly);
+    var report = await automation.ReplayJournalAsync(workspace, store, fatigue, req ?? new(ResetModelFromInitialImport: true), isRegenerate: true, forceReadOnly);
+    return Results.Ok(new { report, journal = workspace.Journal.Snapshot(workspace.Revision, workspace.ProjectName) });
+});
+
+app.MapGet("/api/workspace/automation/runs", (HttpContext context, WorkspaceStore store, AutomationExecutionManager automation) =>
+{
+    var workspace = ResolveAutomationWorkspace(context, store, out bool forceReadOnly);
+    return Results.Ok(new
+    {
+        status = automation.GetStatus(workspace, forceReadOnly),
+        runs = automation.ListRuns(workspace.OwnerId, workspace.ProjectId, workspace.JobsDirectory),
+        journal = workspace.Journal.Snapshot(workspace.Revision, workspace.ProjectName),
+    });
+});
+
+app.MapPost("/api/workspace/automation/run", async (HttpContext context, WorkspaceStore store, FatigueJobManager fatigue, AutomationExecutionManager automation, AutomationExecRequest req) =>
+{
+    var workspace = ResolveAutomationWorkspace(context, store, out bool forceReadOnly);
+    var launched = await automation.StartExecAsync(workspace, store, fatigue, req, forceReadOnly);
+    return Results.Ok(new
+    {
+        running = launched.Running,
+        runId = launched.RunId,
+        status = launched.Status,
+        report = launched.Report,
+        journal = workspace.Journal.Snapshot(workspace.Revision, workspace.ProjectName),
+    });
+});
+
+app.MapGet("/api/workspace/automation/runs/{runId:guid}", (HttpContext context, WorkspaceStore store, AutomationExecutionManager automation, Guid runId) =>
+{
+    var workspace = ResolveAutomationWorkspace(context, store, out _);
+    return Results.Ok(new { report = automation.GetRun(workspace.OwnerId, workspace.ProjectId, workspace.JobsDirectory, runId) });
+});
+
+app.MapPost("/api/workspace/automation/runs/{runId:guid}/cancel", async (HttpContext context, WorkspaceStore store, AutomationExecutionManager automation, Guid runId) =>
+{
+    var workspace = ResolveAutomationWorkspace(context, store, out _);
+    var report = await automation.CancelRunAsync(workspace.OwnerId, workspace.ProjectId, workspace.JobsDirectory, runId);
+    return Results.Ok(new { report });
 });
 
 // Deliberately no catch-all renderer proxy: host control, session creation and commands stay private.

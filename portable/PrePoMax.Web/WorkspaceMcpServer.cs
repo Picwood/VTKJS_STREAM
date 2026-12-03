@@ -331,8 +331,31 @@ public sealed class WorkspaceToolExecutor : IWorkspaceToolExecutor
             }),
             "plugin_save" => SavePluginTool(arguments),
             "plugin_run" => await RunPluginToolAsync(arguments, allowedPermissions, cancellationToken),
+            "automation_describe_api" => ToEl(PythonEnumVocabularyRegistry.Describe()),
+            "journal_get" => await WithWorkspaceAsync(ws => Task.FromResult(ToEl(ws.Journal.Snapshot(ws.Revision, ws.ProjectName))), cancellationToken),
+            "journal_export_python" => await WithWorkspaceAsync(ws =>
+            {
+                var snap = ws.Journal.Snapshot(ws.Revision, ws.ProjectName);
+                return Task.FromResult(ToEl(new { activeCount = snap.ActiveCount, undoneCount = snap.UndoneCount, script = snap.PythonScript }));
+            }, cancellationToken),
+            "python_exec" => await RunPythonExecToolAsync(arguments, allowedPermissions, cancellationToken),
             _ => throw new ArgumentException($"Unsupported tool '{toolName}'.")
         };
+    }
+
+    private async Task<JsonElement> RunPythonExecToolAsync(JsonElement arguments, IReadOnlySet<string> allowedPermissions, CancellationToken ct)
+    {
+        string code = RequireString(arguments, "code");
+        bool readOnly = GetBool(arguments, "readOnly", !allowedPermissions.Contains("mutate_model"));
+        bool forceReadOnly = !allowedPermissions.Contains("mutate_model");
+        bool recordScript = GetBool(arguments, "recordScript", true);
+        bool strictPrompts = GetBool(arguments, "strictPrompts", true);
+        int? timeout = GetOptionalInt(arguments, "timeoutSeconds");
+        var ws = _lockedWorkspace ?? _store.OpenWorkspaceForOwner(_ownerId, _pinnedProjectId ?? _activeProjectId);
+        var res = await _store.Automation.StartExecAsync(ws, _store, _store.Fatigue, new AutomationExecRequest(
+            Code: code, ReadOnly: readOnly, RecordScript: recordScript, StrictPrompts: strictPrompts,
+            TimeoutSeconds: timeout, Kind: "exec", Actor: "mcp"), forceReadOnly);
+        return ToEl(res.Report ?? (object)res);
     }
 
     private JsonElement SelectProject(JsonElement arguments)
@@ -575,6 +598,14 @@ public sealed class WorkspaceToolExecutor : IWorkspaceToolExecutor
             Schema("""{"type":"object","properties":{"slug":{"type":"string"},"name":{"type":"string"},"version":{"type":"string"},"description":{"type":"string"},"author":{"type":"string"},"category":{"type":"string","enum":["workflow","calculix","postprocess","experimental"]},"runtime":{"type":"string","enum":["declarative","python_sandbox"]},"permissions":{"type":"array","items":{"type":"string"}},"parameters":{"type":"array","items":{"type":"object"}},"workflowSteps":{"type":"array","items":{"type":"object"}},"pythonScript":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}},"pinToActiveProject":{"type":"boolean"}},"required":["slug","name","runtime"]}""")),
         new("plugin_run", "Execute a saved user workspace plugin by slug with typed parameters and return step logs and structured outputs.", "mutate_model", true,
             Schema("""{"type":"object","properties":{"slug":{"type":"string"},"parameters":{"type":"object"},"timeoutSeconds":{"type":"integer"}},"required":["slug"]}""")),
+        new("automation_describe_api", "Return the public PrePoMax Python `pmx` API catalog and canonical enum vocabulary.", "read_model", false,
+            Schema("""{"type":"object","properties":{}}""")),
+        new("journal_get", "Return the active and undone entries of the project's durable command journal.", "read_model", false,
+            Schema("""{"type":"object","properties":{}}""")),
+        new("journal_export_python", "Export the current active command history branch as a deterministic, replayable `pmx` Python journal script.", "read_model", false,
+            Schema("""{"type":"object","properties":{}}""")),
+        new("python_exec", "Run a `pmx` Python automation script inside the project's sandboxed managed work_directory, sharing the exact same command journal and read-only/prompt guards as the UI.", "mutate_model", true,
+            Schema("""{"type":"object","properties":{"code":{"type":"string"},"readOnly":{"type":"boolean"},"recordScript":{"type":"boolean"},"strictPrompts":{"type":"boolean"},"timeoutSeconds":{"type":"integer"}},"required":["code"]}""")),
     ];
 }
 

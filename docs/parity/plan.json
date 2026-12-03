@@ -254,8 +254,12 @@
         "M01"
       ],
       "stream": "automation",
-      "status": "planned",
-      "completion_evidence": []
+      "status": "in_progress",
+      "completion_evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M13_PYTHON_API_JOURNALS_AUTOMATION.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M13-python-automation-2026-12-03/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M13-python-automation-2026-12-03/summary.json"
+      ]
     },
     {
       "id": "M14",
@@ -2562,7 +2566,7 @@
       "id": "M13-T01",
       "milestone": "M13",
       "title": "Public Python/API validation and readback",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Api_Enum_Vocabulary.py",
@@ -2592,15 +2596,25 @@
         "M11",
         "M12"
       ],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Implemented hosted Python pmx SDK semantic adapter (prepomax_pmx_sdk.py over StdioBridge and /api/automation/rpc) with 23 canonical enum vocabularies, 50 documented methods, strict @strict_api keyword/type/finite validation (difflib suggestions, preserved inspect.signature, zero mutation on refusal, clean PythonAPIException without .NET stack traces), IntList.contains() validation, ModelProperties.NumberOfCycles persistence, and managed work_directory confinement. Explicitly recorded as hosted semantic adapter rather than in-process CLR pythonnet unchanged-script parity; retained as in_progress pending M14 cross-host desktop-oracle runs.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectAutomation.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Persistence/StaticModelMetadata.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/ExternalTools/PythonApi/prepomax_pmx_sdk.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/AutomationExecutionManager.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/journalAutomationEditor.ts"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M13_PYTHON_API_JOURNALS_AUTOMATION.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M13-python-automation-2026-12-03/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M13-python-automation-2026-12-03/summary.json"
+      ]
     },
     {
       "id": "M13-T02",
       "milestone": "M13",
       "title": "Recorded scripts, command journals and regeneration",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Rpc_Live_Session.py",
@@ -2627,15 +2641,28 @@
         "M07",
         "M09"
       ],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Implemented durable per-project DurableProjectJournalStore synced with Workspace Undo/Redo branches, recordScript inner-command suppression & local-function isolation (def _recorded_script_N():), partial-failure vs no-op recording, byte-identical normalized CalculiX .inp journal replay onto fresh projects, regeneration with pmx.is_rerun=True, derived history outputs & case-insensitive replace_from_table parity, and exact unattended exit codes (0 Ok, 3 ScriptError, 4 TimedOut, 5 PromptRefused with Warning/OKCancel/refused=True, 7 Cancelled). Verified via 5,050 .NET checks, 34/34 live M13 HTTP E2E checks, and Chromium WebGL2 Playwright; retained as in_progress pending M14 cross-host desktop-oracle runs.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectAutomation.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/AutomationExecutionManager.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/journalAutomationEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M13AutomationJournalChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m13-python-automation.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m13-python-journal.spec.mts"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M13_PYTHON_API_JOURNALS_AUTOMATION.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M13-python-automation-2026-12-03/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M13-python-automation-2026-12-03/summary.json"
+      ]
     },
     {
       "id": "M13-T03",
       "milestone": "M13",
       "title": "Automation transports and hosted execution permissions",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "mixed",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Rpc_Server.py",
@@ -2662,9 +2689,21 @@
         "M06",
         "M02"
       ],
-      "notes": "Transport-specific desktop assertions need explicit adapters; preserve operation semantics rather than reproducing a named pipe in a browser.",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Transport-specific desktop named pipes are replaced by hosted HTTP JSON-RPC 2.0 (/api/automation/rpc) and Streamable HTTP MCP (/api/mcp, 25 tools including automation_describe_api, journal_get, journal_export_python, python_exec) with Bearer PAT and session cookie auth. Preserves exclusive -32001 BUSY locking, -32602 INVALID_PARAMS, requestTimeoutSeconds async handoff/wait/cancel, readOnly lock across concurrent status calls, head+tail bounded stdout truncation, AST sandbox security blocking subprocess/network escapes, zero auto-execution on upload, unified UI/Python/MCP journal identity, multi-owner isolation, and full restart durability. Retained as in_progress pending M14 integrated cross-host qualification.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/AutomationExecutionManager.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/WorkspaceMcpServer.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/WorkspaceStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/ExternalTools/PythonApi/prepomax_pmx_sdk.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/pluginAiEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m13-python-automation.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M13_PYTHON_API_JOURNALS_AUTOMATION.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M13-python-automation-2026-12-03/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M13-python-automation-2026-12-03/summary.json"
+      ]
     },
     {
       "id": "M14-T01",

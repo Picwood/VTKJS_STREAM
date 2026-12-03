@@ -58,7 +58,8 @@ public static class StaticModelMetadata
         Entity[]? CoordinateSystems = null, Entity[]? MeshSetupItems = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Entity[]? InitialConditions = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ParameterData[]? Parameters = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MaterialOrientationData[]? MaterialOrientations = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MaterialOrientationData[]? MaterialOrientations = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? NumberOfCycles = null);
     private static readonly JsonSerializerOptions Options = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -745,7 +746,9 @@ public static class StaticModelMetadata
             model.Constraints.Values.Select(Capture).ToArray(), userKeywords,
             mesh.CoordinateSystems.Values.Select(Capture).ToArray(), CaptureMeshSetup(mesh),
             version >= 35 ? initialConditions : null,
-            parameters, materialOrientations);
+            parameters, materialOrientations,
+            model.Properties.NumberOfCycles != null && double.IsFinite(model.Properties.NumberOfCycles.Value) && (int)Math.Round(model.Properties.NumberOfCycles.Value) > 1
+                ? (int)Math.Round(model.Properties.NumberOfCycles.Value) : null);
         return document;
     }
 
@@ -1348,6 +1351,11 @@ public static class StaticModelMetadata
             if (d.Version < 33 && mesh.MeshSetupItems.Values.Any(item => item is CadFaceMeshSize))
                 throw new InvalidDataException("CAD face sizing requires metadata v33 or later.");
             model.SetMesh(mesh); Apply(d.Properties, model.Properties);
+            if (d.NumberOfCycles is int numberOfCycles)
+            {
+                if (numberOfCycles < 1) throw new InvalidDataException("Invalid number of cycles.");
+                model.Properties.NumberOfCycles = new EquationContainer(typeof(StringIntegerConverter), numberOfCycles);
+            }
             if (model.Properties.ModelSpace != ModelSpaceEnum.ThreeD) throw new InvalidDataException("Metadata requires a 3D model.");
             if (d.Version >= 13)
                 foreach (var definition in d.Cylinders!)

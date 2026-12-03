@@ -1,4 +1,9 @@
-export type MainTabId = 'codex' | 'claude' | 'api' | 'plugins' | 'mcp';
+import {
+  createJournalAutomationController,
+  type JournalAutomationController,
+} from './journalAutomationEditor';
+
+export type MainTabId = 'codex' | 'claude' | 'api' | 'plugins' | 'mcp' | 'journal';
 export type AgentTabId = 'codex' | 'claude' | 'api';
 
 export interface PluginParameterSpecView {
@@ -247,6 +252,14 @@ export interface PluginAiWorkspaceController {
     availableLocalAgents: string[];
     lastRunStatus: string | null;
     lastLintValid: boolean | null;
+    automation: {
+      journalActiveCount: number;
+      journalUndoneCount: number;
+      automationRunCount: number;
+      lastExitCode: number | null;
+      lastExitStatus: string | null;
+      vocabCount: number;
+    };
   };
 }
 
@@ -499,7 +512,9 @@ export function createPluginAiWorkspaceController(
     api: makeTab('api', 'AI API', dotApi),
     plugins: makeTab('plugins', 'Plugins', undefined, pluginsCountPill),
     mcp: makeTab('mcp', 'MCP'),
+    journal: makeTab('journal', 'Python'),
   };
+  tabButtons.journal.title = 'Python API Console (pmx) & Command Journal';
   tabBar.append(
     tabButtons.codex,
     tabButtons.claude,
@@ -507,6 +522,7 @@ export function createPluginAiWorkspaceController(
     el('span', 'm11-tab-sep'),
     tabButtons.plugins,
     tabButtons.mcp,
+    tabButtons.journal,
   );
 
   // =========================================================================
@@ -1151,7 +1167,19 @@ export function createPluginAiWorkspaceController(
   const connectorsList = el('div', 'm11-connectors-list'); connectorsList.id = 'm11-connectors-list';
   paneMcp.append(lintCard, mcpBanner, tokenCard, connectorsList);
 
-  root.append(tabBar, agentView, panePlugins, paneMcp);
+  // =========================================================================
+  // PANE D: PYTHON AUTOMATION CONSOLE, COMMAND JOURNAL & VOCABULARY (M13)
+  // =========================================================================
+  const paneJournal = el('div', 'm11-pane'); paneJournal.id = 'm11-pane-journal'; paneJournal.hidden = true;
+  const journalController: JournalAutomationController = createJournalAutomationController(paneJournal, {
+    api: host.api,
+    run: host.run,
+    refreshWorkspace: host.refreshWorkspace,
+    setStatus: host.setStatus,
+    hasActiveProject: () => Boolean(host.getActiveProjectId()),
+  });
+
+  root.append(tabBar, agentView, panePlugins, paneMcp, paneJournal);
   container.replaceChildren(root);
 
   // =========================================================================
@@ -1167,6 +1195,7 @@ export function createPluginAiWorkspaceController(
     agentView.hidden = !isAgentTab(tab);
     panePlugins.hidden = tab !== 'plugins';
     paneMcp.hidden = tab !== 'mcp';
+    paneJournal.hidden = tab !== 'journal';
 
     for (const [k, btn] of Object.entries(tabButtons)) {
       const isAct = k === tab;
@@ -1175,6 +1204,7 @@ export function createPluginAiWorkspaceController(
     }
 
     if (isAgentTab(tab)) renderAgentWorkspace();
+    if (tab === 'journal') void journalController.refresh();
   }
 
   function getLocalAgentForTab(tab: AgentTabId): LocalAgentCliView | undefined {
@@ -1984,6 +2014,7 @@ export function createPluginAiWorkspaceController(
       renderConnectors();
       renderLintReport();
       renderCardRefs();
+      await journalController.refresh();
     } catch {
       // Initial unauthenticated boot; retries automatically once signed in
     }
@@ -2007,6 +2038,7 @@ export function createPluginAiWorkspaceController(
       availableLocalAgents: localAgents.filter(a => a.canRunInWorkspace).map(a => a.providerId),
       lastRunStatus: lastRun?.status ?? null,
       lastLintValid: lastLint?.valid ?? null,
+      automation: journalController.getDiagnostics(),
     }),
   };
 }

@@ -1,0 +1,82 @@
+{
+  "date": "2026-12-03",
+  "milestones": ["M13"],
+  "cases": ["M13-T01", "M13-T02", "M13-T03"],
+  "status": "in_progress",
+  "transport_adapter": {
+    "mode": "hosted-sandboxed-python-subprocess-and-http-jsonrpc",
+    "endpoint": "/api/automation/rpc",
+    "mcp_endpoint": "/api/mcp",
+    "sdk": "portable/PrePoMax.Web/ExternalTools/PythonApi/prepomax_pmx_sdk.py",
+    "unchanged_desktop_clr_parity": false
+  },
+  "reason_not_passed": "All Linux/Web M13-T01, M13-T02, and M13-T03 hosted Python pmx API validation, durable command journal, Undo/Redo branch sync, CalculiX deck round-trip replay, regeneration (pmx.is_rerun), derived history output parity, unattended exit codes (0/3/4/5/7), JSON-RPC 2.0 async/cancel/readOnly/truncation, AST sandbox security, external Bearer PAT SDK, 25-tool MCP integration, multi-owner isolation, restart durability, and Chromium WebGL2 UI checks pass. Retained as in_progress because PrePoMax Web uses a hosted sandboxed Python subprocess and HTTP JSON-RPC semantic adapter rather than desktop named pipes or in-process pythonnet CLR bindings; cross-host desktop-oracle runs are scheduled for M14.",
+  "capabilities_verified": {
+    "api_validation_and_vocabulary": {
+      "canonical_enums": 23,
+      "documented_methods": 50,
+      "strict_keyword_typeerror": true,
+      "difflib_suggestions": true,
+      "finite_and_type_checks": true,
+      "zero_mutation_on_refusal": true,
+      "work_directory_confinement": true,
+      "passed": true
+    },
+    "journals_replay_and_exit_codes": {
+      "unified_ui_python_mcp_journal": true,
+      "undo_redo_branch_sync": true,
+      "recorded_script_suppression_and_scoping": true,
+      "noop_vs_partial_failure_recording": true,
+      "journal_replay_calculix_deck_equality": true,
+      "regeneration_is_rerun_true": true,
+      "derived_history_outputs_and_case_insensitive_replace": true,
+      "exit_codes_verified": [0, 3, 4, 5, 7],
+      "strict_prompt_refusal_record": true,
+      "passed": true
+    },
+    "jsonrpc_security_and_isolation": {
+      "async_timeout_handoff_and_wait": true,
+      "busy_conflict_32001": true,
+      "invalid_params_32602": true,
+      "readonly_preserved_across_concurrent_status": true,
+      "stdout_head_tail_truncation": true,
+      "ast_sandbox_blocks_subprocess": true,
+      "upload_never_auto_executes": true,
+      "external_pat_sdk_rw_and_ro": true,
+      "mcp_tools_count": 25,
+      "multi_owner_isolation": true,
+      "server_restart_durability": true,
+      "passed": true
+    }
+  },
+  "verified_suites": {
+    "dotnet_web_build": { "status": "passed", "warnings": 0, "errors": 0 },
+    "dotnet_characterization_build": { "status": "passed", "warnings": 0, "errors": 0 },
+    "meshio_characterization_en_US": { "status": "passed", "checks": 5050 },
+    "meshio_characterization_it_IT": { "status": "passed", "checks": 5050 },
+    "meshio_characterization_no_external_tools": { "status": "passed", "checks": 4940 },
+    "caeresults_characterization": { "status": "passed", "checks": 358 },
+    "client_vitest": { "status": "passed", "files": 41, "tests": 167 },
+    "client_build": { "status": "passed" },
+    "python_m13_live_e2e": { "status": "passed", "checks": 34, "restart_durable": true },
+    "python_m11_regression": { "status": "passed", "checks": 37 },
+    "python_m12_regression": { "status": "passed", "checks": 44 },
+    "playwright_m13_and_regressions": {
+      "status": "passed",
+      "specs": [
+        "m13-python-journal.spec.mts",
+        "m12-fatigue.spec.mts",
+        "m10-composites.spec.mts",
+        "m09-advanced-post.spec.mts",
+        "m08-analysis-solvers.spec.mts"
+      ],
+      "passed": 5,
+      "failed": 0
+    }
+  },
+  "visual_checks": {
+    "python_console_ok_and_journal": "verified_in_chromium_webgl2",
+    "strict_prompt_refused_exit_5_banner": "verified_in_chromium_webgl2",
+    "generated_journal_script_and_enum_vocab": "verified_in_chromium_webgl2"
+  }
+}
