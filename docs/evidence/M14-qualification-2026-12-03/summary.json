@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-03",
+  "milestones": ["M14"],
+  "cases": ["M14-T01", "M14-T02", "M14-T03"],
+  "status": "in_progress",
+  "release_decision": {
+    "bounded_production_web_release": "QUALIFIED_FOR_SUPPORTED_WEB_SCOPE",
+    "full_desktop_prepomac_parity": "OPEN_PENDING_CROSS_HOST_AND_DEFERRED_GAPS"
+  },
+  "reason_not_passed": "All Linux/Web M14-T01 (35/35 golden-project, analytical CalculiX, CPU/Octave fatigue, journal replay, .pma backup/restore, 25-tool MCP, 3.07M-node brake assembly, and restart durability), M14-T02 (3-viewport responsive layout, keyboard/dialog reachability, WebGL2 context loss recovery, 3.07M-node live Intel RPL-S WebGL2 rendering, and 3 cold runs of the canonical 3M-node/5.99M-triangle WP5 benchmark on Linux Intel RPL-S Mesa Vulkan), and M14-T03 (machine-verifiable 15-milestone / 54-case / 121-source capability accounting and SHA-256 release freeze) checks completed. Retained as in_progress because full Prepomac desktop parity remains open for M01-T02 (.pmx write), M11-T01..T06 (deprioritized SRSuntour features), paired Windows/macOS desktop-oracle diffs, headed interactive X11/Wayland Chrome 3M sign-off (PEND-001), and real CuPy/CUDA + licensed MATLAB hosts; WP5 headless Linux Vulkan medians also recorded two non-hard-failure target misses (pickP95 106.6 ms vs 100 ms; scalarActivation 736.5 ms vs 500 ms).",
+  "verified_suites": {
+    "m14_t01_integrated_golden_projects": { "status": "passed", "checks": 35, "restart_durable": true },
+    "m14_t02_browser_layout_gpu_and_3m_brake": {
+      "status": "passed",
+      "gpu_renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (RPL-S), OpenGL ES 3.2)",
+      "viewports": ["1920x1080", "1440x960", "1024x768"],
+      "layout_checks": 12,
+      "webgl_context_recovery": true,
+      "brake_nodes": 3069296,
+      "brake_triangles": 1026148,
+      "browser_js_heap_mb": 89.48,
+      "approx_gpu_memory_mb": 27.11,
+      "unhandled_page_errors": 0
+    },
+    "m14_t02_wp5_3m_linux_intel_vulkan_3_cold_runs": {
+      "status": "completed_with_target_misses",
+      "run_kind": "headless-functional",
+      "qualifying_hardware_run": false,
+      "gpu_renderer": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) Graphics (RPL-S) (0x0000A788)), Intel open-source Mesa driver)",
+      "cold_runs": 3,
+      "medians": {
+        "manifestMs": 783.2,
+        "firstVisibleChunkMs": 87.6,
+        "completeLoadMs": 2711.7,
+        "longestTaskMs": 0.0,
+        "orbitMedianFps": 59.88,
+        "pickP95Ms": 106.6,
+        "scalarActivationMs": 736.5,
+        "sel3M_activationMs": 860.1,
+        "sel3M_orbitFps": 60.24,
+        "browserPeakMiB": 262.87,
+        "gpuMemoryMB": 120.86,
+        "backendManagedPeakMiB": 6.67,
+        "retainedPct": 1.43
+      }
+    },
+    "m14_t03_capability_accounting_audit": { "status": "passed", "milestones": 15, "cases": 54, "sources": 121, "drifted_sources": 13, "frozen_artifacts": 6 },
+    "parity_plan_integrity": { "status": "passed" }
+  },
+  "visual_checks": {
+    "narrow_1024x768_layout_reachability": "verified_in_chromium_intel_gpu",
+    "brake_3m_assembly_webgl2": "verified_in_chromium_intel_gpu"
+  }
+}

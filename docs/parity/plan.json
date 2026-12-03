@@ -275,8 +275,13 @@
         "M13"
       ],
       "stream": "final",
-      "status": "planned",
-      "completion_evidence": []
+      "status": "in_progress",
+      "completion_evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M14_INTEGRATED_QUALIFICATION.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/summary.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/release-manifest.json"
+      ]
     }
   ],
   "test_cases": [
@@ -2709,7 +2714,7 @@
       "id": "M14-T01",
       "milestone": "M14",
       "title": "Whole-project cross-host regression and restore",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Workflow_Geometry_To_Result.py",
@@ -2732,15 +2737,22 @@
       ],
       "comparison_policy": "native-numerical",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Verified 35/35 integrated whole-project Linux/Web golden-project lifecycles in scripts/test-m14-integrated-qualification.py (analytic cube U1=0.001 + Python journal & .pma backup/restore byte-identical CalculiX decks, two-step Python CPU vs GNU Octave FATLAB fatigue matching 15e-6, composite shell laminate + Code_Aster handoff + 25-tool MCP + durable Python plugin, 3.07M-node MAG120-BENDING-BRAKE-V2.pma, corrupt .pma protection, multi-owner isolation, and full server restart durability). Retained as in_progress pending live side-by-side Windows/macOS desktop-oracle diffs and M01-T02/M11-T01..T06 scope closure.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m14-integrated-qualification.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M14_INTEGRATED_QUALIFICATION.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/m14-t01-integrated.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/summary.json"
+      ]
     },
     {
       "id": "M14-T02",
       "milestone": "M14",
       "title": "Browser/GPU/large-model qualification",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/VTKJS_PENDING_WORK.md",
@@ -2765,15 +2777,27 @@
       ],
       "comparison_policy": "hardware-qualified",
       "additional_dependencies": [],
-      "notes": " Reference inventory extension 2026-11-09: verify-dialog-layout.py adds editor resizing and control-reachability intent. Browser adaptation compares usable form content and responsive layout; native WinForms anchors are reference implementation details. This validator has not been run in the browser.",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Verified browser responsive layout & dialog/control reachability (verify-dialog-layout.py browser adaptation) across 1920x1080, 1440x960, and 1024x768 (0 px overflow, Escape modal close, Tab keyboard focus), WebGL2 context loss & #webgl-recover-btn restoration, live 3.07M-node / 1.03M-triangle MAG120-BENDING-BRAKE-V2.pma rendering on physical Intel RPL-S GPU (89.48 MB browser JS heap, 27.11 MB approx GPU memory), and 3 uncontended cold runs of the canonical 3M-node / 5.99M-triangle WP5 benchmark on Linux Intel RPL-S Mesa Vulkan (medians: 2711.7 ms load, 59.88 FPS orbit, 60.24 FPS 3M-selection orbit, 1.43% 5-unload retention; pickP95 106.6 ms and scalarActivation 736.5 ms honestly flagged as target misses below hard fail). Retained as in_progress because headless Mesa Vulkan runs are tagged non-qualifying for headed interactive X11/Wayland Chrome sign-off (PEND-001) and multi-browser/OS matrix remains open.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m14-qualification.spec.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/benchmark/playwright.linux-gpu.config.mts"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M14_INTEGRATED_QUALIFICATION.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/m14-t02-browser-gpu.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/wp5-linux-rpl-s-run1.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/wp5-linux-rpl-s-run2.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/wp5-linux-rpl-s-run3.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/summary.json"
+      ]
     },
     {
       "id": "M14-T03",
       "milestone": "M14",
       "title": "Final capability accounting and release decision",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/PREPOMAC_WEB_PARITY.md",
@@ -2794,9 +2818,16 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Executed scripts/audit-m14-release-readiness.py reconciling all 15 milestones, 54 acceptance cases (4 passed, 43 in_progress, 7 planned: M01-T02 & M11-T01..T06), 121 reference source mappings (13 drifted upstream files explicitly inventoried), 77 declared desktop runs, and 6 SHA-256 frozen golden artifacts into release-manifest.json. Qualifies the bounded supported Production Web Release while honestly keeping Full Desktop Prepomac Parity in_progress until all unresolved/deferred gaps close.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/audit-m14-release-readiness.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M14_INTEGRATED_QUALIFICATION.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/release-manifest.json",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M14-qualification-2026-12-03/summary.json"
+      ]
     }
   ],
   "reference_sources": [

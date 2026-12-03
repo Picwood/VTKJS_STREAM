@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-03T10:42:19Z",
+  "goldenProjects": {
+    "solidAnalytic": {
+      "analyticU1": 0.001,
+      "journalReplayDeckIdentical": true,
+      "pmaBackupRestoreDeckIdentical": true,
+      "pmaBackupBytes": 5811
+    },
+    "fatigueTwoStep": {
+      "pythonCpuMaxDamage": 1.4998200071999035e-05,
+      "fatlabOctaveMaxDamage": 1.499820106068949e-05,
+      "relativeDiff": 6.592060711937999e-08,
+      "stressSourcePreserved": true
+    },
+    "compositesAndMcp": {
+      "nodes": 138,
+      "elements": 32,
+      "codeAsterFiles": [
+        "analysis.comm",
+        "mesh.msh",
+        "model.inp",
+        "manifest.json",
+        "README.txt"
+      ],
+      "mcpToolsCount": 25,
+      "pluginSlug": "python-deck-inspector"
+    },
+    "largeBrake3M": {
+      "fileBytes": 120283500,
+      "nodes": 3069296,
+      "elements": 693174,
+      "readOnly": false,
+      "importMs": 48966.3,
+      "scenePublishMs": 8956.2
+    }
+  },
+  "serverMemoryMb": {
+    "startupRssMb": 105.91,
+    "afterLargeBrakeRssMb": 2973.55,
+    "afterRestartRssMb": 107.86
+  },
+  "checksPassed": 35
+}

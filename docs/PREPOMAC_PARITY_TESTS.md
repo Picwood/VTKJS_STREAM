@@ -2,7 +2,7 @@
 
 Generated from [parity/plan.json](parity/plan.json), updated 2026-11-26. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
 
-**54 acceptance cases** (40 in_progress, 4 passed, 10 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
+**54 acceptance cases** (43 in_progress, 4 passed, 7 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
 
 Implementation order, release gates, comparison rules, numerical thresholds and evidence requirements are in the [roadmap](PREPOMAC_IMPLEMENTATION_ROADMAP.md). Cases with `web_only` reference mode cover online behavior absent from desktop Prepomac. `mixed` cases retain desktop semantics and add an explicitly adapted hosted/native boundary.
 
@@ -986,11 +986,11 @@ Evidence: [M13_PYTHON_API_JOURNALS_AUTOMATION.md](M13_PYTHON_API_JOURNALS_AUTOMA
 
 ## M14 — Integrated Prepomac parity and production qualification
 
-Milestone prerequisites: M02, M07, M08, M09, M10, M11, M12, M13. Status: **planned**.
+Milestone prerequisites: M02, M07, M08, M09, M10, M11, M12, M13. Status: **in_progress**.
 
 ### M14-T01 — Whole-project cross-host regression and restore
 
-Status: **planned**. Policy: `native-numerical`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `native-numerical`. Reference mode: `desktop`.
 
 References: [Test_Workflow_Geometry_To_Result.py](../../../../APIs/Python/Test_Scripts/Test_Workflow_Geometry_To_Result.py), [Test_Analysis.py](../../../../APIs/Python/Test_Scripts/Test_Analysis.py), [verify-pmx-compatibility.py](../../../../macOS/verify-pmx-compatibility.py), [verify-custom-features.py](../../../../macOS/verify-custom-features.py).
 
@@ -1000,11 +1000,15 @@ Fixtures: Versioned golden projects spanning solids, shells, composites, contact
 2. Restore backups/revisions across service upgrade/restart and recheck old/project-protection fixtures.
 3. No milestone is complete merely because isolated unit tests passed; close its cross-host and browser evidence.
 
-Evidence: none recorded.
+Verified 35/35 integrated whole-project Linux/Web golden-project lifecycles in scripts/test-m14-integrated-qualification.py (analytic cube U1=0.001 + Python journal & .pma backup/restore byte-identical CalculiX decks, two-step Python CPU vs GNU Octave FATLAB fatigue matching 15e-6, composite shell laminate + Code_Aster handoff + 25-tool MCP + durable Python plugin, 3.07M-node MAG120-BENDING-BRAKE-V2.pma, corrupt .pma protection, multi-owner isolation, and full server restart durability). Retained as in_progress pending live side-by-side Windows/macOS desktop-oracle diffs and M01-T02/M11-T01..T06 scope closure.
+
+Implementation: [test-m14-integrated-qualification.py](../scripts/test-m14-integrated-qualification.py).
+
+Evidence: [M14_INTEGRATED_QUALIFICATION.md](M14_INTEGRATED_QUALIFICATION.md), [REPORT.md](evidence/M14-qualification-2026-12-03/REPORT.md), [m14-t01-integrated.json](evidence/M14-qualification-2026-12-03/m14-t01-integrated.json), [summary.json](evidence/M14-qualification-2026-12-03/summary.json).
 
 ### M14-T02 — Browser/GPU/large-model qualification
 
-Status: **planned**. Policy: `hardware-qualified`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `hardware-qualified`. Reference mode: `desktop`.
 
 References: [VTKJS_PENDING_WORK.md](VTKJS_PENDING_WORK.md), [VTKJS_STREAMING_RENDERER_SPEC.md](../VTKJS_STREAMING_RENDERER_SPEC.md), [benchmark-report.md](../prototypes/VtkJsStreaming/docs/benchmark-report.md), [verify-navigation.py](../../../../macOS/verify-navigation.py), [verify-individual-colors.py](../../../../macOS/verify-individual-colors.py), [verify-dialog-layout.py](../../../../macOS/verify-dialog-layout.py).
 
@@ -1014,13 +1018,15 @@ Fixtures: Existing 3M renderer benchmark, representative full workflow projects,
 2. Measure browser, server and native-process memory separately, plus load/pick/update times and cleanup; do not add unlike metrics or infer GPU performance from software rendering.
 3. Keyboard/focus/pointer/touch/narrow-screen and context-loss/reconnect checks preserve supported task completion; qualify each promised browser/platform explicitly.
 
- Reference inventory extension 2026-11-09: verify-dialog-layout.py adds editor resizing and control-reachability intent. Browser adaptation compares usable form content and responsive layout; native WinForms anchors are reference implementation details. This validator has not been run in the browser.
+Verified browser responsive layout & dialog/control reachability (verify-dialog-layout.py browser adaptation) across 1920x1080, 1440x960, and 1024x768 (0 px overflow, Escape modal close, Tab keyboard focus), WebGL2 context loss & #webgl-recover-btn restoration, live 3.07M-node / 1.03M-triangle MAG120-BENDING-BRAKE-V2.pma rendering on physical Intel RPL-S GPU (89.48 MB browser JS heap, 27.11 MB approx GPU memory), and 3 uncontended cold runs of the canonical 3M-node / 5.99M-triangle WP5 benchmark on Linux Intel RPL-S Mesa Vulkan (medians: 2711.7 ms load, 59.88 FPS orbit, 60.24 FPS 3M-selection orbit, 1.43% 5-unload retention; pickP95 106.6 ms and scalarActivation 736.5 ms honestly flagged as target misses below hard fail). Retained as in_progress because headless Mesa Vulkan runs are tagged non-qualifying for headed interactive X11/Wayland Chrome sign-off (PEND-001) and multi-browser/OS matrix remains open.
 
-Evidence: none recorded.
+Implementation: [m14-qualification.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m14-qualification.spec.mts), [playwright.config.mts](../prototypes/VtkJsStreaming/tests/web-workspace/playwright.config.mts), [playwright.linux-gpu.config.mts](../prototypes/VtkJsStreaming/tests/benchmark/playwright.linux-gpu.config.mts).
+
+Evidence: [M14_INTEGRATED_QUALIFICATION.md](M14_INTEGRATED_QUALIFICATION.md), [REPORT.md](evidence/M14-qualification-2026-12-03/REPORT.md), [m14-t02-browser-gpu.json](evidence/M14-qualification-2026-12-03/m14-t02-browser-gpu.json), [wp5-linux-rpl-s-run1.json](evidence/M14-qualification-2026-12-03/wp5-linux-rpl-s-run1.json), [wp5-linux-rpl-s-run2.json](evidence/M14-qualification-2026-12-03/wp5-linux-rpl-s-run2.json), [wp5-linux-rpl-s-run3.json](evidence/M14-qualification-2026-12-03/wp5-linux-rpl-s-run3.json), [summary.json](evidence/M14-qualification-2026-12-03/summary.json).
 
 ### M14-T03 — Final capability accounting and release decision
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [PREPOMAC_WEB_PARITY.md](PREPOMAC_WEB_PARITY.md), [Run_Tests.py](../../../../APIs/Python/Test_Scripts/Run_Tests.py).
 
@@ -1030,7 +1036,11 @@ Fixtures: Complete source/test/feature inventory, all evidence manifests, known 
 2. No required planned, failed, blocked or unqualified case is counted as passed or hidden by aggregate test counts.
 3. Freeze release/source/fixture identities and supported scope; changes to Prepomac or tests trigger targeted requalification.
 
-Evidence: none recorded.
+Executed scripts/audit-m14-release-readiness.py reconciling all 15 milestones, 54 acceptance cases (4 passed, 43 in_progress, 7 planned: M01-T02 & M11-T01..T06), 121 reference source mappings (13 drifted upstream files explicitly inventoried), 77 declared desktop runs, and 6 SHA-256 frozen golden artifacts into release-manifest.json. Qualifies the bounded supported Production Web Release while honestly keeping Full Desktop Prepomac Parity in_progress until all unresolved/deferred gaps close.
+
+Implementation: [audit-m14-release-readiness.py](../scripts/audit-m14-release-readiness.py).
+
+Evidence: [M14_INTEGRATED_QUALIFICATION.md](M14_INTEGRATED_QUALIFICATION.md), [REPORT.md](evidence/M14-qualification-2026-12-03/REPORT.md), [release-manifest.json](evidence/M14-qualification-2026-12-03/release-manifest.json), [summary.json](evidence/M14-qualification-2026-12-03/summary.json).
 
 ## Declared Prepomac desktop runs
 

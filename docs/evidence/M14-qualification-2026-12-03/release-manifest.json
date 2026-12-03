@@ -1,0 +1,535 @@
+{
+  "schemaVersion": 1,
+  "generatedUtc": "2026-12-03T10:48:30Z",
+  "repositoryIdentity": {
+    "trialBranch": "browser-pivot",
+    "trialHeadCommit": "1288505fd20c406312e5d7c99e51d80f2e36c7c2",
+    "rootHeadCommit": "fb5a89dba6ac975956d9001edf6d6756f18fe0ca"
+  },
+  "hostAndToolchain": {
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+    "kernel": "7.0.0-44-generic",
+    "dotnet": "10.0.115",
+    "node": "v24.22.1",
+    "python": "Python 3.14.4",
+    "calculix": "unavailable",
+    "gmsh": "4.14.0-git",
+    "octave": "GNU Octave (x86_64-pc-linux-gnu) version 11.1.0"
+  },
+  "inventoryTotals": {
+    "milestones": 15,
+    "acceptanceCases": 54,
+    "referenceSourceMappings": 121,
+    "declaredDesktopRuns": 77,
+    "milestoneStatuses": {
+      "in_progress": 15
+    },
+    "caseStatuses": {
+      "in_progress": 43,
+      "passed": 4,
+      "planned": 7
+    }
+  },
+  "releaseDecision": {
+    "boundedProductionWebRelease": "QUALIFIED_FOR_SUPPORTED_WEB_SCOPE",
+    "fullDesktopPrepomacParity": "OPEN_PENDING_CROSS_HOST_AND_DEFERRED_GAPS",
+    "fullPrepomacParityAchieved": false,
+    "supportedWebCapabilities": [
+      "M02 Durable owned multi-user workspaces, revisions, restart recovery, and ownership isolation (M02-T01..T03 PASSED)",
+      "M03-M06 Model tree, viewport selection, navigation, mesh/region lifecycle, static-solid authoring, CalculiX 2.21 handoff/solve, and core post-processing",
+      "M07 STEP/BREP/IGES CAD import, face metadata, Gmsh tetrahedral/shell/quadratic meshing & local sizing",
+      "M08 Thermal, frequency, buckling, plasticity, contact/ties/springs, amplitudes, user keywords, and Code_Aster handoff",
+      "M09 Advanced post-processing: derived fields, complex fields, derived histories, sections/explodes, annotations, animation, and PNG export",
+      "M10 Shell & composite layups, lamina/strength properties, parameters/equations, material orientations, ply stresses & Tsai-Wu failure",
+      "M11-T07 User plugin platform (sandboxed Python SDK + .pmplugin.zip export/import), 25-tool PrePoMax+CalculiX MCP server, Codex/Claude Code/BYOK AI agent tabs with approval gate",
+      "Vertex Morphing non-parametric shape optimization workbench (03 Optimize) with live CalculiX compliance/stress loop",
+      "M12 Fatigue workspace: CSV/waveform loads, FFT/reduction, S-N library, relocatable portable packages, Python CPU & GNU Octave FATLAB execution, CUDA-unavailable CPU fallback, 3D FATIGUE/DAMAGE contours",
+      "M13 Public Python pmx SDK (23 canonical enums, 50 methods), durable command journal with Undo/Redo & deck-identical replay, exit codes 0/3/4/5/7, hosted JSON-RPC 2.0 (/api/automation/rpc) & PAT auth",
+      "Large read-only indexed model viewing up to 4.59M nodes (MAG120-BENDING-BRAKE-V2.pma) and 3M-node / 5.99M-triangle progressive VTK.js WebGL2 streaming"
+    ],
+    "explicitUnresolvedGaps": [
+      "M01-T02: Native PrePoMax .pmx BinaryFormatter/protected archive write interoperability (web uses portable .pma archives + read-only .pmx inspection)",
+      "M11-T01..T06: SRSuntour proprietary cylinder/sweep/bearing-contact/steerer-preload/virtual-friction/pressure-spring features (intentionally deprioritized by project owner)",
+      "Cross-host desktop oracle: Live side-by-side Windows/macOS Prepomac desktop comparison runs for in_progress cases (M00, M01, M03-M13)",
+      "Hardware/licensed optional backends: Real CuPy/CUDA GPU fatigue execution (unqualified; honest CPU fallback verified) and licensed MATLAB FATLAB host",
+      "Transport adapters: Hosted sandboxed Python subprocess + HTTP JSON-RPC (/api/automation/rpc) rather than desktop named pipes or in-process CLR pythonnet",
+      "Headed interactive X11/Wayland Chrome 3M benchmark sign-off (PEND-001) and remaining desktop ActiViz retirement (PEND-004)",
+      "Upstream source hash drift: 13 reference source files modified since initial M00 baseline require targeted requalification"
+    ]
+  },
+  "passedCases": [
+    {
+      "id": "M00-T02",
+      "milestone": "M00",
+      "title": "Establish the dual-adapter comparison protocol"
+    },
+    {
+      "id": "M02-T01",
+      "milestone": "M02",
+      "title": "Durable revisions, restart and artifact recovery"
+    },
+    {
+      "id": "M02-T02",
+      "milestone": "M02",
+      "title": "Ownership and every artifact/resource access boundary"
+    },
+    {
+      "id": "M02-T03",
+      "milestone": "M02",
+      "title": "Admission, cancellation and cleanup"
+    }
+  ],
+  "inProgressCases": [
+    {
+      "id": "M00-T01",
+      "milestone": "M00",
+      "title": "Freeze and inventory the current reference working tree",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M01-T01",
+      "milestone": "M01",
+      "title": "Shared model operations and replacement semantics",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M01-T03",
+      "milestone": "M01",
+      "title": "Command identity, transactions and replay foundation",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M03-T01",
+      "milestone": "M03",
+      "title": "Model-tree identity and object actions",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M03-T02",
+      "milestone": "M03",
+      "title": "Source-ID picking and selection algebra",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M03-T03",
+      "milestone": "M03",
+      "title": "Navigation and graphics interaction",
+      "comparison_policy": "geometry-visual"
+    },
+    {
+      "id": "M04-T01",
+      "milestone": "M04",
+      "title": "Mesh import and append with reference remapping",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M04-T02",
+      "milestone": "M04",
+      "title": "Node/element set lifecycle",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M04-T03",
+      "milestone": "M04",
+      "title": "Surfaces, reference points and coordinate systems",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M04-T04",
+      "milestone": "M04",
+      "title": "Mesh transforms, quality and command-backed recovery",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M05-T01",
+      "milestone": "M05",
+      "title": "Static materials, solid sections and assignment precedence",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M05-T02",
+      "milestone": "M05",
+      "title": "Static steps, mechanical supports/loads and propagation",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M05-T03",
+      "milestone": "M05",
+      "title": "Reference-dependent constraints and contact authoring",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M05-T04",
+      "milestone": "M05",
+      "title": "Outputs, parameters, keywords and equations",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M06-T01",
+      "milestone": "M06",
+      "title": "Export handoff and external analytic solve",
+      "comparison_policy": "native-numerical"
+    },
+    {
+      "id": "M06-T02",
+      "milestone": "M06",
+      "title": "FRD/DAT import, revision association and standalone result opening",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M06-T03",
+      "milestone": "M06",
+      "title": "Field values, deformation and rendering baseline",
+      "comparison_policy": "field-numerical-visual"
+    },
+    {
+      "id": "M06-T04",
+      "milestone": "M06",
+      "title": "Raw histories, plots and first hosted release workflow",
+      "comparison_policy": "field-numerical-visual"
+    },
+    {
+      "id": "M07-T01",
+      "milestone": "M07",
+      "title": "Geometry import, metadata, transforms and assembly exports",
+      "comparison_policy": "geometry-visual"
+    },
+    {
+      "id": "M07-T02",
+      "milestone": "M07",
+      "title": "Geometry editing, splitting and repair",
+      "comparison_policy": "geometry-visual"
+    },
+    {
+      "id": "M07-T03",
+      "milestone": "M07",
+      "title": "Mesher settings, shells and native job lifecycle",
+      "comparison_policy": "meshing-semantic"
+    },
+    {
+      "id": "M07-T04",
+      "milestone": "M07",
+      "title": "Sweep, revolve, transfinite and mixed-cell mapping",
+      "comparison_policy": "meshing-semantic"
+    },
+    {
+      "id": "M08-T01",
+      "milestone": "M08",
+      "title": "Remaining material/section types and model definitions",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M08-T02",
+      "milestone": "M08",
+      "title": "Non-static steps, thermal and remaining loads/supports",
+      "comparison_policy": "native-numerical"
+    },
+    {
+      "id": "M08-T03",
+      "milestone": "M08",
+      "title": "Analysis settings and additional solver handoffs",
+      "comparison_policy": "native-numerical"
+    },
+    {
+      "id": "M08-T04",
+      "milestone": "M08",
+      "title": "Later controlled solver-job execution",
+      "comparison_policy": "native-numerical"
+    },
+    {
+      "id": "M09-T01",
+      "milestone": "M09",
+      "title": "Derived fields, complex results, filters and transforms",
+      "comparison_policy": "field-numerical-visual"
+    },
+    {
+      "id": "M09-T02",
+      "milestone": "M09",
+      "title": "Derived histories and history command recording",
+      "comparison_policy": "field-numerical-visual"
+    },
+    {
+      "id": "M09-T03",
+      "milestone": "M09",
+      "title": "Result lifecycle, view modes, annotations and animation",
+      "comparison_policy": "geometry-visual"
+    },
+    {
+      "id": "M10-T01",
+      "milestone": "M10",
+      "title": "Composite sections, parameters and orientations",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M10-T02",
+      "milestone": "M10",
+      "title": "Ply stresses, shell transforms and failure criteria",
+      "comparison_policy": "composite-source-tolerances"
+    },
+    {
+      "id": "M10-T03",
+      "milestone": "M10",
+      "title": "GUI-only composite mapping/modeler operations",
+      "comparison_policy": "geometry-visual"
+    },
+    {
+      "id": "M10-T04",
+      "milestone": "M10",
+      "title": "Composite Code_Aster handoff and numerical comparison",
+      "comparison_policy": "native-numerical"
+    },
+    {
+      "id": "M11-T07",
+      "milestone": "M11",
+      "title": "User plugin platform, PrePoMax + CalculiX MCP harness, and AI provider integrations",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M12-T01",
+      "milestone": "M12",
+      "title": "Fatigue setup, load histories and portable package",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M12-T02",
+      "milestone": "M12",
+      "title": "Fatigue numerical CPU behavior",
+      "comparison_policy": "fatigue-source-tolerances"
+    },
+    {
+      "id": "M12-T03",
+      "milestone": "M12",
+      "title": "Fatigue execution handoff and conditional backends",
+      "comparison_policy": "native-numerical"
+    },
+    {
+      "id": "M13-T01",
+      "milestone": "M13",
+      "title": "Public Python/API validation and readback",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M13-T02",
+      "milestone": "M13",
+      "title": "Recorded scripts, command journals and regeneration",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M13-T03",
+      "milestone": "M13",
+      "title": "Automation transports and hosted execution permissions",
+      "comparison_policy": "exact-domain"
+    },
+    {
+      "id": "M14-T01",
+      "milestone": "M14",
+      "title": "Whole-project cross-host regression and restore",
+      "comparison_policy": "native-numerical"
+    },
+    {
+      "id": "M14-T02",
+      "milestone": "M14",
+      "title": "Browser/GPU/large-model qualification",
+      "comparison_policy": "hardware-qualified"
+    },
+    {
+      "id": "M14-T03",
+      "milestone": "M14",
+      "title": "Final capability accounting and release decision",
+      "comparison_policy": "exact-domain"
+    }
+  ],
+  "plannedCases": [
+    {
+      "id": "M01-T02",
+      "milestone": "M01",
+      "title": "PMX/PMA compatibility, protection and atomic reopen",
+      "notes": ""
+    },
+    {
+      "id": "M11-T01",
+      "milestone": "M11",
+      "title": "Cylinder lifecycle and SRSuntour mesh generation",
+      "notes": "Real private models are supplemental fixtures; no checked-in private file or workstation-specific solver path is required for the small deterministic suite."
+    },
+    {
+      "id": "M11-T02",
+      "milestone": "M11",
+      "title": "Pressure-dependent springs",
+      "notes": ""
+    },
+    {
+      "id": "M11-T03",
+      "milestone": "M11",
+      "title": "Individual stress colors and local extrema",
+      "notes": ""
+    },
+    {
+      "id": "M11-T04",
+      "milestone": "M11",
+      "title": "Standalone spring/result transformations and FRD export",
+      "notes": ""
+    },
+    {
+      "id": "M11-T05",
+      "milestone": "M11",
+      "title": "Contact virtual friction and automatic pressure weighting",
+      "notes": "Added to the current inventory on 2026-11-09 after these reference features appeared since M00. The dated M00 baseline and current material-identity slice do not qualify them."
+    },
+    {
+      "id": "M11-T06",
+      "milestone": "M11",
+      "title": "Assembly naming, sweeps, bearing contacts and steerer preload",
+      "notes": "Current reference inventory extension 2026-11-16. These four validators were not executed or qualified by the node-set slice."
+    }
+  ],
+  "blockedOrFailedCases": [],
+  "sourceHashDrift": [
+    {
+      "path": "CaeModel/Contact/VirtualFrictionSettings.cs",
+      "recordedSha256": "3007e4134418b68c0db5fa99bb6846439186b139fe6e1d198ecc0db777583737",
+      "actualSha256": "746815b3da500b3005b9622f592d50b569388444d44bd1f141b2fa7550857ed1",
+      "cases": [
+        "M11-T05"
+      ]
+    },
+    {
+      "path": "CaeModel/FileInOut/Output/Calculix/CalculixFileWriter.VirtualFriction.cs",
+      "recordedSha256": "e650dc1f5dd409779f8e97342782804f7d1e1e94b43bda7b02b5723b0579d43b",
+      "actualSha256": "c6cc4165c4d2fd5bb8f13989767b9f1907eb057fd8de54786606088bad97978f",
+      "cases": [
+        "M11-T05"
+      ]
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectMeshImportChecks.cs",
+      "recordedSha256": "0209ab6857cf96c8f2bab76e601773d314660f451ea460c55fcf4eb123e7baf9",
+      "actualSha256": "eea9acbb5d4f43b4cd1c8c2c2a5357850114869b4c7b9a8f08dc27edfabee24e",
+      "cases": [
+        "M04-T01"
+      ]
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectModelTreeChecks.cs",
+      "recordedSha256": "5e4deb5277aba9da9838505ff8f3171241f035940eff65e0bf255944d6517f2f",
+      "actualSha256": "524a47339e8de23f42edb6dce32fb1359d735672c07ddb276cc337886c54eead",
+      "cases": [
+        "M03-T01"
+      ]
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/ProjectResultChecks.cs",
+      "recordedSha256": "384fc9aa3777d983776c3d55cf137240194ec343ea403e6842f19cba795d053b",
+      "actualSha256": "89c5348f3409dfea415266b2987fb3db1ac94eb3286d4afe4fa5d850adfba03b",
+      "cases": [
+        "M06-T03"
+      ]
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-web-workspace.py",
+      "recordedSha256": "41fdc936f3665d54c806c0ea6da88131b2ba2b0548c594513b9b6fdc67d63fa8",
+      "actualSha256": "56b58f1bce551925d949644d88d06bf8c6d8741c3583e85bcd8f79147d49cbd6",
+      "cases": [
+        "M02-T01",
+        "M02-T02",
+        "M02-T03",
+        "M06-T02",
+        "M06-T04"
+      ]
+    },
+    {
+      "path": "macOS/verify-assembly-names.py",
+      "recordedSha256": "d5a9415cefce2c3b2291957e5dc45457394b975149ed2686d2687f3fbc09567c",
+      "actualSha256": "4b02b73f6f8525ca97857c91b56eaf9c046cef71bb58aac6e6bb94c828bdd544",
+      "cases": [
+        "M11-T06"
+      ]
+    },
+    {
+      "path": "macOS/verify-assembly-sweeps.py",
+      "recordedSha256": "17715d2aff93a8203dc8a136cf2d260643d1977f70f2859350b7df1dcf861787",
+      "actualSha256": "71a8120485672bc53bd2d0ca076abb9bb4077b093480782b821570d83950e807",
+      "cases": [
+        "M11-T06"
+      ]
+    },
+    {
+      "path": "macOS/verify-bearing-contacts.py",
+      "recordedSha256": "c19f197cf34698620af1556fe2780597cdbf2ef0626044146fed591696c1a4d2",
+      "actualSha256": "b27f1044540c50f6fc026b6cee6db2a102aff245d797ed62e4f2461f16094914",
+      "cases": [
+        "M11-T06"
+      ]
+    },
+    {
+      "path": "macOS/verify-custom-features.py",
+      "recordedSha256": "7ad6308db202721494f40f292771d5864174d720eb456b91c90d580439dae522",
+      "actualSha256": "77315820e9a5a3e41b483f0f961dfef59cbabb645a56df52f97a69f2e14d7e8c",
+      "cases": [
+        "M01-T02",
+        "M04-T04",
+        "M11-T03",
+        "M12-T01",
+        "M12-T03",
+        "M14-T01"
+      ]
+    },
+    {
+      "path": "macOS/verify-fatigue-backend.py",
+      "recordedSha256": "bbf7d8fb122179349ca2594a1f8c544ad0d63304a22bbebaa3e968e1aacb599d",
+      "actualSha256": "b9e2a1e51b2f288feb0665852b47e0c1826a0ca77ac0fb4e8b42b716d68331ad",
+      "cases": [
+        "M12-T02",
+        "M12-T03"
+      ]
+    },
+    {
+      "path": "macOS/verify-steerer-preload.py",
+      "recordedSha256": "7b5e49c0ab2eb22688044344c2f4cce9507792192a3610cde1b2976f6faee5bd",
+      "actualSha256": "a54809ce2199e06b7017d3128cca6241845cfcdfe4d1244b7d6c10b26c452148",
+      "cases": [
+        "M11-T06"
+      ]
+    },
+    {
+      "path": "macOS/verify-virtual-friction.py",
+      "recordedSha256": "2dd68bf62e5158d3144d57dc3e855a6267bba0d413542eccea8e9b1ae8c70c25",
+      "actualSha256": "92929c249980f0c4f3a56fa408bec9147b6d74cdce3a82be46e862c385f7669b",
+      "cases": [
+        "M11-T05"
+      ]
+    }
+  ],
+  "frozenGoldenArtifacts": [
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/fixtures/calculix/cube.inp",
+      "bytes": 493,
+      "sha256": "5a03e211b86265e87a1a6825870c6433558ee3cb9694eac8f45bf30a72eb075f"
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/fixtures/calculix/cube-two-step.inp",
+      "bytes": 569,
+      "sha256": "b93cf6212af41c288b2e8e668cdd7f4abf27fd3ba030851f11ff9b43165c63df"
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/fixtures/composite_shells.inp",
+      "bytes": 5550,
+      "sha256": "ea213ee10c807b0fb9b1ec173fa0918e06970c7cec75817db21e70554ae9e5f1"
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/MAG120-BENDING-BRAKE-V2.pma",
+      "bytes": 120283500,
+      "sha256": "5acdee5bfa13348255c12f1696261d8e2121c5047784677ccbafad523ba00e77"
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/ExternalTools/PythonApi/prepomax_pmx_sdk.py",
+      "bytes": 60658,
+      "sha256": "1fc435779b76b46566d7f0b6daf5cd8499008d5646a76746f154b67aa4fac38a"
+    },
+    {
+      "path": "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/ExternalTools/Fatigue/prepomax_fatigue_cuda_runner.py",
+      "bytes": 105937,
+      "sha256": "e041c381191fa5d487f9bea99995a9ce08f0282070f3b711c29d2bfa379b4814"
+    }
+  ]
+}

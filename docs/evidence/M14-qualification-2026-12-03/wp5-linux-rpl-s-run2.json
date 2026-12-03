@@ -1,0 +1,387 @@
+{
+  "runKind": "headless-functional",
+  "qualifyingHardwareRun": false,
+  "capturedUtc": "2026-12-03T10:45:34.789Z",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36",
+  "viewport": {
+    "width": 1920,
+    "height": 1080,
+    "deviceScaleFactor": 1
+  },
+  "configuration": {
+    "chunkCellRows": 50,
+    "resourceConcurrency": 3,
+    "resourceCapBytes": 8388608
+  },
+  "canonical": {
+    "uniqueNodes": 3000000,
+    "logicalQuads": 2996501,
+    "triangles": 5993002,
+    "chunkPointTuples": 3058000
+  },
+  "network": {
+    "manifestBytes": 82317,
+    "initialResourceRequests": 150,
+    "initialBytes": 157048032,
+    "scalarRequests": 30,
+    "scalarBytes": 12232000
+  },
+  "timing": {
+    "manifestMs": 783.2,
+    "firstVisibleChunkMs": 87.6,
+    "completeLoadMs": 2627.1,
+    "firstStableFrameMs": 2631.8,
+    "longestTaskMs": 0,
+    "scalarActivationMs": null
+  },
+  "picks": {
+    "count": 30,
+    "lastMs": 115.5,
+    "p50Ms": 88.9,
+    "p95Ms": 121.2,
+    "samples": [
+      163.1,
+      93.5,
+      81.7,
+      83.1,
+      83.3,
+      86.7,
+      87.2,
+      86.6,
+      85.7,
+      90.1,
+      86.8,
+      86.6,
+      88.9,
+      88.1,
+      90,
+      88.9,
+      96.1,
+      110.2,
+      106.9,
+      104.6,
+      84.2,
+      84.2,
+      82.4,
+      102.3,
+      113.6,
+      112.8,
+      111.9,
+      121.2,
+      119.2,
+      115.5
+    ]
+  },
+  "orbit": {
+    "samples": [
+      21.900000005960464,
+      3.7000000178813934,
+      4.0999999940395355,
+      14.199999988079071,
+      16.700000017881393,
+      16.599999994039536,
+      16.69999998807907,
+      16.5,
+      16.599999994039536,
+      16.799999982118607,
+      16.5,
+      16.5,
+      16.80000001192093,
+      16.69999998807907,
+      16.700000017881393,
+      16.599999994039536,
+      16.799999982118607,
+      16.600000023841858,
+      16.599999994039536,
+      16.799999982118607,
+      16.600000023841858,
+      16.5,
+      16.69999998807907,
+      16.599999994039536,
+      16.700000017881393,
+      16.599999994039536,
+      16.599999994039536,
+      16.80000001192093,
+      16.5,
+      16.799999982118607,
+      16.5,
+      16.69999998807907,
+      16.599999994039536,
+      16.700000017881393,
+      16.799999982118607,
+      16.5,
+      16.599999994039536,
+      16.80000001192093,
+      16.69999998807907,
+      16.600000023841858,
+      16.599999994039536,
+      16.69999998807907,
+      16.599999994039536,
+      16.700000017881393,
+      16.799999982118607,
+      16.700000017881393,
+      16.599999994039536,
+      16.69999998807907,
+      16.700000017881393,
+      16.599999994039536,
+      16.80000001192093,
+      16.599999994039536,
+      16.599999994039536,
+      16.900000005960464,
+      16.599999994039536,
+      16.80000001192093,
+      16.399999976158142,
+      16.900000005960464,
+      16.5,
+      16.80000001192093
+    ],
+    "medianMs": 16.600000023841858,
+    "medianFps": 60.24096376890021
+  },
+  "multiMillionSelection": {
+    "selectedIds": 3000000,
+    "matchingPointTuples": 3058000,
+    "overlayPointTuples": 436858,
+    "overlayActors": 30,
+    "sampled": true,
+    "activationMs": 860.0999999940395,
+    "orbitSamples": [
+      6.700000017881393,
+      5.5,
+      11.599999994039536,
+      17,
+      16.400000005960464,
+      16.799999982118607,
+      16.400000005960464,
+      16.80000001192093,
+      16.69999998807907,
+      16.700000017881393,
+      16.599999994039536,
+      16.599999994039536,
+      16.69999998807907,
+      16.600000023841858,
+      16.69999998807907,
+      16.599999994039536,
+      16.80000001192093,
+      16.900000005960464,
+      16.299999982118607,
+      16.599999994039536
+    ],
+    "medianOrbitMs": 16.599999994039536
+  },
+  "browserMemory": {
+    "baseline": {
+      "usedJSHeapSize": 5354053,
+      "totalJSHeapSize": 6481709,
+      "jsHeapSizeLimit": 4395630592,
+      "v8UsedBytes": 4200388,
+      "backingStorageBytes": 1111853,
+      "embedderHeapBytes": 689072,
+      "trackedBytes": 5312241
+    },
+    "loaded": {
+      "usedJSHeapSize": 280958347,
+      "totalJSHeapSize": 282152075,
+      "jsHeapSizeLimit": 4395630592,
+      "v8UsedBytes": 14643344,
+      "backingStorageBytes": 266304651,
+      "embedderHeapBytes": 2315608,
+      "trackedBytes": 280947995
+    },
+    "cycles": [
+      {
+        "cycle": 1,
+        "loaded": 280948347,
+        "unloaded": 8076925,
+        "actors": 0,
+        "chunks": 0
+      },
+      {
+        "cycle": 2,
+        "loaded": 280965111,
+        "unloaded": 8514449,
+        "actors": 0,
+        "chunks": 0
+      },
+      {
+        "cycle": 3,
+        "loaded": 281188479,
+        "unloaded": 8741901,
+        "actors": 0,
+        "chunks": 0
+      },
+      {
+        "cycle": 4,
+        "loaded": 281287911,
+        "unloaded": 8995389,
+        "actors": 0,
+        "chunks": 0
+      },
+      {
+        "cycle": 5,
+        "loaded": 281659263,
+        "unloaded": 9259841,
+        "actors": 0,
+        "chunks": 0
+      }
+    ],
+    "retainedRatio": 0.014321799486143587
+  },
+  "gpu": {
+    "propCount": 31,
+    "invisiblePropCount": 0,
+    "gpuMemoryMB": 120.86484399999999,
+    "points": 3058903,
+    "verts": 0,
+    "lines": 0,
+    "triangles": 5994064,
+    "str": "propCount: 31\ninvisiblePropCount: 0\ngpuMemoryMB: 120.86484399999999\npoints: 3058903\nverts: 0\nlines: 0\ntriangles: 5994064",
+    "vendor": "Google Inc. (Intel)",
+    "renderer": "ANGLE (Intel, Vulkan 1.4.335 (Intel(R) Graphics (RPL-S) (0x0000A788)), Intel open-source Mesa driver)"
+  },
+  "backend": {
+    "baseline": {
+      "protocolVersion": "1.0",
+      "serverVersion": "0.1.0",
+      "processId": 313,
+      "workingSetBytes": 108462080,
+      "peakWorkingSetBytes": 108462080,
+      "managedHeapBytes": 7970736,
+      "committedManagedBytes": 7258112,
+      "totalAllocatedBytes": 10681976,
+      "gen0Collections": 2,
+      "gen1Collections": 1,
+      "gen2Collections": 0,
+      "sceneInitializationMs": 734.3236,
+      "sceneId": "10000000-0000-0000-0000-000000000002",
+      "sceneRevision": 1,
+      "actors": 1,
+      "chunks": 30,
+      "uniqueSourceNodes": 3000000,
+      "logicalQuads": 2996501,
+      "chunkPointTuples": 3058000,
+      "triangles": 5993002,
+      "descriptorBytes": 157048032,
+      "requestCount": 152,
+      "resourceRequestCount": 150,
+      "resourceResponseBytes": 157048032,
+      "canceledRequestCount": 0
+    },
+    "peak": {
+      "protocolVersion": "1.0",
+      "serverVersion": "0.1.0",
+      "processId": 313,
+      "workingSetBytes": 119930880,
+      "peakWorkingSetBytes": 119930880,
+      "managedHeapBytes": 12862592,
+      "committedManagedBytes": 16887808,
+      "totalAllocatedBytes": 27894512,
+      "gen0Collections": 4,
+      "gen1Collections": 1,
+      "gen2Collections": 0,
+      "sceneInitializationMs": 734.3236,
+      "sceneId": "10000000-0000-0000-0000-000000000002",
+      "sceneRevision": 2,
+      "actors": 1,
+      "chunks": 30,
+      "uniqueSourceNodes": 3000000,
+      "logicalQuads": 2996501,
+      "chunkPointTuples": 3058000,
+      "triangles": 5993002,
+      "descriptorBytes": 157048032,
+      "requestCount": 832,
+      "resourceRequestCount": 780,
+      "resourceResponseBytes": 797472160,
+      "canceledRequestCount": 0
+    },
+    "managedPeakAboveBaseline": 4891856
+  },
+  "observability": {
+    "serverVersion": "0.1.0",
+    "initialRequestCount": 152,
+    "initialResourceEvents": 150,
+    "initialResourceBytes": 157048032,
+    "canceledRequests": 0
+  },
+  "gates": {
+    "serverReadyToManifest": {
+      "status": "pass",
+      "value": 783.2,
+      "target": "<= 2000 ms"
+    },
+    "manifestToFirstChunk": {
+      "status": "pass",
+      "value": 87.6,
+      "target": "<= 5000 ms"
+    },
+    "completeLoad": {
+      "status": "pass",
+      "value": 2627.1,
+      "target": "<= 15000 ms"
+    },
+    "longestTask": {
+      "status": "pass",
+      "value": 0,
+      "target": "<= 200 ms"
+    },
+    "orbitFps": {
+      "status": "fail",
+      "value": 60.24096376890021,
+      "target": ">= 30 FPS",
+      "note": "Headless run is non-qualifying; physical headed rerun required."
+    },
+    "pickP95": {
+      "status": "fail",
+      "value": 121.2,
+      "target": "<= 100 ms",
+      "note": "Headless run is non-qualifying; physical headed rerun required."
+    },
+    "scalarActivation": {
+      "status": "fail",
+      "value": 736.5,
+      "target": "<= 500 ms"
+    },
+    "multiMillionSelectedIds": {
+      "status": "pass",
+      "value": 3000000,
+      "target": "= 3000000"
+    },
+    "multiMillionOverlayPoints": {
+      "status": "pass",
+      "value": 436858,
+      "target": "1..500000"
+    },
+    "multiMillionSelectionActivation": {
+      "status": "pass",
+      "value": 860.0999999940395,
+      "target": "<= 2000 ms"
+    },
+    "multiMillionSelectionOrbit": {
+      "status": "fail",
+      "value": 60.24096387705205,
+      "target": ">= 20 FPS",
+      "note": "Headless run is non-qualifying; physical headed rerun required."
+    },
+    "browserPeak": {
+      "status": "pass",
+      "value": 275635754,
+      "target": "<= 700 MiB"
+    },
+    "gpuMemory": {
+      "status": "fail",
+      "value": 120.86484399999999,
+      "target": "<= 700 MB",
+      "note": "Headless run is non-qualifying; physical headed rerun required."
+    },
+    "backendManagedPeak": {
+      "status": "pass",
+      "value": 4891856,
+      "target": "<= 400 MiB"
+    },
+    "retainedAfterFiveUnloads": {
+      "status": "pass",
+      "value": 0.014321799486143587,
+      "target": "<= 10%"
+    }
+  }
+}

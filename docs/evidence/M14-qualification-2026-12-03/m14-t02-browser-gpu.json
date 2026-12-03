@@ -1,0 +1,43 @@
+{
+  "capturedUtc": "2026-12-03T10:43:56.929Z",
+  "gpuInfo": {
+    "hasCanvas": true,
+    "hasWebGl2": true,
+    "vendor": "Google Inc. (Intel)",
+    "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (RPL-S), OpenGL ES 3.2)"
+  },
+  "layoutChecksCount": 12,
+  "viewportsVerified": [
+    "1920x1080",
+    "1440x960",
+    "1024x768"
+  ],
+  "keyboardTabTags": [
+    "results-tab",
+    "optimize-tab",
+    "plugins-tab",
+    "account-button",
+    "open-project",
+    "save-project"
+  ],
+  "webglContextLossRecovery": {
+    "supported": true,
+    "lostObserved": true,
+    "restored": true
+  },
+  "largeBrake4M": {
+    "skipped": false,
+    "nodes": 3069296,
+    "elements": 693174,
+    "geometryCounts": "513,064 points · 1,026,148 triangles",
+    "importAndGeometryMs": 56858,
+    "browserMemoryDomain": {
+      "usedJSHeapMb": 89.48,
+      "approxGpuMemoryMb": 27.112128,
+      "pipelinePoints": 513064,
+      "pipelinePolys": 1026148,
+      "pipelineChunks": 14
+    }
+  },
+  "unhandledPageErrors": 0
+}

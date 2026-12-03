@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url';
 import playwrightTest from '../../src/client/node_modules/@playwright/test/index.js';
 const { defineConfig } = playwrightTest;
 const hardware = process.env.PREPOMAX_BRAKE_HARDWARE === '1';
+const linuxGpu = process.env.PREPOMAX_LINUX_PHYSICAL_GPU === '1';
 const runRoot = mkdtempSync(join(tmpdir(), 'prepomax-pw-web-'));
 export default defineConfig({
   testDir: '.', testMatch: '*.spec.mts', timeout: 60_000, workers: 1, reporter: 'list',
   outputDir: 'test-results/web-workspace',
   use: { baseURL: 'http://localhost:5191', viewport: { width: 1440, height: 960 }, headless: !hardware,
-    launchOptions: { args: hardware ? [] : ['--use-angle=swiftshader', '--enable-webgl'] } },
+    launchOptions: { args: hardware ? [] : linuxGpu ? ['--use-gl=angle', '--use-angle=gl', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] : ['--use-angle=swiftshader', '--enable-webgl'] } },
   // Each pilot host admits eight workspaces. Keep each test context isolated
   // while running the authoring lifecycles on their own disposable host.
   projects: [

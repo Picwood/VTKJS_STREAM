@@ -559,6 +559,18 @@ qualified before the advanced/custom operations it exposes are implemented.
 
 ### M14 — Integrated qualification
 
+**Status (`in_progress` — Bounded Production Web Release QUALIFIED across integrated golden projects, Linux physical-GPU 3M/3.07M-node qualification, and machine-verifiable capability accounting; Full Desktop Prepomac Parity explicitly OPEN pending cross-host/deferred gaps, see [`M14_INTEGRATED_QUALIFICATION.md`](M14_INTEGRATED_QUALIFICATION.md)):**
+- **`M14-T01` Integrated Golden-Project & Restore Qualification (`scripts/test-m14-integrated-qualification.py`, `35/35` passing):**
+  executed four multi-subsystem golden lifecycles against authenticated `PrePoMax.Web`:
+  (A) Solid 3D analytic cube via external Python `pmx` SDK + CalculiX 2.21 (`U1 = 0.001000000`, `rel_tol = 1e-5`, `abs_tol = 1e-10`) + journal replay & portable `.pma` backup/restore producing byte-identical normalized `.inp` decks;
+  (B) Two-step fatigue matching closed-form Miner damage (`15e-6`) across Python CPU (`1.4998200072e-05`) and GNU Octave FATLAB (`1.4998201061e-05`, rel diff `6.59e-8`) with honest CUDA fallback & `SourceStressResultSetId` preservation;
+  (C) Composite shell laminate (`composite_shells.inp`, 138 nodes / 32 S8R) with Code_Aster `.zip` handoff, CalculiX ply solve, 25-tool `/api/mcp` (`calculix_lint_deck`), and durable Python SDK plugin (`828` DOFs);
+  (D) Real-world `120.28 MB` `MAG120-BENDING-BRAKE-V2.pma` (`3,069,296` nodes, `693,174` elements) + corrupt `.pma` protection (`HTTP 400`), multi-owner isolation (`HTTP 404`), and full service restart durability across all 6 golden projects, journals, fatigue jobs, plugins, and PATs.
+- **`M14-T02` Browser, Physical-GPU, Responsive Layout & 3M-Node Qualification (`prototypes/VtkJsStreaming/tests/web-workspace/m14-qualification.spec.mts`, `tests/benchmark/playwright.linux-gpu.config.mts`):**
+  verified `1920×1080`, `1440×960`, and `1024×768` responsive layout & dialog/control reachability (`verify-dialog-layout.py` browser adaptation: 0 px horizontal overflow, Escape modal dismissal, Tab keyboard navigation, all 4 top tabs & 6 agent tabs reachable), WebGL2 context-loss & `#webgl-recover-btn` restoration, live 3.07M-node / 1.03M-triangle `MAG120-BENDING-BRAKE-V2.pma` rendering on real Intel Raptor Lake-S GPU (`89.48 MB` JS heap, `27.11 MB` approx GPU memory), and 3 uncontended cold runs of the canonical 3M-node / 5.99M-triangle WP5 benchmark on Linux Intel RPL-S Mesa Vulkan (`59.88 FPS` steady orbit, `60.24 FPS` 3M-selection orbit, `2,711.7 ms` full load, `1.43%` 5-unload retention; honest headless-GPU tag and two non-hard-failure target misses `pickP95 = 106.6 ms` and `scalarActivation = 736.5 ms` recorded without weakening thresholds).
+- **`M14-T03` Machine-Verifiable Capability Accounting & Source Freeze (`scripts/audit-m14-release-readiness.py`, `docs/evidence/M14-qualification-2026-12-03/release-manifest.json`):**
+  reconciled all 15 milestones, 54 acceptance cases (`4 passed`, `43 in_progress`, `7 planned`), 121 reference source mappings (`13` drifted upstream files flagged), 77 declared desktop runs, and 6 SHA-256 frozen golden artifacts with zero hidden or misclassified cases.
+
 1. Run representative whole projects across both hosts: author, save, reopen,
    export, external/native solve where claimed, inspect, export again and restore.
 2. Qualify browser/platform/physical-GPU behavior, source-prescribed large-scene
