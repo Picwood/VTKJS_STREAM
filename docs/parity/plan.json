@@ -240,8 +240,12 @@
         "M09"
       ],
       "stream": "fatigue",
-      "status": "planned",
-      "completion_evidence": []
+      "status": "in_progress",
+      "completion_evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M12_FATIGUE_ANALYSIS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M12-fatigue-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M12-fatigue-2026-12-02/summary.json"
+      ]
     },
     {
       "id": "M13",
@@ -2435,7 +2439,7 @@
       "id": "M12-T01",
       "milestone": "M12",
       "title": "Fatigue setup, load histories and portable package",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "APIs/Python/Test_Scripts/Test_Custom_Feature_API.py",
@@ -2456,15 +2460,33 @@
       ],
       "comparison_policy": "exact-domain",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Implemented and verified in Linux/Web (copy-on-edit/cancel, CSV & generated load histories, reductions & FFT, 6 S-N presets + owner CRUD, per-part node_sn_ids.bin, wrong-mesh & missing-STRESS refusal, preserved STRESS source across repeated runs, and relocatable Unicode package export & execution). Retained as in_progress pending live side-by-side desktop-oracle comparison run.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/CaeResults/CaeResults.csproj",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectFatigue.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/FatigueJobManager.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Workspace.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/WorkspaceStore.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/fatigueEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/workspace.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/workspace.html",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/MeshIO.Characterization/M12FatigueChecks.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/fatigueEditor.test.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m12-fatigue.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m12-fatigue.spec.mts"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M12_FATIGUE_ANALYSIS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M12-fatigue-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M12-fatigue-2026-12-02/summary.json"
+      ]
     },
     {
       "id": "M12-T02",
       "milestone": "M12",
       "title": "Fatigue numerical CPU behavior",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "macOS/verify-fatigue-backend.py"
@@ -2484,15 +2506,24 @@
       ],
       "comparison_policy": "fatigue-source-tolerances",
       "additional_dependencies": [],
-      "notes": "",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Bundled prepomax_fatigue_cuda_runner.py and fatlab/ shims verified byte-identical to upstream; all 30/30 upstream verify-fatigue-backend.py tests (24 FatigueBackendChecks + 5 FatlabEngineParity + 1 OctaveFatlabDriverIntegration) plus live hosted two-step Python CPU and FATLAB (Octave) checks pass at exact upstream tolerances (rtol=1e-9, atol=1e-10). Retained as in_progress pending live desktop-oracle side-by-side comparison archive.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/ExternalTools/Fatigue/prepomax_fatigue_cuda_runner.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/ExternalTools/Fatigue/fatlab/run_prepomax_fatlab.m",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Application/ProjectFatigue.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m12-fatigue.py"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M12_FATIGUE_ANALYSIS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M12-fatigue-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M12-fatigue-2026-12-02/summary.json"
+      ]
     },
     {
       "id": "M12-T03",
       "milestone": "M12",
       "title": "Fatigue execution handoff and conditional backends",
-      "status": "planned",
+      "status": "in_progress",
       "reference_mode": "desktop",
       "reference_paths": [
         "macOS/verify-custom-features.py",
@@ -2513,9 +2544,19 @@
       ],
       "comparison_policy": "native-numerical",
       "additional_dependencies": [],
-      "notes": "First release external solving is unchanged; remote fatigue execution, if chosen, requires the M02 controlled operation boundary.",
-      "implementation_paths": [],
-      "evidence": []
+      "notes": "Controlled hosted Python CPU and FATLAB (GNU Octave) execution, FATIGUE_PROGRESS tracking, cancellation, FATIGUE FRD 3D WebGL2 import, and explicit CUDA-unavailable -> NumPy/CPU fallback reporting are verified. Python CUDA and FATLAB (MATLAB) retain explicit unqualified status until run on real CuPy/CUDA GPU and licensed MATLAB reference environments.",
+      "implementation_paths": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/FatigueJobManager.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/Program.cs",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/src/client/src/fatigueEditor.ts",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/test-m12-fatigue.py",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/prototypes/VtkJsStreaming/tests/web-workspace/m12-fatigue.spec.mts"
+      ],
+      "evidence": [
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/M12_FATIGUE_ANALYSIS.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M12-fatigue-2026-12-02/REPORT.md",
+        "PERSONAL/Linux_Port_trial/VTKJS_STREAM/docs/evidence/M12-fatigue-2026-12-02/summary.json"
+      ]
     },
     {
       "id": "M13-T01",

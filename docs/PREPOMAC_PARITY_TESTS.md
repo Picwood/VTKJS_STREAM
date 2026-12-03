@@ -2,7 +2,7 @@
 
 Generated from [parity/plan.json](parity/plan.json), updated 2026-11-26. Edit the registry and regenerate with `python3 scripts/check-web-parity-plan.py --write-catalogue` from the trial root.
 
-**54 acceptance cases** (34 in_progress, 4 passed, 16 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
+**54 acceptance cases** (37 in_progress, 4 passed, 13 planned) map 74 desktop scripts (77 declared runs), 3 offline checks and 19 custom verifiers. These are mappings, not passing test results. The registry separately tracks desktop run outcomes and web-case evidence.
 
 Implementation order, release gates, comparison rules, numerical thresholds and evidence requirements are in the [roadmap](PREPOMAC_IMPLEMENTATION_ROADMAP.md). Cases with `web_only` reference mode cover online behavior absent from desktop Prepomac. `mixed` cases retain desktop semantics and add an explicitly adapted hosted/native boundary.
 
@@ -863,11 +863,11 @@ Evidence: [REPORT.md](evidence/M11-plugins-mcp-2026-12-02/REPORT.md), [summary.j
 
 ## M12 — Fatigue workspace and calculation handoff
 
-Milestone prerequisites: M09. Status: **planned**.
+Milestone prerequisites: M09. Status: **in_progress**.
 
 ### M12-T01 — Fatigue setup, load histories and portable package
 
-Status: **planned**. Policy: `exact-domain`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `exact-domain`. Reference mode: `desktop`.
 
 References: [Test_Custom_Feature_API.py](../../../../APIs/Python/Test_Scripts/Test_Custom_Feature_API.py), [verify-custom-features.py](../../../../macOS/verify-custom-features.py).
 
@@ -877,11 +877,15 @@ Fixtures: Source load-file formats and generated histories, result-step associat
 2. Reject wrong-mesh/missing-stress inputs; keep original stress-result association across repeated fatigue runs.
 3. Package handoff JSON/manifest/INP/FRDs/loads/runner survives relocation and includes all required managed artifacts.
 
-Evidence: none recorded.
+Implemented and verified in Linux/Web (copy-on-edit/cancel, CSV & generated load histories, reductions & FFT, 6 S-N presets + owner CRUD, per-part node_sn_ids.bin, wrong-mesh & missing-STRESS refusal, preserved STRESS source across repeated runs, and relocatable Unicode package export & execution). Retained as in_progress pending live side-by-side desktop-oracle comparison run.
+
+Implementation: [CaeResults.csproj](../portable/CaeResults/CaeResults.csproj), [ProjectFatigue.cs](../portable/PrePoMax.Application/ProjectFatigue.cs), [FatigueJobManager.cs](../portable/PrePoMax.Web/FatigueJobManager.cs), [Workspace.cs](../portable/PrePoMax.Web/Workspace.cs), [WorkspaceStore.cs](../portable/PrePoMax.Web/WorkspaceStore.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [fatigueEditor.ts](../prototypes/VtkJsStreaming/src/client/src/fatigueEditor.ts), [workspace.ts](../prototypes/VtkJsStreaming/src/client/src/workspace.ts), [workspace.html](../prototypes/VtkJsStreaming/src/client/workspace.html), [M12FatigueChecks.cs](../portable/tests/MeshIO.Characterization/M12FatigueChecks.cs), [fatigueEditor.test.ts](../prototypes/VtkJsStreaming/src/client/src/fatigueEditor.test.ts), [test-m12-fatigue.py](../scripts/test-m12-fatigue.py), [m12-fatigue.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m12-fatigue.spec.mts).
+
+Evidence: [M12_FATIGUE_ANALYSIS.md](M12_FATIGUE_ANALYSIS.md), [REPORT.md](evidence/M12-fatigue-2026-12-02/REPORT.md), [summary.json](evidence/M12-fatigue-2026-12-02/summary.json).
 
 ### M12-T02 — Fatigue numerical CPU behavior
 
-Status: **planned**. Policy: `fatigue-source-tolerances`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `fatigue-source-tolerances`. Reference mode: `desktop`.
 
 References: [verify-fatigue-backend.py](../../../../macOS/verify-fatigue-backend.py).
 
@@ -891,11 +895,15 @@ Fixtures: Exact NumPy fatigue fixtures: independent load cases, fast/general pat
 2. Keep fast/general comparison rtol=1e-9, atol=1e-10 and source per-test tighter/default bounds; compare every result field, not damage alone.
 3. Match physical-plane damage accumulation before choosing the governing plane and validate scaling/batch independence.
 
-Evidence: none recorded.
+Bundled prepomax_fatigue_cuda_runner.py and fatlab/ shims verified byte-identical to upstream; all 30/30 upstream verify-fatigue-backend.py tests (24 FatigueBackendChecks + 5 FatlabEngineParity + 1 OctaveFatlabDriverIntegration) plus live hosted two-step Python CPU and FATLAB (Octave) checks pass at exact upstream tolerances (rtol=1e-9, atol=1e-10). Retained as in_progress pending live desktop-oracle side-by-side comparison archive.
+
+Implementation: [prepomax_fatigue_cuda_runner.py](../portable/PrePoMax.Web/ExternalTools/Fatigue/prepomax_fatigue_cuda_runner.py), [run_prepomax_fatlab.m](../portable/PrePoMax.Web/ExternalTools/Fatigue/fatlab/run_prepomax_fatlab.m), [ProjectFatigue.cs](../portable/PrePoMax.Application/ProjectFatigue.cs), [test-m12-fatigue.py](../scripts/test-m12-fatigue.py).
+
+Evidence: [M12_FATIGUE_ANALYSIS.md](M12_FATIGUE_ANALYSIS.md), [REPORT.md](evidence/M12-fatigue-2026-12-02/REPORT.md), [summary.json](evidence/M12-fatigue-2026-12-02/summary.json).
 
 ### M12-T03 — Fatigue execution handoff and conditional backends
 
-Status: **planned**. Policy: `native-numerical`. Reference mode: `desktop`.
+Status: **in_progress**. Policy: `native-numerical`. Reference mode: `desktop`.
 
 References: [verify-custom-features.py](../../../../macOS/verify-custom-features.py), [verify-fatigue-backend.py](../../../../macOS/verify-fatigue-backend.py).
 
@@ -905,9 +913,11 @@ Fixtures: Portable CPU package, CUDA-unavailable environment, controlled cancell
 2. For a backend without reference numerical qualification, retain unqualified status until both desktop and web-handoff numerical fixtures run on the required environment.
 3. Never equate an installed launcher or successful package export with CUDA/MATLAB/FATLAB numerical parity.
 
-First release external solving is unchanged; remote fatigue execution, if chosen, requires the M02 controlled operation boundary.
+Controlled hosted Python CPU and FATLAB (GNU Octave) execution, FATIGUE_PROGRESS tracking, cancellation, FATIGUE FRD 3D WebGL2 import, and explicit CUDA-unavailable -> NumPy/CPU fallback reporting are verified. Python CUDA and FATLAB (MATLAB) retain explicit unqualified status until run on real CuPy/CUDA GPU and licensed MATLAB reference environments.
 
-Evidence: none recorded.
+Implementation: [FatigueJobManager.cs](../portable/PrePoMax.Web/FatigueJobManager.cs), [Program.cs](../portable/PrePoMax.Web/Program.cs), [fatigueEditor.ts](../prototypes/VtkJsStreaming/src/client/src/fatigueEditor.ts), [test-m12-fatigue.py](../scripts/test-m12-fatigue.py), [m12-fatigue.spec.mts](../prototypes/VtkJsStreaming/tests/web-workspace/m12-fatigue.spec.mts).
+
+Evidence: [M12_FATIGUE_ANALYSIS.md](M12_FATIGUE_ANALYSIS.md), [REPORT.md](evidence/M12-fatigue-2026-12-02/REPORT.md), [summary.json](evidence/M12-fatigue-2026-12-02/summary.json).
 
 ## M13 — Python/API, journal and automation parity
 

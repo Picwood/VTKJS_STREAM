@@ -7,4 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="../PrePoMax.Application/PrePoMax.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="ExternalTools\Fatigue\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -58,6 +58,7 @@
 <Compile Include="../../CaeResults/HistoryOutputs/ResultHistoryOutputFromField.cs" />
 <Compile Include="../../CaeResults/HistoryOutputs/ResultHistoryOutput.cs" />
 <Compile Include="../../CaeResults/FileInOut/Input/CalculiX/FrdFileReader.Aggregate.cs" />
+<Compile Include="../../CaeResults/FileInOut/Output/CalculiX/FrdFileWriter.cs" />
 <Compile Include="../../CaeResults/FileInOut/Output/ResultHistoryOutput/ResultHistoryOutputWriter.cs" />
 </ItemGroup>  <ItemGroup><Compile Include="../../CaeResults/FileInOut/Input/OpenFoam/OpenFoamFileReader.cs" /></ItemGroup>
 </Project>

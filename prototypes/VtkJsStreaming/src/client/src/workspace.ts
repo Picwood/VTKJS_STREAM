@@ -46,6 +46,9 @@ import {
 import {
   createPluginAiWorkspaceController, type PluginAiWorkspaceController,
 } from './pluginAiEditor';
+import {
+  createFatigueWorkspaceController, type FatigueWorkspaceController,
+} from './fatigueEditor';
 
 type TreeNode = ActionTreeNode;
 interface Material { id: string; name: string; youngsModulus: number; poissonsRatio: number; density?: number | null }
@@ -289,9 +292,28 @@ async function run(task: () => Promise<void>): Promise<void> {
 }
 
 let activeTabMode: 'prepare' | 'results' | 'optimize' | 'plugins' = 'prepare';
+let resultsSubMode: 'fields' | 'fatigue' = 'fields';
 let optimizePickingMode: { mode: 'face' | 'face-angle'; angle: number } | null = null;
 let optimizeController: OptimizeWorkspaceController | null = null;
 let pluginAiController: PluginAiWorkspaceController | null = null;
+let fatigueController: FatigueWorkspaceController | null = null;
+
+function syncResultsSubMode(): void {
+  element('results-fields-view').hidden = resultsSubMode !== 'fields';
+  element('m12-fatigue-root').hidden = resultsSubMode !== 'fatigue';
+  element('results-mode-fields').classList.toggle('active', resultsSubMode === 'fields');
+  element('results-mode-fatigue').classList.toggle('active', resultsSubMode === 'fatigue');
+  document.querySelector('.web-workspace')?.classList.toggle(
+    'results-fatigue-active',
+    activeTabMode === 'results' && resultsSubMode === 'fatigue',
+  );
+  const resPanel = element('results-panel');
+  resPanel.scrollTop = 0;
+  resPanel.parentElement?.scrollTo({ top: 0 });
+  if (activeTabMode === 'results' && resultsSubMode === 'fatigue' && authenticated) {
+    void fatigueController?.refresh();
+  }
+}
 
 function setTab(mode: 'prepare' | 'results' | 'optimize' | 'plugins'): void {
   if (mode !== 'prepare') closeEditor();
@@ -314,6 +336,7 @@ function setTab(mode: 'prepare' | 'results' | 'optimize' | 'plugins'): void {
   element('plugins-tab').classList.toggle('active', mode === 'plugins');
   document.querySelector('.web-workspace')?.classList.toggle('optimize-active', mode === 'optimize');
   document.querySelector('.web-workspace')?.classList.toggle('plugins-active', mode === 'plugins');
+  syncResultsSubMode();
   if (mode === 'optimize' && authenticated) void optimizeController?.refresh();
   if (mode === 'plugins' && authenticated) void pluginAiController?.refresh();
 }
@@ -324,6 +347,8 @@ element('prepare-tab').onclick = () => setTab('prepare');
 element('results-tab').onclick = () => setTab('results');
 element('optimize-tab').onclick = () => setTab('optimize');
 element('plugins-tab').onclick = () => setTab('plugins');
+element('results-mode-fields').onclick = () => { resultsSubMode = 'fields'; syncResultsSubMode(); };
+element('results-mode-fatigue').onclick = () => { resultsSubMode = 'fatigue'; syncResultsSubMode(); };
 
 const importDialog = element<HTMLDialogElement>('import-dialog');
 const authDialog = element<HTMLDialogElement>('auth-dialog');
@@ -2551,6 +2576,26 @@ pluginAiController = createPluginAiWorkspaceController(element('plugins-root'), 
   getActiveProjectId: () => state.projectId ?? null,
 });
 
+fatigueController = createFatigueWorkspaceController(element('m12-fatigue-root'), {
+  api,
+  run,
+  refreshWorkspace: refresh,
+  onOpenedFatigueResults: async (jobName) => {
+    const fields = state.fields ?? [];
+    const dmgIdx = fields.findIndex(f => f.name.toUpperCase() === 'FATIGUE' && f.component.toUpperCase() === 'DAMAGE');
+    const anyFatigue = fields.findIndex(f => f.name.toUpperCase() === 'FATIGUE');
+    const chosen = dmgIdx >= 0 ? dmgIdx : anyFatigue >= 0 ? anyFatigue : (fields.length > 0 ? 0 : -1);
+    fieldSelect.value = chosen >= 0 ? String(chosen) : '';
+    element<HTMLInputElement>('deformation').value = '0';
+    resultsSubMode = 'fields';
+    syncResultsSubMode();
+    await displayScene();
+    status.textContent = `Displaying 3D fatigue results from "${jobName}". Original stress source preserved for re-runs.`;
+  },
+  setStatus: (msg) => { status.textContent = msg; },
+  hasActiveProject: () => state.hasProject,
+});
+
 (window as unknown as { __workspaceDiagnostics?: () => unknown; __captureViewportPng?: (transparent: boolean, mag: number) => Promise<{ width: number; height: number; transparent: boolean; headerHex: string }> }).__workspaceDiagnostics = () => ({
   renderer: view?.getDiagnostics() ?? null,
   partVisibility: view?.getPartVisibility() ?? {},
@@ -2567,6 +2612,7 @@ pluginAiController = createPluginAiWorkspaceController(element('plugins-root'), 
   composites: compositeController?.getDiagnostics() ?? null,
   compositeLayers: advancedPost?.getCompositeLayers() ?? null,
   pluginsAi: pluginAiController?.getDiagnostics() ?? null,
+  fatigue: fatigueController?.getDiagnostics() ?? null,
   contextLost: view?.isContextLost() ?? false,
 });
 (window as unknown as { __captureViewportPng?: (transparent: boolean, mag: number) => Promise<{ width: number; height: number; transparent: boolean; headerHex: string }> }).__captureViewportPng = async (transparent: boolean, mag: number) => {
@@ -2627,7 +2673,7 @@ optimizeController = createOptimizeWorkspaceController(element('optimize-root'),
   onError: msg => { reportError(msg); },
 });
 
-window.addEventListener('beforeunload', () => { importing?.abort(); loading?.abort(); treePreview?.abort(); stopAmplitudeEditor?.(); optimizeController?.dispose(); view?.delete(); });
+window.addEventListener('beforeunload', () => { importing?.abort(); loading?.abort(); treePreview?.abort(); stopAmplitudeEditor?.(); optimizeController?.dispose(); fatigueController?.dispose(); view?.delete(); });
 void run(async () => {
   const boot = await fetch('/api/workspace', { method: 'POST', headers: { 'X-Workspace-Request': '1', 'If-Match': '0' }, credentials: 'same-origin' });
   if (boot.status === 401) {

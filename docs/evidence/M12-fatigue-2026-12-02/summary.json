@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-02",
+  "milestones": ["M12"],
+  "cases": ["M12-T01", "M12-T02", "M12-T03"],
+  "status": "in_progress",
+  "reason_not_passed": "All Linux/Web M12-T01, M12-T02, and M12-T03 CPU, FATLAB (GNU Octave), relocatable portable package, source-stress preservation, CUDA-unavailable fallback, cancellation, and 3D WebGL2 FATIGUE contour checks pass. Retained as in_progress pending live side-by-side desktop-oracle comparison runs and hardware qualification on real CuPy/CUDA GPU and licensed MATLAB hosts.",
+  "tool_versions": {
+    "calculix": "2.21",
+    "python_numpy": "2.3.5",
+    "octave_cli": "available",
+    "cupy_cuda": "unavailable_fallback_cpu",
+    "matlab": "unavailable",
+    "renderer": "vtk.js WebGL2"
+  },
+  "backend_qualification": {
+    "python_cpu": { "available": true, "qualified": true },
+    "fatlab_octave": { "available": true, "qualified": true },
+    "python_cuda": { "available": false, "qualified": false, "fallback_verified": "NumPy/CPU" },
+    "fatlab_matlab": { "available": false, "qualified": false }
+  },
+  "capabilities_verified": {
+    "setup_and_copy_on_edit": { "tabs": ["Loads", "Model", "S-N Curve", "Run & Export"], "cancel_discards": true, "restart_durable": true, "passed": true },
+    "load_histories_and_preview": { "csv_upload": true, "invalid_csv_refused": true, "waveforms": ["Sinusoidal", "Triangular", "Square"], "reductions": ["Full time series", "All turning points", "Race track filter 5%", "Race track filter 10%", "Single cycle DEL"], "radix2_fft": true, "passed": true },
+    "sn_curve_database": { "builtin_presets": 6, "owner_crud": true, "default_delete_refused": true, "acklam_ps_shift": true, "per_part_node_sn_ids_bin": true, "passed": true },
+    "relocatable_portable_package": { "zero_absolute_paths": true, "unicode_relocation_executed": true, "analytical_miner_damage_match": true, "passed": true },
+    "stress_source_and_mesh_guards": { "wrong_mesh_refused": true, "missing_stress_refused": true, "stress_source_preserved_across_repeated_runs": true, "passed": true },
+    "controlled_execution_and_3d_contours": { "progress_tracking": true, "controlled_cancel": true, "cuda_fallback_reported": true, "fatlab_octave_live_http": true, "fatigue_frd_3d_contours": true, "multi_owner_isolated": true, "passed": true }
+  },
+  "verified_suites": {
+    "dotnet_web_build": { "status": "passed", "warnings": 0, "errors": 0 },
+    "bundled_runner_byte_identity": { "status": "passed", "runner_identical": true, "fatlab_shims_identical": true },
+    "upstream_verify_fatigue_backend_with_fatlab_octave": { "status": "passed", "tests": 30, "fatigue_backend_checks": 24, "fatlab_engine_parity": 5, "octave_driver_integration": 1 },
+    "meshio_characterization_en_US": { "status": "passed", "checks": 5006 },
+    "meshio_characterization_it_IT": { "status": "passed", "checks": 5006 },
+    "meshio_characterization_no_external_tools": { "status": "passed", "checks": 4896 },
+    "caeresults_characterization": { "status": "passed", "checks": 358 },
+    "client_vitest": { "status": "passed", "files": 40, "tests": 164 },
+    "client_build": { "status": "passed" },
+    "python_m12_live_http_relocation_octave": { "status": "passed", "checks": 44, "restart_durable": true },
+    "python_m11_regression": { "status": "passed", "checks": 37 },
+    "playwright_m12_and_regressions": {
+      "status": "passed",
+      "specs": [
+        "m12-fatigue.spec.mts",
+        "m08-analysis-solvers.spec.mts",
+        "m09-advanced-post.spec.mts",
+        "m10-composites.spec.mts"
+      ],
+      "passed": 4,
+      "failed": 0
+    }
+  },
+  "visual_checks": {
+    "loads_waveforms_and_svg_fft_preview": "verified_in_chromium_webgl2",
+    "sn_curve_presets_and_ps_shift": "verified_in_chromium_webgl2",
+    "run_backends_and_cuda_cpu_fallback_banner": "verified_in_chromium_webgl2",
+    "fatigue_damage_3d_webgl2_contours": "verified_in_chromium_webgl2"
+  }
+}

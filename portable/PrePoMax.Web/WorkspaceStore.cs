@@ -16,6 +16,7 @@ public sealed class WorkspaceStore : BackgroundService
     public DurableApiTokenStore ApiTokens { get; }
     public DurableAiProviderStore AiProviders { get; }
     public DurableAgentThreadStore Threads { get; }
+    public DurableFatigueSnCurveStore FatigueSnCurves { get; }
     public bool EnableTestAiProvider { get; }
     public DurableStorageOptions Options => Durable.Options;
     public AnalysisJobManager Jobs { get; }
@@ -31,6 +32,7 @@ public sealed class WorkspaceStore : BackgroundService
         ApiTokens = new DurableApiTokenStore(options, Durable.Owners);
         AiProviders = new DurableAiProviderStore(options);
         Threads = new DurableAgentThreadStore(options);
+        FatigueSnCurves = new DurableFatigueSnCurveStore(options);
         EnableTestAiProvider = configuration["PREPOMAX_WEB_ENABLE_TEST_AI_PROVIDER"] is "1" or "true" or "True";
         Jobs = jobs;
     }

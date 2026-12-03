@@ -29,6 +29,7 @@ input, select, textarea { font: inherit; color: #243448; background: #fff; borde
 /* PrePoMax-style 2-pane workspace: Left Model/Results Explorer + Full-width 3D Viewport */
 .web-workspace { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 0; overflow: hidden; }
 .web-workspace.optimize-active { grid-template-columns: 368px minmax(0, 1fr); }
+.web-workspace.results-fatigue-active { grid-template-columns: 410px minmax(0, 1fr); }
 .web-workspace.plugins-active { grid-template-columns: 420px minmax(0, 1fr); }
 .web-workspace.plugins-active .explorer-panel { padding: 0; }
 .web-workspace.plugins-active .pilot-note { display: none; }
@@ -520,6 +521,24 @@ dialog p { color: #7a899b; font-size: 12px; line-height: 1.7; }
 .m11-import-label { cursor: pointer; display: inline-flex; align-items: center; }
 .m11-compact-form { display: grid; gap: 6px; }
 .m11-compact-form .field { margin: 2px 0; }
+
+/* M12 Fatigue Analysis Workspace (inside 02 Results) */
+.m12-results-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #edf2f8; padding: 3px; border-radius: 6px; margin-bottom: 10px; }
+.m12-results-mode button { padding: 5px 8px; font-size: 10.5px; font-weight: 600; border: 1px solid transparent; background: transparent; color: #52667e; border-radius: 4px; }
+.m12-results-mode button.active { background: #fff; border-color: #cbd7e7; color: #2455d4; box-shadow: 0 1px 2px rgb(20 38 62 / 6%); }
+.m12-root { display: grid; gap: 8px; }
+.m12-subnav { padding: 0 2px; background: transparent; }
+.m12-dirty-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #f5d08a; background: #fffbeb; border-radius: 7px; font-size: 10.5px; font-weight: 600; color: #78350f; }
+.m12-dirty-bar span { margin-right: auto; }
+.m12-body { display: grid; gap: 8px; }
+.m12-pane { display: grid; gap: 8px; }
+.m12-subrow { border: 1px solid #e2e8f0; border-radius: 7px; background: #fafbfd; padding: 8px; display: grid; gap: 6px; }
+.m12-subrow .field { margin: 2px 0; }
+.m12-chart-box { display: grid; gap: 3px; }
+.m12-svg { width: 100%; height: auto; display: block; border: 1px solid #e2e8f0; border-radius: 5px; }
+.m12-job-box { border: 1px solid #dce5f0; border-radius: 7px; background: #fafbfd; padding: 8px; display: grid; gap: 6px; }
+.m12-progress-row { display: flex; align-items: center; gap: 6px; }
+.m12-progress-row progress { flex: 1; height: 7px; }
 
 .webgl-recovery-banner { position: absolute; left: 16px; right: 16px; top: 52px; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid #f0b429; background: #fffbeb; color: #78350f; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14); font-size: 12px; font-weight: 600; }
 .webgl-recovery-banner[hidden] { display: none; }

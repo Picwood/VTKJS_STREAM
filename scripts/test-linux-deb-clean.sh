@@ -204,7 +204,7 @@ assert [sum(entity["Dimension"] == dim for entity in topology["Entities"]) for d
 assert topology["SourceSha256"].lower() == stored["GeometrySource"]["Sha256"]
 import zipfile
 with zipfile.ZipFile("/tmp/prepomax-gmsh/stored-remesh.pma") as archive:
-    assert json.loads(archive.read("manifest.json"))["Version"] == 6
+    assert json.loads(archive.read("manifest.json"))["Version"] >= 11
     assert "geometry.topology.json" in archive.namelist()
 EOF
 printf "Distribution Gmsh generated and remeshed an editable PMA with persisted controls, six CAD-face regions, source-bound topology, guarded CAD-face refinement and exact retained STEP\n"

@@ -506,6 +506,16 @@ are ready earlier.
 
 ### M12 — Fatigue
 
+**Status (2026-12-02):** Implemented and verified for Linux/Web (`in_progress` in `docs/parity/plan.json` pending live Windows/macOS desktop-oracle side-by-side comparison and physical CuPy/CUDA GPU + licensed MATLAB qualification). See `docs/M12_FATIGUE_ANALYSIS.md` and `docs/evidence/M12-fatigue-2026-12-02/`.
+
+- **Portable Fatigue Domain & Exporter (`portable/PrePoMax.Application/ProjectFatigue.cs`, `portable/CaeResults/CaeResults.csproj`):**
+  ported upstream `FatigueSetup`, unit-load relationships (Linear, Bilinear `positive`/`negative`, Nonlinear piecewise/preload, Variable/Brake), `FatigueSnCurveSetup` (Acklam `InverseNormalCdf` & `Ps`/`Std` shift), `FatigueLoadSignalTools` (CSV parser, turning points, race-track 5%/10%, reservoir counting, DEL, radix-2 FFT), owner-scoped `DurableFatigueSnCurveStore` (6 built-in presets + CRUD), strict mesh/STRESS validation, `node_sn_ids.bin` per-part S-N maps, and relocatable portable `.zip` packages (zero absolute host paths) bundling byte-identical `prepomax_fatigue_cuda_runner.py` + `fatlab/` shims.
+- **Controlled Web Execution & Source-Stress Preservation (`portable/PrePoMax.Web/FatigueJobManager.cs`, `Workspace.cs`, `Program.cs`):**
+  honest capability probing (`Python CPU` & `FATLAB (Octave)` qualified; `Python CUDA` honestly reported `fallback_cpu`/unqualified; `FATLAB (MATLAB)` unavailable/unqualified), bounded concurrent jobs with live `FATIGUE_PROGRESS` tracking, controlled cancellation, explicit `CUDA unavailable -> NumPy/CPU` fallback reporting, and preserved `SourceStressResultSetId` across repeated fatigue runs even while viewing `FATIGUE` contours.
+- **Browser Fatigue Workbench (`prototypes/VtkJsStreaming/src/client/src/fatigueEditor.ts`, `workspace.html`, `workspace.ts`):**
+  2-mode switcher (`Fields & Post` | `Fatigue`) inside `02 Results` with **Loads** (CSV upload, waveforms, reduction & inline SVG Time History + FFT preview), **Model** (preserved STRESS banner, ULC editor, per-part S-N overrides), **S-N Curve** (presets, copy-on-edit Save/Cancel, live effective `Δσ₁`/`Δσ₂` shift), and **Run & Export** (capability pills, live progress/cancel, `.zip` export, and 1-click **Open 3D contours** rendering `FATIGUE / DAMAGE` in WebGL2).
+- Verified across upstream `verify-fatigue-backend.py` + `PREPOMAX_FATLAB_DIR` (`30/30`, including `FatlabEngineParity` & `OctaveFatlabDriverIntegration`), `.NET` (`5,006` `en-US` & `it_IT.UTF-8`, `4,896` CI-safe, `358` `CaeResults`), Vitest (`164/164`), live HTTP + Unicode relocated package + Python CPU + CUDA fallback + Octave + cancellation + restart durability (`scripts/test-m12-fatigue.py`, `44/44`), and Chromium WebGL2 Playwright (`m12-fatigue.spec.mts` + M08–M10 regressions + M11 `37/37`).
+
 1. Add Loads/Model/SN Curve editing, source file/generated histories,
    repetitions, result-step associations and setup persistence/cancel behavior.
 2. Export relocatable fatigue packages with complete managed artifacts. Match

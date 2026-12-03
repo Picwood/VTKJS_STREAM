@@ -32,6 +32,8 @@ builder.Services.AddSingleton<AnalysisJobManager>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AnalysisJobManager>());
 builder.Services.AddSingleton<OptimizationJobManager>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<OptimizationJobManager>());
+builder.Services.AddSingleton<FatigueJobManager>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<FatigueJobManager>());
 builder.Services.AddSingleton<AiAssistantHarness>();
 builder.Services.AddSingleton<LocalAgentCliRunner>();
 builder.Services.AddSingleton<WorkspaceStore>();
@@ -153,7 +155,8 @@ app.Use(async (context, next) =>
         path.StartsWithSegments("/api/plugins") ||
         path.StartsWithSegments("/api/integrations") ||
         path.StartsWithSegments("/api/ai") ||
-        path.StartsWithSegments("/api/calculix"))
+        path.StartsWithSegments("/api/calculix") ||
+        path.StartsWithSegments("/api/fatigue"))
     {
         await next(context);
         return;
@@ -171,10 +174,11 @@ app.Use(async (context, next) =>
         // Tree selection persistence and solver job cancellation do not mutate the engineering model or its revision.
         bool isJobCancel = path.Value != null &&
             ((path.Value.StartsWith("/api/workspace/jobs/", StringComparison.OrdinalIgnoreCase) ||
-              path.Value.StartsWith("/api/workspace/optimize/jobs/", StringComparison.OrdinalIgnoreCase)) &&
+              path.Value.StartsWith("/api/workspace/optimize/jobs/", StringComparison.OrdinalIgnoreCase) ||
+              path.Value.StartsWith("/api/workspace/fatigue/jobs/", StringComparison.OrdinalIgnoreCase)) &&
              (path.Value.EndsWith("/cancel", StringComparison.OrdinalIgnoreCase) ||
               path.Value.EndsWith("/verify", StringComparison.OrdinalIgnoreCase)));
-        bool isOptimPreview = path == "/api/workspace/optimize/preview";
+        bool isOptimPreview = path == "/api/workspace/optimize/preview" || path == "/api/workspace/fatigue/loads/preview";
         if (!HttpMethods.IsGet(context.Request.Method) &&
             !path.StartsWithSegments("/api/workspace/commands") &&
             path != "/api/workspace/selection-state" &&
@@ -1964,6 +1968,141 @@ app.MapPost("/api/mcp", async (HttpContext context, WorkspaceStore store) =>
     var response = await WorkspaceMcpServer.HandleJsonRpcAsync(doc.RootElement, executor, perms, context.RequestAborted);
     if (response == null) return Results.StatusCode(202);
     return Results.Json(response, WorkspaceToolExecutor.JsonOptions);
+});
+
+// --- M12: Fatigue Analysis Setup, Load Histories, Portable Packages & Controlled Execution ---
+
+app.MapGet("/api/fatigue/capabilities", (FatigueJobManager fatigue) =>
+    Results.Ok(fatigue.Capabilities()));
+
+app.MapGet("/api/fatigue/sn-curves", (HttpContext context, WorkspaceStore store) =>
+    Results.Ok(new { curves = store.FatigueSnCurves.List(CurrentSession(context).OwnerId) }));
+
+app.MapPost("/api/fatigue/sn-curves", (HttpContext context, WorkspaceStore store, FatigueSnCurveSetup curve) =>
+{
+    var session = CurrentSession(context);
+    var curves = store.FatigueSnCurves.Upsert(session.OwnerId, curve);
+    return Results.Ok(new { curves });
+});
+
+app.MapDelete("/api/fatigue/sn-curves/{name}", (HttpContext context, WorkspaceStore store, string name) =>
+{
+    var session = CurrentSession(context);
+    try
+    {
+        var curves = store.FatigueSnCurves.Delete(session.OwnerId, Uri.UnescapeDataString(name));
+        return Results.Ok(new { curves });
+    }
+    catch (KeyNotFoundException ex) { throw new WorkspaceException(404, ex.Message); }
+});
+
+app.MapGet("/api/workspace/fatigue", (HttpContext context, WorkspaceStore store, FatigueJobManager fatigue) =>
+    Results.Ok(fatigue.BuildOverview(Current(context), store, CurrentSession(context).OwnerId)));
+
+app.MapPut("/api/workspace/fatigue/setup", (HttpContext context, WorkspaceStore store, FatigueJobManager fatigue, FatigueSetup setup) =>
+{
+    var saved = fatigue.SaveSetup(Current(context), setup);
+    return Results.Ok(new
+    {
+        setup = saved,
+        overview = fatigue.BuildOverview(Current(context), store, CurrentSession(context).OwnerId)
+    });
+});
+
+app.MapPost("/api/workspace/fatigue/loads/upload", async (HttpContext context, WorkspaceStore store, FatigueJobManager fatigue) =>
+{
+    var workspace = Current(context);
+    string fileName = DecodeHeaderFileName(context.Request.Headers["X-File-Name"].ToString());
+    if (string.IsNullOrWhiteSpace(fileName)) fileName = "loads.csv";
+    using var ms = new MemoryStream();
+    byte[] buf = new byte[32 * 1024];
+    int n;
+    while ((n = await context.Request.Body.ReadAsync(buf, context.RequestAborted)) > 0)
+    {
+        if (ms.Length + n > FatigueJobManager.MaxLoadFileBytes)
+            throw new WorkspaceException(413, $"Fatigue load file exceeds {FatigueJobManager.MaxLoadFileBytes / (1024 * 1024)} MiB limit.");
+        ms.Write(buf, 0, n);
+    }
+    var uploaded = fatigue.SaveUploadedLoad(workspace.JobsDirectory, fileName, ms.ToArray());
+    return Results.Ok(new
+    {
+        uploaded,
+        uploadedLoads = fatigue.ListUploadedLoads(workspace.JobsDirectory),
+    });
+});
+
+app.MapPost("/api/workspace/fatigue/loads/preview", (HttpContext context, FatigueJobManager fatigue, FatigueLoadPreviewRequest? req) =>
+    Results.Ok(fatigue.PreviewLoads(Current(context), req?.Setup, req?.ComponentIndex ?? 0)));
+
+app.MapGet("/api/workspace/fatigue/package", async (HttpContext context, WorkspaceStore store, FatigueJobManager fatigue) =>
+{
+    var (zipBytes, fileName) = fatigue.ExportPackageZip(Current(context), store, CurrentSession(context).OwnerId);
+    context.Response.ContentType = "application/zip";
+    context.Response.Headers.ContentDisposition = $"attachment; filename=\"{fileName}\"";
+    await context.Response.Body.WriteAsync(zipBytes, context.RequestAborted);
+});
+
+app.MapPost("/api/workspace/fatigue/package", async (HttpContext context, WorkspaceStore store, FatigueJobManager fatigue, FatigueSetup? setupOverride) =>
+{
+    var (zipBytes, fileName) = fatigue.ExportPackageZip(Current(context), store, CurrentSession(context).OwnerId, setupOverride);
+    context.Response.ContentType = "application/zip";
+    context.Response.Headers.ContentDisposition = $"attachment; filename=\"{fileName}\"";
+    await context.Response.Body.WriteAsync(zipBytes, context.RequestAborted);
+});
+
+app.MapGet("/api/workspace/fatigue/jobs", (HttpContext context, FatigueJobManager fatigue) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    return Results.Ok(new
+    {
+        capabilities = fatigue.Capabilities(),
+        jobs = fatigue.List(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory),
+    });
+});
+
+app.MapPost("/api/workspace/fatigue/jobs", (HttpContext context, WorkspaceStore store, FatigueJobManager fatigue, FatigueJobStartRequest? req) =>
+{
+    var started = fatigue.Start(Current(context), store, req ?? new());
+    return Results.Ok(new { job = started });
+});
+
+app.MapGet("/api/workspace/fatigue/jobs/{jobId:guid}", (HttpContext context, FatigueJobManager fatigue, Guid jobId) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    return Results.Ok(new { job = fatigue.Get(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory, jobId) });
+});
+
+app.MapPost("/api/workspace/fatigue/jobs/{jobId:guid}/cancel", (HttpContext context, FatigueJobManager fatigue, Guid jobId) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    return Results.Ok(new { job = fatigue.Cancel(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory, jobId) });
+});
+
+app.MapPost("/api/workspace/fatigue/jobs/{jobId:guid}/open-results", (HttpContext context, FatigueJobManager fatigue, Guid jobId) =>
+{
+    var workspace = Current(context);
+    var (revision, resultSet, job) = fatigue.OpenResults(workspace, jobId);
+    return Results.Ok(new
+    {
+        revision,
+        resultSetId = resultSet.ResultSetId,
+        resultSetName = resultSet.Name,
+        resultSets = workspace.ListResultSets(),
+        job,
+    });
+});
+
+app.MapGet("/api/workspace/fatigue/jobs/{jobId:guid}/package", async (HttpContext context, FatigueJobManager fatigue, Guid jobId) =>
+{
+    var workspace = Current(context);
+    var session = CurrentSession(context);
+    byte[] zipBytes = fatigue.DownloadJobPackageZip(session.OwnerId, workspace.ProjectId, workspace.JobsDirectory, jobId);
+    context.Response.ContentType = "application/zip";
+    context.Response.Headers.ContentDisposition = $"attachment; filename=\"fatigue-job-{jobId:N}.zip\"";
+    await context.Response.Body.WriteAsync(zipBytes, context.RequestAborted);
 });
 
 // Deliberately no catch-all renderer proxy: host control, session creation and commands stay private.

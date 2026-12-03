@@ -71,6 +71,85 @@ public sealed class Workspace : IAsyncDisposable
 
     public PostProcessingState PostProcessing => _postProcessing;
 
+    public ReopenedStaticProject? ResolveStressResultProject(
+        Guid? preferredResultSetId,
+        out Guid? resolvedSetId,
+        out string? resolvedSetName,
+        out int[] availableSteps,
+        out string[] visibleParts)
+    {
+        resolvedSetId = null;
+        resolvedSetName = null;
+        availableSteps = [];
+        visibleParts = [];
+        if (ProjectPath == null) return null;
+
+        ReopenedStaticProject baseProject;
+        try { baseProject = ReadProject(); }
+        catch { return null; }
+
+        bool TryInspect(ReopenedStaticProject candidate, out int[] steps, out string[] parts)
+        {
+            steps = [];
+            parts = [];
+            if ((candidate.Frd == null || candidate.Frd.Length == 0) && candidate.BinaryResults == null) return false;
+            try
+            {
+                var res = ProjectResults.ReadRaw(candidate);
+                var names = res.GetAllFieldNames();
+                if (names == null || !names.Contains(CaeResults.FOFieldNames.Stress, StringComparer.OrdinalIgnoreCase))
+                    return false;
+                steps = (res.GetAllStepIds() ?? []).OrderBy(s => s).ToArray();
+                parts = res.Mesh?.Parts.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
+                return steps.Length > 0;
+            }
+            catch { return false; }
+        }
+
+        ReopenedStaticProject? LoadSet(DurableResultSetRecord set)
+        {
+            if (!_store.Artifacts.TryGetVerifiedPath(set.FrdSha256, out string frdPath, out _)) return null;
+            byte[] frdBytes = File.ReadAllBytes(frdPath);
+            byte[]? datBytes = null;
+            if (set.DatSha256 != null && _store.Artifacts.TryGetVerifiedPath(set.DatSha256, out string datPath, out _))
+                datBytes = File.ReadAllBytes(datPath);
+            return baseProject with { Frd = frdBytes, Dat = datBytes, BinaryResults = null, PostProcessing = _postProcessing };
+        }
+
+        var sets = _manifest.ResultSets ?? [];
+        var orderedCandidates = new List<DurableResultSetRecord>();
+        if (preferredResultSetId.HasValue)
+        {
+            var pref = sets.FirstOrDefault(s => s.ResultSetId == preferredResultSetId.Value);
+            if (pref != null) orderedCandidates.Add(pref);
+        }
+        if (_manifest.ActiveResultSetId.HasValue)
+        {
+            var act = sets.FirstOrDefault(s => s.ResultSetId == _manifest.ActiveResultSetId.Value);
+            if (act != null && !orderedCandidates.Contains(act)) orderedCandidates.Add(act);
+        }
+        foreach (var s in sets.OrderByDescending(x => x.Source != "fatigue-job").ThenByDescending(x => x.CreatedUtc))
+            if (!orderedCandidates.Contains(s)) orderedCandidates.Add(s);
+
+        foreach (var set in orderedCandidates)
+        {
+            var cand = LoadSet(set);
+            if (cand != null && TryInspect(cand, out availableSteps, out visibleParts))
+            {
+                resolvedSetId = set.ResultSetId;
+                resolvedSetName = set.Name;
+                return cand;
+            }
+        }
+
+        if (TryInspect(baseProject, out availableSteps, out visibleParts))
+        {
+            resolvedSetName = baseProject.Model?.Name ?? "Project stress results";
+            return baseProject;
+        }
+        return null;
+    }
+
     private ResultField[] Fields() => ReadOnlySnapshot?.Fields ?? (_fields ??= ProjectResults.List(EffectiveResultProject(), _postProcessing));
 
     public Workspace(DurableProjectStore store, WorkspaceStore hostStore, DurableProjectManifest manifest, bool isLocalPilot)
@@ -1431,4 +1510,5 @@ public sealed record CalculixDiagnoseRequest(string? LogText = null, string? Sta
 public sealed record AgentThreadCreateRequest(string AgentTab = "api", string? Title = null, string? Goal = null);
 public sealed record AgentThreadUpdateRequest(string? Title = null, string? Goal = null);
 public sealed record AgentThreadPromotePluginRequest(string? Name = null, string? Slug = null, string? Description = null, bool PinToActiveProject = true);
+public sealed record FatigueLoadPreviewRequest(FatigueSetup? Setup = null, int ComponentIndex = 0);
 public sealed class WorkspaceException(int status, string message) : Exception(message) { public int Status { get; } = status; }

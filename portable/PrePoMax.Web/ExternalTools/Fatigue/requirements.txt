@@ -1,0 +1,3 @@
+numpy>=1.24
+# Optional Excel loads: pandas, openpyxl (XLSX), xlrd (legacy XLS).
+# Optional CUDA: install the CuPy distribution matching your installed CUDA runtime.
