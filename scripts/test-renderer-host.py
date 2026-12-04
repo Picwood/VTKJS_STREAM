@@ -8,12 +8,12 @@ import subprocess
 import tempfile
 
 repo = Path(__file__).resolve().parent.parent
-dotnet = os.environ.get('PREPOMAX_DOTNET') or shutil.which('dotnet') or str(Path.home() / '.local/share/prepomax/dotnet/dotnet')
-server_project = repo / 'prototypes/VtkJsStreaming/src/PrePoMax.Render.Server'
-for project in [repo / 'portable/PrePoMax.Cli', repo / 'portable/tests/MeshIO.Characterization', repo / 'portable/tests/RendererHost.Characterization', server_project]:
+dotnet = os.environ.get('MUSTELEM_DOTNET') or shutil.which('dotnet') or str(Path.home() / '.local/share/mustelem/dotnet/dotnet')
+server_project = repo / 'prototypes/VtkJsStreaming/src/Mustelem.Render.Server'
+for project in [repo / 'portable/Mustelem.Cli', repo / 'portable/tests/MeshIO.Characterization', repo / 'portable/tests/RendererHost.Characterization', server_project]:
     subprocess.run([dotnet, 'build', str(project), '-c', 'Release', '-m:1'], cwd=repo, check=True, timeout=180)
-server = server_project / 'bin/Release/net8.0/PrePoMax.Render.Server.dll'
-cli = [dotnet, str(repo / 'portable/PrePoMax.Cli/bin/Release/net10.0/PrePoMax.Cli.dll')]
+server = server_project / 'bin/Release/net8.0/Mustelem.Render.Server.dll'
+cli = [dotnet, str(repo / 'portable/Mustelem.Cli/bin/Release/net10.0/Mustelem.Cli.dll')]
 fixture = repo / 'portable/tests/MeshIO.Characterization/bin/Release/net10.0/MeshIO.Characterization.dll'
 with tempfile.TemporaryDirectory(prefix='renderer host ') as directory:
     work = Path(directory)

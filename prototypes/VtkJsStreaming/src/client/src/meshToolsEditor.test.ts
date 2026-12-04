@@ -28,7 +28,7 @@ describe('M03/M04 mesh tools and tree actions', () => {
     expect(itemActions(makeNode({ editor: 'element-set' })).map(a => a.action)).toContain('elementset-duplicate');
     expect(itemActions(makeNode({ editor: 'surface' })).map(a => a.action)).toContain('surface-duplicate');
     expect(itemActions(makeNode({ editor: 'part' })).map(a => a.action)).toEqual([
-      'mesh-transform', 'part-rename', 'part-active', 'mesh-quality',
+      'mesh-transform', 'part-isolate', 'part-ghost-others', 'part-show-all', 'part-rename', 'part-active', 'mesh-quality',
     ]);
     expect(itemActions(makeNode({ editor: 'coordinate-system' })).map(a => a.action)).toEqual([
       'cs-save', 'cs-rename', 'cs-active', 'cs-remove',

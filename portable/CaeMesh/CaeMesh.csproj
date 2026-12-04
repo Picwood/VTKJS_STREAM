@@ -63,8 +63,15 @@
     <Compile Include="../../CaeMesh/Parts/IStoreAsNameInCommands.cs" />
     <Compile Include="../../CaeMesh/Parts/NodalDataStructures.cs" />
     <Compile Include="../../CaeMesh/Parts/CellNeighbour.cs" />
+    <Compile Include="../../CaeMesh/ContactSearch/ContactGraph.cs" />
+    <Compile Include="../../CaeMesh/ContactSearch/ContactSearch.cs" />
+    <Compile Include="../../CaeMesh/ContactSearch/ContactSurface.cs" />
+    <Compile Include="../../CaeMesh/ContactSearch/GeometryFilterEnum.cs" />
     <Compile Include="../../CaeMesh/ContactSearch/Graph.cs" />
+    <Compile Include="../../CaeMesh/ContactSearch/GroupContactPairsByEnum.cs" />
+    <Compile Include="../../CaeMesh/ContactSearch/MasterSlaveItem.cs" />
     <Compile Include="../../CaeMesh/ContactSearch/Node.cs" />
+    <Compile Include="../../CaeMesh/ContactSearch/NodeData.cs" />
     <Compile Include="../../CaeMesh/ContactSearch/NodeList.cs" />
     <Compile Include="../../CaeMesh/Enums/ElementFaceType.cs" />
     <Compile Include="../../CaeMesh/Enums/GeomFaceType.cs" />

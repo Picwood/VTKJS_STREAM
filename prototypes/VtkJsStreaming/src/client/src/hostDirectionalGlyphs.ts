@@ -12,7 +12,7 @@ function vector(value: unknown, nonzero = false): value is readonly [number, num
 
 export function normalizeHostDirectionalGlyphs(value: unknown): readonly HostDirectionalGlyph[] {
   const message = value as Partial<HostDirectionalGlyphStateMessage> | null;
-  if (!message || message.type !== 'prepomax.directional-glyphs.updated-v1'
+  if (!message || (message.type !== 'mustelem.directional-glyphs.updated-v1' && message.type !== 'prepomax.directional-glyphs.updated-v1')
     || !Array.isArray(message.glyphs) || message.glyphs.length > maximumDirectionalGlyphActors)
     throw new Error('The embedded host sent an invalid directional-glyph update.');
   const names = new Set<string>();

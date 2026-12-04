@@ -25,7 +25,7 @@ describe('RenderApi diagnostics', () => {
       sessionId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
       accessToken: 'A'.repeat(43),
       sceneId: '10000000-0000-0000-0000-000000000001',
-    }), { status: 200, headers: { 'Content-Type': 'application/json', 'X-PrePoMax-Server-Version': '0.1.0' } })));
+    }), { status: 200, headers: { 'Content-Type': 'application/json', 'X-Mustelem-Server-Version': '0.1.0' } })));
     const api = new RenderApi('http://127.0.0.1:5174');
     await api.createSession();
     expect(api.getDiagnostics()).toEqual({

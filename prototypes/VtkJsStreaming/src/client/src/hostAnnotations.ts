@@ -2,7 +2,7 @@ import type { HostAnnotation, HostAnnotationStateMessage } from './protocol';
 
 export function normalizeHostAnnotations(value: unknown): readonly HostAnnotation[] {
   const message = value as Partial<HostAnnotationStateMessage> | null;
-  if (!message || message.type !== 'prepomax.annotations.updated-v1'
+  if (!message || (message.type !== 'mustelem.annotations.updated-v1' && message.type !== 'prepomax.annotations.updated-v1')
     || !Array.isArray(message.annotations) || message.annotations.length > 4096) {
     throw new Error('The embedded host sent an invalid annotation update.');
   }

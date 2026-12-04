@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeHostGraphicsInteraction } from './hostGraphicsInteraction';
 
 const valid = {
-  type: 'prepomax.graphics-interaction.updated-v1', pointSmoothing: true, lineSmoothing: false,
+  type: 'mustelem.graphics-interaction.updated-v1', pointSmoothing: true, lineSmoothing: false,
   primaryHighlightRgb: [1, 0, 0], secondaryHighlightRgb: [0.93, 0.51, 0.93],
   mouseHighlightRgb: [1, 0.65, 0],
 } as const;

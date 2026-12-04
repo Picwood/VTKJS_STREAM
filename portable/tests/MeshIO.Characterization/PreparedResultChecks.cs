@@ -1,5 +1,6 @@
 using System.IO.Compression;
-using PrePoMax.Application;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 internal static class PreparedResultChecks
 {
@@ -11,7 +12,7 @@ internal static class PreparedResultChecks
         try
         {
             Environment.SetEnvironmentVariable("XDG_CACHE_HOME", root.FullName);
-            string directory = Path.Combine(root.FullName, "prepomax", "viewer-results");
+            string directory = Path.Combine(root.FullName, "mustelem", "viewer-results");
             string cache = Path.Combine(directory, "results.bin");
             string pending = Path.Combine(directory, "results.pending");
             string Scene(string name) => Path.Combine(root.FullName, name + ".bin");
@@ -25,10 +26,10 @@ internal static class PreparedResultChecks
                   "first indexed result session prepares a bounded local cache");
             initial.Clear();
 
-            string[] ScratchIndexes() => Directory.GetDirectories(Path.GetTempPath(), "prepomax-result-index-*").Order().ToArray();
+            string[] ScratchIndexes() => Directory.GetDirectories(Path.GetTempPath(), "mustelem-result-index-*").Order().ToArray();
             var before = ScratchIndexes();
             using var reopened = new ProjectResultSession(null, false, prepareResults: true,
-                resultWorker: Environment.GetEnvironmentVariable("PREPOMAX_TEST_RESULT_WORKER"));
+                resultWorker: MustelemEnv.Get("TEST_RESULT_WORKER"));
             check(reopened.List(project).SequenceEqual(catalog) && before.SequenceEqual(ScratchIndexes()) &&
                   reopened.LastAccess is { UsedPreparedResults: true, CacheHit: false, SnapshotMilliseconds: 0 },
                   "new result session restores the catalog without an extracted temporary payload");
@@ -81,7 +82,7 @@ internal static class PreparedResultChecks
                   metadataOnly.LastAccess is { UsedPreparedResults: false, IndexTopologyBytes: 0 },
                   "prepared reopen honors a smaller retention budget");
 
-            string webCache = Path.Combine(root.FullName, "prepomax", "web-results", "results.bin");
+            string webCache = Path.Combine(root.FullName, "mustelem", "web-results", "results.bin");
             using (var web = new ProjectResultSession(root.FullName, true, workspaceResultCache: "web-results"))
             {
                 check(web.List(project).SequenceEqual(catalog) && web.LastAccess is { UsedPreparedResults: false } &&

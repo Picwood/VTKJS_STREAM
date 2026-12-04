@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-End-to-end HTTP acceptance test for PrePoMax.Web vertex-morphing thickness optimization:
-  - Boots PrePoMax.Web on an ephemeral localhost port
+End-to-end HTTP acceptance test for Mustelem.Web vertex-morphing thickness optimization:
+  - Boots Mustelem.Web on an ephemeral localhost port
   - Uploads verbatim single-step CalculiX .inp decks (linear static + nonlinear NLGEOM contact + B32 beam)
   - Exercises /optimize/upload-inp, /inspect, /preview, /jobs (PARDISO & PaStiX), /verify,
     /open-iteration (thickened 3D FRD loading), and /export-inp (verbatim lossless *NODE patching).
@@ -21,8 +21,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WEB_DLL = ROOT / "portable" / "PrePoMax.Web" / "bin" / "Release" / "net10.0" / "PrePoMax.Web.dll"
-RENDER_DLL = ROOT / "portable" / "PrePoMax.ViewerHost" / "bin" / "Release" / "net10.0" / "PrePoMax.ViewerHost.dll"
+WEB_DLL = ROOT / "portable" / "Mustelem.Web" / "bin" / "Release" / "net10.0" / "Mustelem.Web.dll"
+RENDER_DLL = ROOT / "portable" / "Mustelem.ViewerHost" / "bin" / "Release" / "net10.0" / "Mustelem.ViewerHost.dll"
 CLIENT_DIST = ROOT / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"
 CCX_OPTIM = ROOT / "CalculiX" / "ccx_2.23_Optim" / "ccx_2.21_MT_pardiso_pastix_optim"
 
@@ -383,17 +383,17 @@ def main() -> int:
 
     port = pick_free_port()
     base_url = f"http://127.0.0.1:{port}"
-    tmp_root = Path(tempfile.mkdtemp(prefix="prepomax-web-optim-e2e-"))
+    tmp_root = Path(tempfile.mkdtemp(prefix="mustelem-web-optim-e2e-"))
     env = os.environ.copy()
     env.update(
         {
-            "PREPOMAX_WEB_PORT": str(port),
-            "PREPOMAX_WEB_WORK_ROOT": str(tmp_root / "data"),
-            "PREPOMAX_WEB_CLIENT_ROOT": str(CLIENT_DIST),
-            "PREPOMAX_WEB_RENDER_SERVER": str(RENDER_DLL),
-            "PREPOMAX_WEB_CCX_OPTIM": str(CCX_OPTIM),
-            "PREPOMAX_WEB_SOLVE_MAX_THREADS": "2",
-            "PREPOMAX_WEB_OPTIM_DEFAULT_TIMEOUT": "120",
+            "MUSTELEM_WEB_PORT": str(port),
+            "MUSTELEM_WEB_WORK_ROOT": str(tmp_root / "data"),
+            "MUSTELEM_WEB_CLIENT_ROOT": str(CLIENT_DIST),
+            "MUSTELEM_WEB_RENDER_SERVER": str(RENDER_DLL),
+            "MUSTELEM_WEB_CCX_OPTIM": str(CCX_OPTIM),
+            "MUSTELEM_WEB_SOLVE_MAX_THREADS": "2",
+            "MUSTELEM_WEB_OPTIM_DEFAULT_TIMEOUT": "120",
             "OMP_NUM_THREADS": "2",
         }
     )
@@ -420,8 +420,8 @@ def main() -> int:
                     break
             except Exception:
                 time.sleep(0.25)
-        assert boot_ok, "PrePoMax.Web did not become ready in time"
-        print(f"[PASS] PrePoMax.Web booted on {base_url} and serves 03 Optimize tab")
+        assert boot_ok, "Mustelem.Web did not become ready in time"
+        print(f"[PASS] Mustelem.Web booted on {base_url} and serves 03 Optimize tab")
 
         # Initialize local workspace session (returns 204 No Content with session cookie)
         status, _, _ = client.request("POST", "/api/workspace")

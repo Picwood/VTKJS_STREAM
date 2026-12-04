@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { maximumCoordinateAxes, normalizeHostCoordinateOverlays } from './hostCoordinateOverlays';
 
 const valid = {
-  type: 'prepomax.coordinate-overlays.updated-v1',
+  type: 'mustelem.coordinate-overlays.updated-v1',
   axes: [{ name: 'CS:X:axis', point: [1, 2, 3], direction: [1, 0, 0], rgba: [1, 0, 0, 1], symbolSize: 24 }],
   captions: [{ name: 'CS:X', text: 'X', position: [1, 2, 3], offsetVector: [28, 0, 0],
     rgba: [1, 0, 0, 1], fontScaleFactor: 1 }],

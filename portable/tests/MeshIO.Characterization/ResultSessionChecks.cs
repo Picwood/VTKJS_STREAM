@@ -1,6 +1,6 @@
 using System.IO.Compression;
-using PrePoMax.Application;
-using PrePoMax.Persistence;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 internal static class ResultSessionChecks
 {
@@ -9,7 +9,7 @@ internal static class ResultSessionChecks
         string root = Path.Combine(Path.GetTempPath(), "result-session-checks-" + Guid.NewGuid());
         Directory.CreateDirectory(root);
         byte[] original = File.ReadAllBytes(project);
-        var temporaryBefore = Directory.GetDirectories(Path.GetTempPath(), "prepomax-result-session-*").Order().ToArray();
+        var temporaryBefore = Directory.GetDirectories(Path.GetTempPath(), "mustelem-result-session-*").Order().ToArray();
         try
         {
             using var session = new ProjectResultSession(useBinaryIndex: false);
@@ -129,7 +129,7 @@ internal static class ResultSessionChecks
             invalid = false;
             try { bounded.List(oversized); } catch (InvalidDataException) { invalid = true; }
             check(invalid, "session rejects oversized source before copying or decoding");
-            check(temporaryBefore.SequenceEqual(Directory.GetDirectories(Path.GetTempPath(), "prepomax-result-session-*").Order()),
+            check(temporaryBefore.SequenceEqual(Directory.GetDirectories(Path.GetTempPath(), "mustelem-result-session-*").Order()),
                   "successful, failed and over-budget accesses clean private snapshots");
         }
         finally

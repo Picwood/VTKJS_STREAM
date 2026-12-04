@@ -17,7 +17,7 @@ if (args.length !== 5) {
 
 const [dotnet, project, server, clientRoot, output] = args;
 const sha256 = await checksum(project);
-const scratch = await mkdtemp(join(tmpdir(), 'prepomax-surface-bench-'));
+const scratch = await mkdtemp(join(tmpdir(), 'mustelem-surface-bench-'));
 const results = [];
 try {
   for (let index = 0; index < 3; index++) {
@@ -58,7 +58,7 @@ async function measure(cacheHome, expectPrepared) {
       return await response.json();
     }, viewer.scene.SceneId);
     await viewer.page.bringToFront();
-    const samples = await viewer.page.evaluate(async () => await window.__prepomaxBenchmark.measureOrbit(60));
+    const samples = await viewer.page.evaluate(async () => await window.__mustelemBenchmark.measureOrbit(60));
     assert.equal(samples.length, 60);
     const { renderer } = JSON.parse(await viewer.page.locator('#diagnostics').textContent());
     assert(renderer.webgl2Available);

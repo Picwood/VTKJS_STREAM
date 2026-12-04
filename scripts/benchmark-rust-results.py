@@ -39,7 +39,7 @@ def replay(executable, directory, commands, fixtures):
                              for fixture in fixtures))
     record = subprocess.run(
         [executable, "app", "record", root, "--inputs", cases, "--no-traps", "--timeout", "120",
-         "--name", "prepomax-result-worker", "--", *commands["csharp"]],
+         "--name", "mustelem-result-worker", "--", *commands["csharp"]],
         check=True, stdout=subprocess.PIPE, text=True,
     )
     check = subprocess.run(
@@ -62,7 +62,7 @@ def main():
     commands = {"csharp": [str(args.csharp.resolve()), "--result-pilot"], "rust": [str(args.rust.resolve())]}
     fixtures = [fixture.resolve() for fixture in args.fixtures]
     results = []
-    with tempfile.TemporaryDirectory(prefix="prepomax-rust-benchmark-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="mustelem-rust-benchmark-") as scratch:
         temporary = Path(scratch)
         for fixture in fixtures:
             paths = [fixture / "results.bin", fixture / "surface.bin", fixture / "oracle.json"]

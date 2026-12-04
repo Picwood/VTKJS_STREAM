@@ -164,7 +164,7 @@ $oldCorpusPath = $env:VTKJS_FRUSTUM_CORPUS_PATH
 try {
     $captured | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $corpusPath -Encoding UTF8
     $env:VTKJS_FRUSTUM_CORPUS_PATH = $corpusPath
-    $project = Join-Path $PSScriptRoot '..\tests\PrePoMax.Render.Server.Tests\PrePoMax.Render.Server.Tests.csproj'
+    $project = Join-Path $PSScriptRoot '..\tests\Mustelem.Render.Server.Tests\Mustelem.Render.Server.Tests.csproj'
     & dotnet test $project -c Release --no-restore --filter 'FullyQualifiedName~FrustumParityCorpusTests' --nologo
     if ($LASTEXITCODE -ne 0) { throw "The production frustum differential exited with code $LASTEXITCODE (seed $Seed)." }
     Write-Host "Randomized ActiViz frustum differential passed: $($captured.Count) cases, $CasesPerType per type, seed $Seed."

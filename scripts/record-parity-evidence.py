@@ -157,7 +157,7 @@ def main():
             case["evidence"] = [relative(evidence / "summary.json"), relative(outcome_file)]
         elif case["id"] == "M00-T02":
             case["status"] = "passed"
-            case["implementation_paths"] = [relative(TRIAL / path) for path in ["scripts/run-web-parity.py", "tests/parity/compare.py", "tests/parity/reference_snapshot.py", "portable/PrePoMax.Application/ProjectParitySnapshot.cs", "portable/PrePoMax.Web/ParityEndpoints.cs", "portable/tests/Parity.Probe/Program.cs"]]
+            case["implementation_paths"] = [relative(TRIAL / path) for path in ["scripts/run-web-parity.py", "tests/parity/compare.py", "tests/parity/reference_snapshot.py", "portable/Mustelem.Application/ProjectParitySnapshot.cs", "portable/Mustelem.Web/ParityEndpoints.cs", "portable/tests/Parity.Probe/Program.cs"]]
             case["evidence"] = [relative(evidence / (name + ".json")) for name in ["harness-summary", "model-comparison", "field-comparison", "harness-wrong-property", "harness-wrong-material-value", "harness-wrong-source-id", "harness-wrong-field-value"]]
     plan["baseline"]["full_source_capture_complete"] = True
     plan["baseline"]["reference_baseline_executed"] = args.complete_m00

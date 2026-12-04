@@ -27,17 +27,17 @@ def main():
         for item in capture['sources']+capture['referenceBinaries']:
             if RUN.digest(REPO/item['path'])!=item['sha256']:raise RuntimeError('Reference drift: '+item['path'])
     verify()
-    for project in ['tests/Parity.Probe','PrePoMax.Web']:
+    for project in ['tests/Parity.Probe','Mustelem.Web']:
         RUN.execute(['dotnet','build',project,'-c','Release','-v:q'],TRIAL/'portable',output/(Path(project).name+'-build.log'))
     probe=TRIAL/'portable/tests/Parity.Probe/bin/Release/net10.0/Parity.Probe.dll'
     fixture=TRIAL/'tests/parity/fixtures/support-edit.inp';adapter=TRIAL/'tests/parity/reference_step_editing.py'
     paths=[Path(__file__),fixture,adapter,TRIAL/'scripts/run-web-parity.py',TRIAL/'scripts/run-inp-static-parity.py',TRIAL/'scripts/run-amplitude-editing-parity.py',TRIAL/'tests/parity/compare.py',TRIAL/'portable/tests/Parity.Probe/Program.cs']
     paths.extend(TRIAL/path for path in ['prototypes/VtkJsStreaming/src/client/workspace.html','prototypes/VtkJsStreaming/src/client/src/workspace.ts','prototypes/VtkJsStreaming/src/client/src/stepEditor.ts'])
-    for folder in ['PrePoMax.Application','PrePoMax.Persistence','PrePoMax.Web']:paths.extend((TRIAL/'portable'/folder).glob('*.cs'))
+    for folder in ['Mustelem.Application','Mustelem.Persistence','Mustelem.Web']:paths.extend((TRIAL/'portable'/folder).glob('*.cs'))
     RUN.write(output/'inputs.json',{'captureSha256':RUN.digest(args.baseline),'implementationSha256':{str(path.relative_to(REPO)):RUN.digest(path) for path in sorted(set(paths))}})
     reference=output/'desktop';reference.mkdir()
     command=['xvfb-run','-a',str(REPO/'macOS/PrePoMax/bin/Release/net10.0/PrePoMax.com'),'--noSettingsSave','-f',str(fixture),'-u','M_KG_S_C','--script',str(adapter),'-g','No','-x','Yes','-w',str(reference),'--report',str(reference/'run.json'),'--timeout','90']
-    RUN.write(reference/'invocation.json',command);RUN.execute(command,REPO,reference/'process.log',dict(os.environ,PREPOMAX_PARITY_OUTPUT=str(reference),PREPOMAX_GPU='system'),timeout=110)
+    RUN.write(reference/'invocation.json',command);RUN.execute(command,REPO,reference/'process.log',dict(os.environ,MUSTELEM_PARITY_OUTPUT=str(reference),MUSTELEM_GPU='system'),timeout=110)
     report=json.loads((reference/'run.json').read_text())
     if report['exitCode'] or report['exitStatus']!='Ok' or report['invocation']['settingsSaved'] or 'TEST PASSED: static step lifecycle reference' not in (reference/'process.log').read_text():raise RuntimeError('Reference contract failed.')
     settings=dict(name='Base',nlgeom=False,incrementationType='Automatic',timePeriod=2,initialTimeIncrement=.25,minTimeIncrement=1e-5,maxTimeIncrement=.5,maxIncrements=80,solverType='Spooles',outputFrequency=1)
@@ -57,7 +57,7 @@ def main():
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
     comparisons=[];negative=[]
     with (output/'host.log').open('wb') as log:
-        process=subprocess.Popen(['bash','scripts/start-web-workspace.sh'],cwd=TRIAL,env=dict(os.environ,PREPOMAX_WEB_PORT=str(port)),stdout=log,stderr=subprocess.STDOUT)
+        process=subprocess.Popen(['bash','scripts/start-web-workspace.sh'],cwd=TRIAL,env=dict(os.environ,MUSTELEM_WEB_PORT=str(port)),stdout=log,stderr=subprocess.STDOUT)
         try:
             web=RUN.Web(f'http://127.0.0.1:{port}');deadline=time.monotonic()+35
             while True:

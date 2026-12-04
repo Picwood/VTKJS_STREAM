@@ -5,14 +5,14 @@ using CaeGlobals;
 using CaeMesh;
 using CaeModel;
 using CaeResults;
-using PrePoMax.Application;
-using PrePoMax.Persistence;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 internal static class M09AdvancedPostChecks
 {
     internal static void Run(Action<bool, string> check)
     {
-        string tempDir = Path.Combine(Path.GetTempPath(), "prepomax-m09-checks-" + Guid.NewGuid().ToString("N"));
+        string tempDir = Path.Combine(Path.GetTempPath(), "mustelem-m09-checks-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
         try
         {
@@ -390,7 +390,7 @@ internal static class M09AdvancedPostChecks
         check(mats[2].Matrices.Length == 3 && Math.Abs(mats[2].Matrices[0][0]) < 1e-9 && Math.Abs(mats[2].Matrices[0][4] - 1.0) < 1e-9,
             "M09-T03 CircularPattern produces exact 90° Rodrigues rotation matrices");
 
-        // 4b. Exploded View math + PrePoMax Test_Api_View_Exploded refusals
+        // 4b. Exploded View math + Mustelem Test_Api_View_Exploded refusals
         var expRes = ProjectAdvancedPostProcessing.ComputeExplodedView(project.Model.Mesh,
             new ExplodedViewRequest(ScaleFactor: 1.0, Method: "AssemblyCenter", Magnification: 3.0, Axes: "X"));
         check(expRes.Active && expRes.Offsets.Length == 2 &&

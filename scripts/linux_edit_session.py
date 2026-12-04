@@ -80,7 +80,7 @@ class EditSession:
             raise OSError('The project changed on disk. Use Save as to keep both versions.')
         if not overwrite and destination.exists():
             raise FileExistsError('Choose a new project filename.')
-        fd, temporary = tempfile.mkstemp(prefix='.prepomax-save-', suffix='.pma', dir=destination.parent)
+        fd, temporary = tempfile.mkstemp(prefix='.mustelem-save-', suffix='.pma', dir=destination.parent)
         try:
             with os.fdopen(fd, 'wb') as output, self.current.open('rb') as source:
                 shutil.copyfileobj(source, output)

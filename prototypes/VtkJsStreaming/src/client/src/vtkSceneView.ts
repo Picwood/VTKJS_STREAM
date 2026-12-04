@@ -546,7 +546,7 @@ export class VtkSceneView {
   #undeformedOverlayVisible = false;
   readonly #onContextRestored: (() => void) | null;
   #viewportAppearance: HostViewportAppearanceMessage = {
-    type: 'prepomax.viewport-appearance.updated-v1', gradient: false,
+    type: 'mustelem.viewport-appearance.updated-v1', gradient: false,
     topRgb: [0.87, 0.91, 0.95], bottomRgb: [0.87, 0.91, 0.95],
     ambient: 0, diffuse: 1, redraw: false,
   };
@@ -558,7 +558,7 @@ export class VtkSceneView {
   #hostStatusBlock: HostStatusBlockMessage | null = null;
   #hostResultWidgetLayout: HostResultWidgetLayoutMessage | null = null;
   #graphicsInteraction: HostGraphicsInteractionMessage = {
-    type: 'prepomax.graphics-interaction.updated-v1', pointSmoothing: true, lineSmoothing: true,
+    type: 'mustelem.graphics-interaction.updated-v1', pointSmoothing: true, lineSmoothing: true,
     primaryHighlightRgb: [1, 0, 0], secondaryHighlightRgb: [0.93, 0.51, 0.93],
     mouseHighlightRgb: [1, 0.65, 0],
   };
@@ -1582,6 +1582,29 @@ export class VtkSceneView {
     if (actorIds.size === 0) return false;
     for (const actorId of actorIds) this.setActorVisibility(actorId, visible);
     return true;
+  }
+
+  public setPartOpacity(partName: string, opacity: number): boolean {
+    const clamped = Math.max(0.05, Math.min(1, Number.isFinite(opacity) ? opacity : 1));
+    let touched = false;
+    const touchedIds = new Set<string>();
+    for (const pipeline of this.#chunks.values()) {
+      if (pipeline.actorName !== partName) continue;
+      pipeline.actor.getProperty().setOpacity(clamped);
+      touchedIds.add(pipeline.actorId);
+      touched = true;
+    }
+    for (const edges of this.#elementEdges.values()) {
+      if (touchedIds.has(edges.actorId)) edges.actor.getProperty().setOpacity(clamped);
+    }
+    if (touched) this.render();
+    return touched;
+  }
+
+  public resetAllPartOpacities(): void {
+    for (const pipeline of this.#chunks.values()) pipeline.actor.getProperty().setOpacity(1);
+    for (const edges of this.#elementEdges.values()) edges.actor.getProperty().setOpacity(1);
+    this.render();
   }
 
   public setAllPartsVisibility(visible: boolean): void {

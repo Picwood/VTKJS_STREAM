@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeHostStatusBlock } from './hostStatusBlock';
 
 const valid = {
-  type: 'prepomax.status-block.updated-v1', visible: true,
+  type: 'mustelem.status-block.updated-v1', visible: true,
   drawBackground: true, drawBorder: false,
   lines: ['Name: rotor.frd   Date: 08/09/2026   Time: 14:20:00',
     'Step: #2   Mode: #5   Frequency: 120 Hz',

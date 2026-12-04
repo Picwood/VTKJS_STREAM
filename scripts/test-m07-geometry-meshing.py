@@ -13,11 +13,11 @@ import urllib.parse
 import urllib.request
 
 REPO = Path(__file__).resolve().parent.parent
-PORT = int(os.environ.get("PREPOMAX_M07_PORT", "5197"))
+PORT = int((os.environ.get("MUSTELEM_M07_PORT") or os.environ.get("PREPOMAX_M07_PORT") or "5197"))
 BASE = f"http://localhost:{PORT}"
 MODELS = Path("/home/flopipo/prepomac/APIs/Python/Test_Scripts/Models")
-CCX = Path(os.environ.get("PREPOMAX_CCX") or shutil.which("ccx") or "/usr/bin/ccx")
-GMSH = Path(os.environ.get("PREPOMAX_GMSH") or shutil.which("gmsh") or "/usr/bin/gmsh")
+CCX = Path((os.environ.get("MUSTELEM_CCX") or os.environ.get("PREPOMAX_CCX")) or shutil.which("ccx") or "/usr/bin/ccx")
+GMSH = Path((os.environ.get("MUSTELEM_GMSH") or os.environ.get("PREPOMAX_GMSH")) or shutil.which("gmsh") or "/usr/bin/gmsh")
 
 if not GMSH.is_file() or not os.access(GMSH, os.X_OK):
     raise SystemExit(f"Gmsh binary not found at {GMSH}.")
@@ -77,9 +77,9 @@ class Client:
 
 def start_server(data_root: Path):
     env = os.environ.copy()
-    env["PREPOMAX_WEB_PORT"] = str(PORT)
-    env["PREPOMAX_WEB_DATA_ROOT"] = str(data_root)
-    env["PREPOMAX_WEB_OPERATION_TIMEOUT_SECONDS"] = "180"
+    env["MUSTELEM_WEB_PORT"] = str(PORT)
+    env["MUSTELEM_WEB_DATA_ROOT"] = str(data_root)
+    env["MUSTELEM_WEB_OPERATION_TIMEOUT_SECONDS"] = "180"
     proc = subprocess.Popen(
         ["bash", str(REPO / "scripts" / "start-web-workspace.sh")],
         cwd=str(REPO),
@@ -119,7 +119,7 @@ def assert_check(cond: bool, label: str):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix="prepomax-m07-http-"))
+    tmp = Path(tempfile.mkdtemp(prefix="mustelem-m07-http-"))
     data_root = tmp / "data"
     data_root.mkdir()
     server = None

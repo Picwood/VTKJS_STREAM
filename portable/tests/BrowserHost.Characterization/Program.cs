@@ -1,5 +1,5 @@
 using System.Text.Json;
-using PrePoMax.Application;
+using Mustelem.Application;
 
 if (!Console.IsInputRedirected || !Console.IsOutputRedirected)
     throw new InvalidOperationException("Browser acceptance requires private redirected pipes.");

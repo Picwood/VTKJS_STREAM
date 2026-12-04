@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { maximumDirectionalGlyphPoints, normalizeHostDirectionalGlyphs } from './hostDirectionalGlyphs';
 
-const valid = { type: 'prepomax.directional-glyphs.updated-v1', glyphs: [{ name: 'BC:cones',
+const valid = { type: 'mustelem.directional-glyphs.updated-v1', glyphs: [{ name: 'BC:cones',
   kind: 'displacement-cone', points: [[1, 2, 3]], directions: [[1, 0, 0]], rgba: [0.2, 0.4, 0.6, 1],
   symbolSize: 24 }] } as const;
 

@@ -5,7 +5,7 @@ const maximumMagnitude = 1e150;
 
 export function normalizeHostTransformations(value: unknown): HostTransformationStateMessage {
   const message = value as { type?: unknown; visible?: unknown; matrices?: unknown } | null;
-  if (!message || message.type !== 'prepomax.transformations.updated-v1'
+  if (!message || (message.type !== 'mustelem.transformations.updated-v1' && message.type !== 'prepomax.transformations.updated-v1')
       || typeof message.visible !== 'boolean' || !Array.isArray(message.matrices)
       || message.matrices.length > maximumMatrices)
     throw new Error('The transformation state is malformed or exceeds its bounds.');
@@ -25,7 +25,7 @@ export function normalizeHostTransformations(value: unknown): HostTransformation
       throw new Error('A transformation matrix is singular.');
     return matrix;
   });
-  return { type: 'prepomax.transformations.updated-v1', visible: message.visible, matrices };
+  return { type: 'mustelem.transformations.updated-v1', visible: message.visible, matrices };
 }
 
 export function toRelativeTransformationMatrix(

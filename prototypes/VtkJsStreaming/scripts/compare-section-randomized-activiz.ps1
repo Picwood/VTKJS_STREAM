@@ -169,7 +169,7 @@ $inputPath = [IO.Path]::GetTempFileName()
 $serverPath = [IO.Path]::GetTempFileName()
 try {
     $cases | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $inputPath -Encoding UTF8
-    $project = Join-Path $PSScriptRoot '..\tools\PrePoMax.Render.SectionOracle\PrePoMax.Render.SectionOracle.csproj'
+    $project = Join-Path $PSScriptRoot '..\tools\Mustelem.Render.SectionOracle\Mustelem.Render.SectionOracle.csproj'
     & dotnet run --project $project -c Release --no-build -- $inputPath $serverPath
     if ($LASTEXITCODE -ne 0) { throw "The production section oracle exited with code $LASTEXITCODE." }
     $serverResults = Get-Content -LiteralPath $serverPath -Raw | ConvertFrom-Json

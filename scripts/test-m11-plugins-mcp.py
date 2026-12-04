@@ -116,9 +116,9 @@ if "--version" in sys.argv:
     print("codex-cli 0.42.0-test")
     sys.exit(0)
 assert "exec" in sys.argv and "--json" in sys.argv and "--sandbox" in sys.argv and "read-only" in sys.argv, f"Bad codex args: {{sys.argv}}"
-tok = os.environ.get("PREPOMAX_API_TOKEN", "")
-url = os.environ.get("PREPOMAX_MCP_URL", "")
-assert tok.startswith("ppm_") and url.endswith("/api/mcp"), "Missing ephemeral MCP env"
+tok = (os.environ.get("MUSTELEM_API_TOKEN") or os.environ.get("PREPOMAX_API_TOKEN") or "")
+url = (os.environ.get("MUSTELEM_MCP_URL") or os.environ.get("PREPOMAX_MCP_URL") or "")
+assert tok.startswith("mst_") and url.endswith("/api/mcp"), "Missing ephemeral MCP env"
 assert tok not in " ".join(sys.argv), "Token must NEVER appear in CLI argv"
 open({str(token_dump)!r}, "w").write(tok)
 # Call live /api/mcp over loopback to lint deck AND save a new workspace plugin!
@@ -129,7 +129,7 @@ def call(method, params):
         return json.loads(r.read().decode())
 lint = call("tools/call", {{"name":"calculix_lint_deck","arguments":{{"useActiveModel":True}}}})
 assert not lint["result"]["isError"]
-print(json.dumps({{"type":"item.completed","item":{{"type":"mcp_tool_call","tool":"mcp__prepomax_online__calculix_lint_deck","arguments":{{"useActiveModel":True}},"status":"completed","result":lint["result"]["structuredContent"]}}}}), flush=True)
+print(json.dumps({{"type":"item.completed","item":{{"type":"mcp_tool_call","tool":"mcp__mustelem_online__calculix_lint_deck","arguments":{{"useActiveModel":True}},"status":"completed","result":lint["result"]["structuredContent"]}}}}), flush=True)
 saved = call("tools/call", {{"name":"plugin_save","arguments":{{
     "slug":"codex-live-plugin","name":"Codex Live MCP Plugin","version":"1.0.0",
     "description":"Created live by Codex CLI over ephemeral MCP PAT","author":"OpenAI Codex",
@@ -138,7 +138,7 @@ saved = call("tools/call", {{"name":"plugin_save","arguments":{{
     "pinToActiveProject":True
 }}}})
 assert not saved["result"]["isError"]
-print(json.dumps({{"type":"item.completed","item":{{"type":"mcp_tool_call","tool":"mcp__prepomax_online__plugin_save","arguments":{{"slug":"codex-live-plugin"}},"status":"completed","result":saved["result"]["structuredContent"]}}}}), flush=True)
+print(json.dumps({{"type":"item.completed","item":{{"type":"mcp_tool_call","tool":"mcp__mustelem_online__plugin_save","arguments":{{"slug":"codex-live-plugin"}},"status":"completed","result":saved["result"]["structuredContent"]}}}}), flush=True)
 print(json.dumps({{"type":"item.completed","item":{{"type":"agent_message","text":"Codex audited the active CalculiX deck (828 DOFs) and saved codex-live-plugin via MCP."}}}}), flush=True)
 """, encoding="utf-8")
     os.chmod(codex_path, 0o755)
@@ -152,15 +152,15 @@ if "--version" in sys.argv:
 assert "-p" in sys.argv and "--mcp-config" in sys.argv and "--strict-mcp-config" in sys.argv and "stream-json" in sys.argv, f"Bad claude args: {sys.argv}"
 cfg_path = sys.argv[sys.argv.index("--mcp-config") + 1]
 cfg = json.load(open(cfg_path))
-srv = cfg["mcpServers"]["prepomax-online"]
+srv = cfg["mcpServers"]["mustelem-online"]
 req = urllib.request.Request(srv["url"], data=json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"workspace_get_summary","arguments":{}}}).encode(),
     headers={"Content-Type":"application/json","Authorization":srv["headers"]["Authorization"]}, method="POST")
 with urllib.request.urlopen(req, timeout=30) as r:
     res = json.loads(r.read().decode())
 assert not res["result"]["isError"]
 print(json.dumps({"type":"assistant","message":{"content":[
-    {"type":"tool_use","name":"mcp__prepomax-online__workspace_get_summary","input":{}},
-    {"type":"text","text":"Claude Code verified the active PrePoMax workspace over strict MCP."}
+    {"type":"tool_use","name":"mcp__mustelem-online__workspace_get_summary","input":{}},
+    {"type":"text","text":"Claude Code verified the active Mustelem workspace over strict MCP."}
 ]}}), flush=True)
 """, encoding="utf-8")
     os.chmod(claude_path, 0o755)
@@ -168,24 +168,24 @@ print(json.dumps({"type":"assistant","message":{"content":[
 
 
 def start_server(data_root: Path, extra_env: dict | None = None):
-    renderer_dll = REPO / "prototypes" / "VtkJsStreaming" / "src" / "PrePoMax.Render.Server" / "bin" / "Release" / "net8.0" / "PrePoMax.Render.Server.dll"
-    web_dll = REPO / "portable" / "PrePoMax.Web" / "bin" / "Release" / "net10.0" / "PrePoMax.Web.dll"
+    renderer_dll = REPO / "prototypes" / "VtkJsStreaming" / "src" / "Mustelem.Render.Server" / "bin" / "Release" / "net8.0" / "Mustelem.Render.Server.dll"
+    web_dll = REPO / "portable" / "Mustelem.Web" / "bin" / "Release" / "net10.0" / "Mustelem.Web.dll"
     dotnet_bin = shutil.which("dotnet") or "/usr/bin/dotnet"
     log_path = data_root / "server.log"
     env = os.environ.copy()
     env.update({
         "DOTNET_ROLL_FORWARD": "Major",
-        "PREPOMAX_WEB_PORT": str(PORT),
-        "PREPOMAX_WEB_DOTNET": dotnet_bin,
-        "PREPOMAX_WEB_RENDER_SERVER": str(renderer_dll),
-        "PREPOMAX_WEB_CLIENT_ROOT": str(REPO / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"),
-        "PREPOMAX_WEB_WORK_ROOT": str(data_root),
-        "PREPOMAX_WEB_REQUIRE_AUTH": "1",
-        "PREPOMAX_WEB_ENABLE_TEST_AI_PROVIDER": "1",
-        "PREPOMAX_WEB_ENABLE_LOCAL_AGENT_CLI": "1",
-        "PREPOMAX_WEB_OPERATION_TIMEOUT_SECONDS": "180",
-        "PREPOMAX_WEB_CCX": str(CCX),
-        "PREPOMAX_CCX": str(CCX),
+        "MUSTELEM_WEB_PORT": str(PORT),
+        "MUSTELEM_WEB_DOTNET": dotnet_bin,
+        "MUSTELEM_WEB_RENDER_SERVER": str(renderer_dll),
+        "MUSTELEM_WEB_CLIENT_ROOT": str(REPO / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"),
+        "MUSTELEM_WEB_WORK_ROOT": str(data_root),
+        "MUSTELEM_WEB_REQUIRE_AUTH": "1",
+        "MUSTELEM_WEB_ENABLE_TEST_AI_PROVIDER": "1",
+        "MUSTELEM_WEB_ENABLE_LOCAL_AGENT_CLI": "1",
+        "MUSTELEM_WEB_OPERATION_TIMEOUT_SECONDS": "180",
+        "MUSTELEM_WEB_CCX": str(CCX),
+        "MUSTELEM_CCX": str(CCX),
     })
     if extra_env:
         env.update(extra_env)
@@ -226,14 +226,14 @@ def main():
         print(f"  [PASS] {msg}")
         checks += 1
 
-    data_root = Path(tempfile.mkdtemp(prefix="prepomax-m11-http-"))
-    cli_dir = Path(tempfile.mkdtemp(prefix="prepomax-m11-cli-"))
+    data_root = Path(tempfile.mkdtemp(prefix="mustelem-m11-http-"))
+    cli_dir = Path(tempfile.mkdtemp(prefix="mustelem-m11-cli-"))
     proc = None
     try:
         codex_bin, claude_bin, token_dump = write_fake_agent_clis(cli_dir)
         cli_env = {
-            "PREPOMAX_WEB_CODEX_CLI": str(codex_bin),
-            "PREPOMAX_WEB_CLAUDE_CLI": str(claude_bin),
+            "MUSTELEM_WEB_CODEX_CLI": str(codex_bin),
+            "MUSTELEM_WEB_CLAUDE_CLI": str(claude_bin),
         }
         proc = start_server(data_root, cli_env)
 
@@ -311,7 +311,7 @@ def main():
             "expiresInDays": 30,
         })
         full_pat = full_tok_res["issued"]["token"]
-        ok(full_pat.startswith("ppm_"), "Issued full-scope ppm_ PAT for external MCP agents")
+        ok(full_pat.startswith("mst_"), "Issued full-scope mst_ PAT for external MCP agents")
 
         _, ro_tok_res = alice.json("POST", "/api/integrations/tokens", {
             "name": "ReadOnly Auditor",
@@ -322,19 +322,19 @@ def main():
         ro_tok_id = ro_tok_res["issued"]["summary"]["tokenId"]
 
         _, init_res = mcp_call(BASE, full_pat, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
-        ok(init_res["result"]["serverInfo"]["name"] == "prepomax-online-calculix-mcp",
+        ok(init_res["result"]["serverInfo"]["name"] == "mustelem-online-calculix-mcp",
            "External MCP client initialized Streamable HTTP session via Bearer PAT")
 
         _, list_tools = mcp_call(BASE, full_pat, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tool_names = {t["name"] for t in list_tools["result"]["tools"]}
         ok(len(tool_names) >= 20 and {"workspace_get_summary", "calculix_lint_deck", "workspace_run_calculix", "plugin_save", "plugin_run"}.issubset(tool_names),
-           f"MCP tools/list exposes {len(tool_names)} specialized PrePoMax + CalculiX tools")
+           f"MCP tools/list exposes {len(tool_names)} specialized Mustelem + CalculiX tools")
 
-        _, res_read = mcp_call(BASE, full_pat, {"jsonrpc": "2.0", "id": 3, "method": "resources/read", "params": {"uri": "prepomax://calculix/reference"}})
+        _, res_read = mcp_call(BASE, full_pat, {"jsonrpc": "2.0", "id": 3, "method": "resources/read", "params": {"uri": "mustelem://calculix/reference"}})
         ok("*SHELL SECTION" in res_read["result"]["contents"][0]["text"], "MCP resources/read serves curated CalculiX reference")
 
         _, prompt_res = mcp_call(BASE, full_pat, {"jsonrpc": "2.0", "id": 4, "method": "prompts/get", "params": {"name": "create-automation-plugin", "arguments": {"goal": "sweep ply angle"}}})
-        ok("plugin_save" in prompt_res["result"]["messages"][0]["content"]["text"], "MCP prompts/get returns specialized PrePoMax plugin-authoring prompt")
+        ok("plugin_save" in prompt_res["result"]["messages"][0]["content"]["text"], "MCP prompts/get returns specialized Mustelem plugin-authoring prompt")
 
         # Author & run a new user plugin purely through MCP tools/call!
         _, mcp_save = mcp_call(BASE, full_pat, {
@@ -388,11 +388,11 @@ def main():
            "Dedicated provider connector cards available for Antigravity, Claude Code, Codex, VS Code, and stdio bridge")
 
         expected_files = {
-            "antigravity": {"plugin.json", "mcp_config.json", "rules/AGENTS.md", "skills/prepomax-calculix/SKILL.md", "assets/logo.svg"},
-            "claude-code": {".mcp.json", "CLAUDE.md", ".claude/commands/prepomax-audit.md"},
-            "codex": {"config.toml", "AGENTS.md", "skills/prepomax-calculix/SKILL.md"},
+            "antigravity": {"plugin.json", "mcp_config.json", "rules/AGENTS.md", "skills/mustelem-calculix/SKILL.md", "assets/logo.svg"},
+            "claude-code": {".mcp.json", "CLAUDE.md", ".claude/commands/mustelem-audit.md"},
+            "codex": {"config.toml", "AGENTS.md", "skills/mustelem-calculix/SKILL.md"},
             "vscode": {".vscode/mcp.json", ".github/copilot-instructions.md"},
-            "stdio-bridge": {"prepomax-mcp-bridge.py"},
+            "stdio-bridge": {"mustelem-mcp-bridge.py"},
         }
         for cid, req_entries in expected_files.items():
             _, zbytes = alice.request("GET", f"/api/integrations/bundles/{cid}")
@@ -461,7 +461,7 @@ def main():
         _, conn_res = alice.json("POST", "/api/ai/connections", {
             "name": "Local Harness",
             "provider": "mock_test",
-            "model": "prepomax-offline-test-harness",
+            "model": "mustelem-offline-test-harness",
             "apiKey": "sk-top-secret-byok-key-1234",
             "isDefault": True,
             "requireApprovalForMutations": True,

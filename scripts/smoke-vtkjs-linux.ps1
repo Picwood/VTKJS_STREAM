@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $prototypeRoot = Join-Path $repositoryRoot 'prototypes\VtkJsStreaming'
 $clientRoot = Join-Path $prototypeRoot 'src\client'
-$serverProject = Join-Path $prototypeRoot 'src\PrePoMax.Render.Server\PrePoMax.Render.Server.csproj'
+$serverProject = Join-Path $prototypeRoot 'src\Mustelem.Render.Server\Mustelem.Render.Server.csproj'
 $publishRoot = Join-Path $prototypeRoot 'artifacts\linux-x64'
 
 if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
@@ -46,7 +46,7 @@ publish_root=__PUBLISH_ROOT__
 client_root=__CLIENT_ROOT__
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')
 host_token=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
-prefix=/tmp/prepomax-vtkjs-linux-$$
+prefix=/tmp/mustelem-vtkjs-linux-$$
 log=$prefix.log
 body=$prefix.body
 headers=$prefix.headers
@@ -65,11 +65,11 @@ trap cleanup EXIT
 
 cd "$publish_root"
 ASPNETCORE_ENVIRONMENT=Production \
-PREPOMAX_RENDER_PORT="$port" \
-PREPOMAX_RENDER_CLIENT_ROOT="$client_root" \
-PREPOMAX_RENDER_ALLOWED_ORIGINS="http://127.0.0.1:$port" \
-PREPOMAX_RENDER_HOST_TOKEN="$host_token" \
-./PrePoMax.Render.Server >"$log" 2>&1 &
+MUSTELEM_RENDER_PORT="$port" \
+MUSTELEM_RENDER_CLIENT_ROOT="$client_root" \
+MUSTELEM_RENDER_ALLOWED_ORIGINS="http://127.0.0.1:$port" \
+MUSTELEM_RENDER_HOST_TOKEN="$host_token" \
+./Mustelem.Render.Server >"$log" 2>&1 &
 pid=$!
 
 health=
@@ -82,9 +82,9 @@ test -n "$health"
 
 index_status=$(curl -sS -o "$body" -w '%{http_code}' "http://127.0.0.1:$port/")
 test "$index_status" = 200
-grep -q 'PrePoMax streaming renderer' "$body"
+grep -q 'Mustelem streaming renderer' "$body"
 
-session=$(curl -fsS -X POST -H "X-PrePoMax-Host-Token: $host_token" "http://127.0.0.1:$port/api/v1/sessions")
+session=$(curl -fsS -X POST -H "X-Mustelem-Host-Token: $host_token" "http://127.0.0.1:$port/api/v1/sessions")
 session_id=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["sessionId"])' "$session")
 access_token=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["accessToken"])' "$session")
 scene_id=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["sceneId"])' "$session")
@@ -92,7 +92,7 @@ test -n "$session_id"
 test -n "$access_token"
 test -n "$scene_id"
 
-manifest=$(curl -fsS -H "X-PrePoMax-Session: $access_token" \
+manifest=$(curl -fsS -H "X-Mustelem-Session: $access_token" \
   "http://127.0.0.1:$port/api/v1/scenes/$scene_id/manifest")
 actor_count=$(python3 -c 'import json,sys; print(len(json.loads(sys.argv[1])["actors"]))' "$manifest")
 resource_count=$(python3 -c 'import json,sys; print(len(json.loads(sys.argv[1])["resources"]))' "$manifest")
@@ -102,7 +102,7 @@ test "$actor_count" -gt 0
 test "$resource_count" -gt 0
 
 resource_status=$(curl -sS -D "$headers" -o "$body" -w '%{http_code}' \
-  -H "X-PrePoMax-Session: $access_token" \
+  -H "X-Mustelem-Session: $access_token" \
   "http://127.0.0.1:$port/api/v1/scenes/$scene_id/resources/$resource_id")
 test "$resource_status" = 200
 test -s "$body"
@@ -111,10 +111,10 @@ test "$actual_hash" = "$expected_hash"
 grep -qi '^Accept-Ranges: bytes' "$headers"
 
 unauthorized_status=$(curl -sS -o "$body" -w '%{http_code}' -X POST \
-  -H 'X-PrePoMax-Host-Token: invalid' "http://127.0.0.1:$port/api/v1/host/shutdown")
+  -H 'X-Mustelem-Host-Token: invalid' "http://127.0.0.1:$port/api/v1/host/shutdown")
 test "$unauthorized_status" = 401
 shutdown_status=$(curl -sS -o "$body" -w '%{http_code}' -X POST \
-  -H "X-PrePoMax-Host-Token: $host_token" "http://127.0.0.1:$port/api/v1/host/shutdown")
+  -H "X-Mustelem-Host-Token: $host_token" "http://127.0.0.1:$port/api/v1/host/shutdown")
 test "$shutdown_status" = 202
 for attempt in $(seq 1 50); do
   if ! kill -0 "$pid" 2>/dev/null; then break; fi

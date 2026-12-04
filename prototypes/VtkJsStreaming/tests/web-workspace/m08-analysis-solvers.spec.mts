@@ -4,7 +4,7 @@ import path from 'node:path';
 import playwrightTest from '../../src/client/node_modules/@playwright/test/index.js';
 const { expect, test } = playwrightTest;
 
-const SHOT_DIR = process.env.PREPOMAX_M08_SHOT_DIR ?? '';
+const SHOT_DIR = (process.env.MUSTELEM_M08_SHOT_DIR ?? process.env.PREPOMAX_M08_SHOT_DIR) ?? '';
 
 const BAR_INP = `*Heading
 M08 Browser Bar

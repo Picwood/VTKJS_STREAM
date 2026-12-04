@@ -3,8 +3,8 @@ using System.Text;
 using System.Text.Json.Nodes;
 using CaeGlobals;
 using CaeModel;
-using PrePoMax.Application;
-using PrePoMax.Persistence;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 /// <summary>Persistent section identity and the typed section commands of the shared command session.</summary>
 internal static class ProjectSectionCommandChecks

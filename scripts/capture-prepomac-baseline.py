@@ -139,7 +139,7 @@ def api_suite(output, executable, filters, timeout_cap, settings=None):
         script += 'if [ "$has_settings" = 0 ]; then\n  exec ' + invocation + ' --settings ' + shlex.quote(str(settings)) + ' "$@"\nfi\n'
     wrapper.write_text(script + "exec " + invocation + ' "$@"\n')
     wrapper.chmod(0o700)
-    run_env = dict(os.environ, PREPOMAX_GPU="system")
+    run_env = dict(os.environ, MUSTELEM_GPU="system")
     if settings is not None:
         run_env["PPM_TEST_SETTINGS"] = str(settings)
         # Several unchanged reference clients use LOCALAPPDATA even on Linux.

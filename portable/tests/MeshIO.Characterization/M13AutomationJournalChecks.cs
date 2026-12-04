@@ -1,4 +1,4 @@
-using PrePoMax.Application;
+using Mustelem.Application;
 
 internal static class M13AutomationJournalChecks
 {
@@ -32,7 +32,7 @@ internal static class M13AutomationJournalChecks
         check(refusedFatlabRuntime, "M13 refuses retired 'FATLAB Runtime' in enum vocabulary");
 
         // 3. Durable command journal, Undo/Redo branch synchronization, recorded-script isolation & restart durability (M13-T02)
-        string root = Path.Combine(Path.GetTempPath(), "prepomax-m13-journal-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "mustelem-m13-journal-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {

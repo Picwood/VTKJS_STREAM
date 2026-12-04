@@ -1,7 +1,7 @@
 using CaeMesh;
 using CaeMesh.Meshing;
-using PrePoMax.Application;
-using PrePoMax.Persistence;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 internal static class GmshImportChecks
 {
@@ -19,7 +19,7 @@ internal static class GmshImportChecks
             using var stop = new CancellationTokenSource();
             stop.Cancel();
             var result = await cancelled.RunAsync(stop.Token);
-            bool stagedProjectRemains = Directory.EnumerateFiles(root, "*.prepomax-*.pma").Any();
+            bool stagedProjectRemains = Directory.EnumerateFiles(root, "*.mustelem-*.pma").Any();
             check(result.Status == ProjectGmshStatus.Cancelled && !File.Exists(output) && !stagedProjectRemains,
                 "pre-cancelled Gmsh job launches no tool and leaves no published or staged project");
 
@@ -143,12 +143,15 @@ internal static class GmshImportChecks
             check(missingGeometryRejected, "remesh rejects projects without retained CAD geometry");
 
             string mixedMaterialProject = Path.Combine(root, "mixed-materials.pma");
-            StaticProjectArchive.Save(mixedMaterialProject, MultiPartProjectChecks.Create(),
+            var mixedModel = MultiPartProjectChecks.Create();
+            StaticProjectArchive.Save(mixedMaterialProject, mixedModel,
                 geometrySource: new ProjectGeometrySource("retained.geo", retainedBytes));
-            bool mixedMaterialsRejected = false;
-            try { ProjectGmshRemesh.Prepare(mixedMaterialProject, remeshed, new ProjectGmshOptions(.5), executable); }
-            catch (NotSupportedException) { mixedMaterialsRejected = true; }
-            check(mixedMaterialsRejected, "remesh rejects ambiguous solid-section material transfer");
+            var mixedRemeshJob = ProjectGmshRemesh.Prepare(mixedMaterialProject, remeshed, new ProjectGmshOptions(.5), executable);
+            check(mixedRemeshJob != null && mixedRemeshJob.SourcePath == Path.GetFullPath(mixedMaterialProject),
+                "remesh accepts multi-material projects for full model rebinding");
+            var reboundWarnings = ProjectModelRebinder.RebindModels(mixedModel, MultiPartProjectChecks.Create());
+            check(mixedModel.Materials.Count >= 2 && mixedModel.Sections.Count >= 2 && reboundWarnings.Length == 0,
+                "ProjectModelRebinder preserves multi-material assignments without warnings");
 
             var unsupportedSetup = new StaticModelWorkflow(1).Model;
             unsupportedSetup.Mesh.MeshSetupItems.Add("bad", new MeshingParameters("bad")

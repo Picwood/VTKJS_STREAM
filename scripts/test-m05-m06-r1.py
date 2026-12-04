@@ -18,11 +18,11 @@ import urllib.request
 import zipfile
 
 REPO = Path(__file__).resolve().parent.parent
-PORT = int(os.environ.get("PREPOMAX_M05_M06_PORT", "5194"))
+PORT = int((os.environ.get("MUSTELEM_M05_M06_PORT") or os.environ.get("PREPOMAX_M05_M06_PORT") or "5194"))
 BASE = f"http://localhost:{PORT}"
-CCX = Path(os.environ.get("PREPOMAX_CCX") or shutil.which("ccx") or "/usr/bin/ccx")
+CCX = Path((os.environ.get("MUSTELEM_CCX") or os.environ.get("PREPOMAX_CCX")) or shutil.which("ccx") or "/usr/bin/ccx")
 if not CCX.is_file() or not os.access(CCX, os.X_OK):
-    raise SystemExit(f"CalculiX binary not found at {CCX}. Set PREPOMAX_CCX.")
+    raise SystemExit(f"CalculiX binary not found at {CCX}. Set MUSTELEM_CCX.")
 
 CUBE_INP = """*NODE, NSET=ALLNODES
 1, 0, 0, 0
@@ -90,7 +90,7 @@ class Client:
     def _capture_cookie(self, headers):
         for val in headers.get_all("Set-Cookie") or []:
             pair = val.split(";", 1)[0].strip()
-            if pair.startswith("PrePoMax.Workspace="):
+            if pair.startswith("Mustelem.Workspace="):
                 self.cookie = pair
 
     def json(self, method: str, path: str, body=None, headers=None, expect_status=200):
@@ -106,9 +106,9 @@ class Client:
 
 def start_server(work_root: Path):
     env = os.environ.copy()
-    env["PREPOMAX_WEB_PORT"] = str(PORT)
-    env["PREPOMAX_WEB_WORK_ROOT"] = str(work_root)
-    env["PREPOMAX_WEB_REQUIRE_AUTH"] = "true"
+    env["MUSTELEM_WEB_PORT"] = str(PORT)
+    env["MUSTELEM_WEB_WORK_ROOT"] = str(work_root)
+    env["MUSTELEM_WEB_REQUIRE_AUTH"] = "true"
     proc = subprocess.Popen(
         ["bash", str(REPO / "scripts/start-web-workspace.sh")],
         cwd=REPO,
@@ -142,8 +142,8 @@ def stop_server(proc):
 
 
 def main():
-    work_root = Path(tempfile.mkdtemp(prefix="prepomax-m05-m06-"))
-    solve_dir = Path(tempfile.mkdtemp(prefix="prepomax-ccx-m06-"))
+    work_root = Path(tempfile.mkdtemp(prefix="mustelem-m05-m06-"))
+    solve_dir = Path(tempfile.mkdtemp(prefix="mustelem-ccx-m06-"))
     server = None
     try:
         server = start_server(work_root)

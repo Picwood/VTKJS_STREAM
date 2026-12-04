@@ -1,6 +1,7 @@
 using System.Globalization;
 using CaeMesh;
 using FileInOut.Output;
+using Mustelem.Persistence;
 
 internal static class GmshWriterChecks
 {
@@ -13,7 +14,7 @@ internal static class GmshWriterChecks
         string path = Path.Combine(directory, "gmsh é.msh");
         void SaveFixture(string name)
         {
-            string artifacts = Environment.GetEnvironmentVariable("PREPOMAX_MESH_IO_ARTIFACTS");
+            string artifacts = MustelemEnv.Get("MESH_IO_ARTIFACTS");
             if (string.IsNullOrEmpty(artifacts)) return;
             Directory.CreateDirectory(artifacts);
             File.Copy(path, Path.Combine(artifacts, name + "-" + CultureInfo.CurrentCulture.Name + ".msh"), true);

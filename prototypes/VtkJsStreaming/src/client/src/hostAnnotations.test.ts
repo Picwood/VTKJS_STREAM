@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeHostAnnotations } from './hostAnnotations';
 
 const valid = {
-  type: 'prepomax.annotations.updated-v1',
+  type: 'mustelem.annotations.updated-v1',
   annotations: [{
     name: 'Measure_Annotation', text: 'Distance: 12 mm', anchorPoint: [1, 2, 3],
     offset: [0, 0],

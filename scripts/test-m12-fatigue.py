@@ -10,8 +10,8 @@ M12 live end-to-end verification (M12-T01, M12-T02, M12-T03):
      load reduction + FFT preview (/api/workspace/fatigue/loads/preview)
   5. M12-T01 Relocatable Portable Package (.zip) export:
      extract to a brand-new Unicode path ('portable fatigue ü'), assert zero absolute paths
-     in prepomax_fatigue_handoff.json & package_manifest.json, and execute
-     sh run_prepomax_fatigue_package.sh --backend cpu from the relocated directory ->
+     in mustelem_fatigue_handoff.json & package_manifest.json, and execute
+     sh run_mustelem_fatigue_package.sh --backend cpu from the relocated directory ->
      verify exact analytical Miner damage and output FRD/CSV/JSON artifacts!
   6. M12-T02/M12-T03 Hosted Python CPU execution on two independent load cases (Step 1 + Step 2):
      verify exact closed-form analytical Miner damage, open FATIGUE FRD results (DAMAGE, UR,
@@ -103,25 +103,25 @@ class Client:
 
 
 def start_server(data_root: Path):
-    renderer_dll = REPO / "prototypes" / "VtkJsStreaming" / "src" / "PrePoMax.Render.Server" / "bin" / "Release" / "net8.0" / "PrePoMax.Render.Server.dll"
-    web_dll = REPO / "portable" / "PrePoMax.Web" / "bin" / "Release" / "net10.0" / "PrePoMax.Web.dll"
+    renderer_dll = REPO / "prototypes" / "VtkJsStreaming" / "src" / "Mustelem.Render.Server" / "bin" / "Release" / "net8.0" / "Mustelem.Render.Server.dll"
+    web_dll = REPO / "portable" / "Mustelem.Web" / "bin" / "Release" / "net10.0" / "Mustelem.Web.dll"
     dotnet_bin = shutil.which("dotnet") or "/usr/bin/dotnet"
     log_path = data_root / "server.log"
     env = os.environ.copy()
     env.update({
         "DOTNET_ROLL_FORWARD": "Major",
-        "PREPOMAX_WEB_PORT": str(PORT),
-        "PREPOMAX_WEB_DOTNET": dotnet_bin,
-        "PREPOMAX_WEB_RENDER_SERVER": str(renderer_dll),
-        "PREPOMAX_WEB_CLIENT_ROOT": str(REPO / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"),
-        "PREPOMAX_WEB_WORK_ROOT": str(data_root),
-        "PREPOMAX_WEB_REQUIRE_AUTH": "1",
-        "PREPOMAX_WEB_OPERATION_TIMEOUT_SECONDS": "180",
-        "PREPOMAX_WEB_CCX": str(CCX),
-        "PREPOMAX_CCX": str(CCX),
+        "MUSTELEM_WEB_PORT": str(PORT),
+        "MUSTELEM_WEB_DOTNET": dotnet_bin,
+        "MUSTELEM_WEB_RENDER_SERVER": str(renderer_dll),
+        "MUSTELEM_WEB_CLIENT_ROOT": str(REPO / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"),
+        "MUSTELEM_WEB_WORK_ROOT": str(data_root),
+        "MUSTELEM_WEB_REQUIRE_AUTH": "1",
+        "MUSTELEM_WEB_OPERATION_TIMEOUT_SECONDS": "180",
+        "MUSTELEM_WEB_CCX": str(CCX),
+        "MUSTELEM_CCX": str(CCX),
     })
     if (FATLAB_DIR / "fatigue_calc.m").exists():
-        env["PREPOMAX_FATLAB_DIR"] = str(FATLAB_DIR)
+        env["MUSTELEM_FATLAB_DIR"] = str(FATLAB_DIR)
     log_f = open(log_path, "ab")
     proc = subprocess.Popen([dotnet_bin, str(web_dll)], cwd=str(REPO), env=env, stdout=log_f, stderr=subprocess.STDOUT)
     deadline = time.time() + 25
@@ -171,8 +171,8 @@ def main():
         print(f"  [PASS] {msg}")
         checks += 1
 
-    data_root = Path(tempfile.mkdtemp(prefix="prepomax-m12-http-"))
-    reloc_root = Path(tempfile.mkdtemp(prefix="prepomax-m12-reloc-"))
+    data_root = Path(tempfile.mkdtemp(prefix="mustelem-m12-http-"))
+    reloc_root = Path(tempfile.mkdtemp(prefix="mustelem-m12-reloc-"))
     proc = None
     try:
         proc = start_server(data_root)
@@ -345,7 +345,7 @@ def main():
         with zipfile.ZipFile(io.BytesIO(pkg_zip), "r") as zf:
             zf.extractall(reloc_dir)
 
-        handoff_text = (reloc_dir / "prepomax_fatigue_handoff.json").read_text(encoding="utf-8")
+        handoff_text = (reloc_dir / "mustelem_fatigue_handoff.json").read_text(encoding="utf-8")
         manifest_text = (reloc_dir / "package_manifest.json").read_text(encoding="utf-8")
         ok(str(data_root) not in handoff_text and str(data_root) not in manifest_text,
            "Relocatable package JSON/manifest contain ZERO server host paths")
@@ -358,14 +358,14 @@ def main():
             ok(not os.path.isabs(rel_path) and (reloc_dir / rel_path).exists(), f"Relative package asset exists: {rel_path}")
 
         reloc_run = subprocess.run(
-            ["sh", "run_prepomax_fatigue_package.sh", "--backend", "cpu"],
+            ["sh", "run_mustelem_fatigue_package.sh", "--backend", "cpu"],
             cwd=str(reloc_dir),
             capture_output=True,
             text=True,
             timeout=60,
         )
         ok(reloc_run.returncode == 0, f"Relocated package script ran cleanly from Unicode folder (rc={reloc_run.returncode})")
-        reloc_json = json.loads((reloc_dir / "prepomax_fatigue_results.json").read_text(encoding="utf-8"))
+        reloc_json = json.loads((reloc_dir / "mustelem_fatigue_results.json").read_text(encoding="utf-8"))
         # Analytical expected damage:
         # Step 1: 5 full cycles of ±50 kN * 1.0 MPa/kN = Δσ 100 MPa -> 5 / 1e6 = 5e-6
         # Step 2: 5 full cycles * 2 reps of ±25 kN * 2.0 MPa/kN = Δσ 100 MPa -> 10 / 1e6 = 10e-6
@@ -374,7 +374,7 @@ def main():
         reloc_max_dmg = float(reloc_json["maxDamage"])
         ok(math.isclose(reloc_max_dmg, expected_damage, rel_tol=1e-3, abs_tol=1e-9),
            f"Relocated package analytical Miner damage matches 15e-6 (got {reloc_max_dmg:.9g})")
-        ok((reloc_dir / "prepomax_fatigue_results.frd").exists() and (reloc_dir / "prepomax_fatigue_results.csv").exists(),
+        ok((reloc_dir / "mustelem_fatigue_results.frd").exists() and (reloc_dir / "mustelem_fatigue_results.csv").exists(),
            "Relocated package wrote FRD & CSV results")
 
         # 8. M12-T02/M12-T03 Hosted Python CPU execution + Open FATIGUE FRD results

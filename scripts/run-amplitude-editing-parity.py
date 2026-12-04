@@ -80,18 +80,18 @@ def main():
         for item in capture['sources'] + capture['referenceBinaries']:
             if RUN.digest(REPO / item['path']) != item['sha256']: raise RuntimeError('Reference drift: ' + item['path'])
     verify()
-    for project in ['tests/Parity.Probe','PrePoMax.Web']:
+    for project in ['tests/Parity.Probe','Mustelem.Web']:
         RUN.execute(['dotnet','build',project,'-c','Release','-v:q'],TRIAL/'portable',output/(Path(project).name+'-build.log'))
     probe = TRIAL/'portable/tests/Parity.Probe/bin/Release/net10.0/Parity.Probe.dll'
     fixture = TRIAL/'tests/parity/fixtures/amplitude-edit.inp'; adapter = TRIAL/'tests/parity/reference_amplitude_editing.py'
     tracked = [Path(__file__),fixture,adapter,TRIAL/'scripts/run-web-parity.py',TRIAL/'scripts/run-inp-static-parity.py',TRIAL/'tests/parity/compare.py',TRIAL/'portable/tests/Parity.Probe/Program.cs']
     tracked.extend(TRIAL/path for path in ['prototypes/VtkJsStreaming/src/client/workspace.html','prototypes/VtkJsStreaming/src/client/src/workspace.ts','prototypes/VtkJsStreaming/src/client/src/amplitudeEditor.ts'])
-    for folder in ['PrePoMax.Application','PrePoMax.Persistence','PrePoMax.Web']: tracked.extend((TRIAL/'portable'/folder).glob('*.cs'))
+    for folder in ['Mustelem.Application','Mustelem.Persistence','Mustelem.Web']: tracked.extend((TRIAL/'portable'/folder).glob('*.cs'))
     RUN.write(output/'inputs.json',{'captureSha256':RUN.digest(args.baseline),'implementationSha256':{str(path.relative_to(REPO)):RUN.digest(path) for path in sorted(set(tracked))}})
     desktop = output/'desktop'; desktop.mkdir()
     command = ['xvfb-run','-a',str(REPO/'macOS/PrePoMax/bin/Release/net10.0/PrePoMax.com'),'--noSettingsSave','-f',str(fixture),'-u','M_KG_S_C','--script',str(adapter),'-g','No','-x','Yes','-w',str(desktop),'--report',str(desktop/'run.json'),'--timeout','90']
     RUN.write(desktop/'invocation.json',command)
-    RUN.execute(command,REPO,desktop/'process.log',dict(os.environ,PREPOMAX_PARITY_OUTPUT=str(desktop),PREPOMAX_GPU='system'),timeout=110)
+    RUN.execute(command,REPO,desktop/'process.log',dict(os.environ,MUSTELEM_PARITY_OUTPUT=str(desktop),MUSTELEM_GPU='system'),timeout=110)
     report = json.loads((desktop/'run.json').read_text())
     if report['exitCode'] or report['exitStatus']!='Ok' or report['invocation']['settingsSaved'] or 'TEST PASSED: amplitude lifecycle reference' not in (desktop/'process.log').read_text(): raise RuntimeError('Reference contract failed.')
     def assign(step, kind, amplitude): return (step,kind,amplitude)
@@ -109,7 +109,7 @@ def main():
     with socket.socket() as sock: sock.bind(('127.0.0.1',0)); port=sock.getsockname()[1]
     comparisons=[]; negative=[]
     with (output/'host.log').open('wb') as log:
-        process=subprocess.Popen(['bash','scripts/start-web-workspace.sh'],cwd=TRIAL,env=dict(os.environ,PREPOMAX_WEB_PORT=str(port)),stdout=log,stderr=subprocess.STDOUT)
+        process=subprocess.Popen(['bash','scripts/start-web-workspace.sh'],cwd=TRIAL,env=dict(os.environ,MUSTELEM_WEB_PORT=str(port)),stdout=log,stderr=subprocess.STDOUT)
         try:
             web=RUN.Web(f'http://127.0.0.1:{port}'); deadline=time.monotonic()+35
             while True:

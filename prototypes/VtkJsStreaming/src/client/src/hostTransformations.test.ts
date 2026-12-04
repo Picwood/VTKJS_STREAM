@@ -5,7 +5,7 @@ const identity = [1, 0, 0, 2, 0, 1, 0, 3, 0, 0, 1, 4, 0, 0, 0, 1];
 
 describe('host transformation state', () => {
   it('accepts and clones bounded affine matrices', () => {
-    const source = { type: 'prepomax.transformations.updated-v1', visible: true, matrices: [[...identity]] };
+    const source = { type: 'mustelem.transformations.updated-v1', visible: true, matrices: [[...identity]] };
     const state = normalizeHostTransformations(source);
     source.matrices[0]![3] = 99;
     expect(state.matrices[0]![3]).toBe(2);
@@ -18,13 +18,13 @@ describe('host transformation state', () => {
   });
 
   it('rejects singular, projective, non-finite, and oversized state', () => {
-    expect(() => normalizeHostTransformations({ type: 'prepomax.transformations.updated-v1', visible: true,
+    expect(() => normalizeHostTransformations({ type: 'mustelem.transformations.updated-v1', visible: true,
       matrices: [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]] })).toThrow(/singular/i);
-    expect(() => normalizeHostTransformations({ type: 'prepomax.transformations.updated-v1', visible: true,
+    expect(() => normalizeHostTransformations({ type: 'mustelem.transformations.updated-v1', visible: true,
       matrices: [[...identity.slice(0, 12), 1, 0, 0, 1]] })).toThrow(/affine/i);
-    expect(() => normalizeHostTransformations({ type: 'prepomax.transformations.updated-v1', visible: true,
+    expect(() => normalizeHostTransformations({ type: 'mustelem.transformations.updated-v1', visible: true,
       matrices: [[...identity.slice(0, 15), Number.NaN]] })).toThrow(/malformed/i);
-    expect(() => normalizeHostTransformations({ type: 'prepomax.transformations.updated-v1', visible: true,
+    expect(() => normalizeHostTransformations({ type: 'mustelem.transformations.updated-v1', visible: true,
       matrices: Array.from({ length: 257 }, () => [...identity]) })).toThrow(/bounds/i);
   });
 });

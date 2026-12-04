@@ -19,7 +19,7 @@ for (const scale of [1, 1_000_000]) {
     }
     int(1001); int(0); int(1); int(2);
     const uploaded = await request.post('http://127.0.0.1:5174/api/v1/host/scene', {
-      headers: { 'X-PrePoMax-Host-Token': 'playwright-host-token', 'Content-Type': 'application/vnd.prepomax.render-scene-v1' },
+      headers: { 'X-Mustelem-Host-Token': 'playwright-host-token', 'Content-Type': 'application/vnd.mustelem.render-scene-v1' },
       data: Buffer.concat(fields),
     });
     expect(uploaded.ok()).toBe(true);

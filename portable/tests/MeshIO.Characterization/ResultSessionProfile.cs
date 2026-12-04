@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
-using PrePoMax.Application;
+using Mustelem.Application;
 
 internal static class ResultSessionProfile
 {

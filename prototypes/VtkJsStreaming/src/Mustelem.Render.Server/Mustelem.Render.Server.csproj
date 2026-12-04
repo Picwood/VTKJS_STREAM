@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\Mustelem.Render.Contracts\Mustelem.Render.Contracts.csproj" />
+    <ProjectReference Include="..\Mustelem.Render.SyntheticData\Mustelem.Render.SyntheticData.csproj" />
+  </ItemGroup>
+</Project>

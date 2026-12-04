@@ -338,7 +338,7 @@ export function createFatigueWorkspaceController(
 
   const root = el('div', 'm12-root');
 
-  // Sub-tabs matching upstream PrePoMax Fatigue editor
+  // Sub-tabs matching upstream Mustelem Fatigue editor
   const subNav = el('div', 'm11-agent-tabs m12-subnav');
   const tabButtons: Record<SubTab, HTMLButtonElement> = {
     loads: el('button', 'm11-tab active', 'Loads'),
@@ -938,10 +938,10 @@ export function createFatigueWorkspaceController(
         body: JSON.stringify(d),
       });
       const url = URL.createObjectURL(await resp.blob());
-      const a = document.createElement('a'); a.href = url; a.download = 'prepomax-fatigue-package.zip';
+      const a = document.createElement('a'); a.href = url; a.download = 'mustelem-fatigue-package.zip';
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      host.setStatus('Downloaded relocatable PrePoMax fatigue package (.zip).');
+      host.setStatus('Downloaded relocatable Mustelem fatigue package (.zip).');
     });
 
     btnRow.append(runBtn, expBtn);

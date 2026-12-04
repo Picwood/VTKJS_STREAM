@@ -6,7 +6,7 @@ const { expect, test } = playwrightTest;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = path.resolve(__dirname, '../../../../scripts/fixtures/composite_shells.inp');
-const SHOT_DIR = process.env.PREPOMAX_M10_SHOT_DIR ?? '';
+const SHOT_DIR = (process.env.MUSTELEM_M10_SHOT_DIR ?? process.env.PREPOMAX_M10_SHOT_DIR) ?? '';
 
 async function saveShot(page: import('@playwright/test').Page, name: string): Promise<void> {
   if (!SHOT_DIR) return;

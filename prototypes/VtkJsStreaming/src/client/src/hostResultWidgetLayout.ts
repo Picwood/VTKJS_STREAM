@@ -2,11 +2,11 @@ import type { HostResultWidgetLayoutMessage } from './protocol';
 
 export function normalizeHostResultWidgetLayout(value: unknown): HostResultWidgetLayoutMessage {
   const message = value as Partial<HostResultWidgetLayoutMessage> | null;
-  if (!message || message.type !== 'prepomax.result-widget-layout.updated-v1'
+  if (!message || (message.type !== 'mustelem.result-widget-layout.updated-v1' && message.type !== 'prepomax.result-widget-layout.updated-v1')
       || !validPoint(message.scalarLegend, 'left')
       || !validPoint(message.colorBar, 'left')
       || !validPoint(message.statusBlock, 'right'))
-    throw new Error('PrePoMax result-widget layout is invalid.');
+    throw new Error('Mustelem result-widget layout is invalid.');
   return {
     type: message.type,
     scalarLegend: { ...message.scalarLegend },

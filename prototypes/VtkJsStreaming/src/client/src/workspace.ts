@@ -5,7 +5,8 @@ import { ChunkLoader } from './chunkLoader';
 import { validateManifest } from './manifestValidator';
 import { decodeResource, verifySha256 } from './resourceDecoder';
 import { VtkSceneView, type CameraView } from './vtkSceneView';
-import type { ResourceDescriptor, SceneManifest } from './protocol';
+import type { HostDirectionalGlyph, ResourceDescriptor, SceneManifest } from './protocol';
+import { toHostSetupGlyphs, type BackendModelGlyph } from './modelSetupGlyphs';
 import { MeshSelection, selectionOperation, type SelectionOperation } from './meshSelection';
 import { ViewportNavigationController, type NavigationMode } from './viewportNavigation';
 import {
@@ -16,7 +17,8 @@ import {
   geometryMeshingRequest, isGeometryFileName, isGeometryMeshingAction, renderGeometryMeshingEditor,
   type CadOperationReportView, type GeometryInspectionView,
 } from './geometryMeshingEditor';
-import { actionTitle, collectionActions, itemActions, primaryItemAction, type ActionTreeNode, type ContextualAction } from './treeActions';
+import { actionTitle, collectionActions, customToolActions, itemActions, primaryItemAction, type ActionTreeNode, type ContextualAction } from './treeActions';
+import { focusResultsCard, renderResultsTree } from './resultsTree';
 import { actionCategory, actionMenuSymbol, actionSymbol, createSymbolElement, nodeCategory, nodeSymbol, setSymbolBadge, type SymbolId } from './symbols';
 import {
   isStaticAuthoringAction, renderStaticAuthoringEditor, staticAuthoringPayload,
@@ -87,6 +89,7 @@ interface State {
   resultSets?: ResultSetView[]; activeResultSetId?: string | null;
   postProcessing?: PostProcessingOverviewView | null;
   unitSystem?: string; solvers?: SolverCapabilitiesView | null; jobs?: AnalysisJobView[];
+  parameters?: { name: string; equation: string; value: number }[];
   lastHandoff?: HandoffRecord | null; provenanceNote?: string;
   materialIdentities?: { id: string; name: string }[];
   nodeSets?: { id: string; name: string; nodes: number; membershipLocked: boolean; dependents: string[] }[];
@@ -195,7 +198,7 @@ const navController = new ViewportNavigationController({
 });
 
 function treeExpansionStorageKey(): string {
-  return `prepomax.tree.expanded.${state.projectId ?? 'local'}`;
+  return `mustelem.tree.expanded.${state.projectId ?? 'local'}`;
 }
 function loadStoredExpandedKeys(): Set<string> | null {
   try {
@@ -232,12 +235,6 @@ function togglePartVisibility(partName: string): void {
   view?.setPartVisibility(partName, nextVisible);
   syncPartVisibilityRows();
   status.textContent = nextVisible ? `Shown part "${partName}".` : `Hidden part "${partName}". Saved sets and surfaces are unchanged.`;
-}
-function showAllParts(): void {
-  hiddenParts.clear();
-  view?.setAllPartsVisibility(true);
-  syncPartVisibilityRows();
-  status.textContent = 'All mesh parts are visible.';
 }
 function syncPartVisibilityRows(): void {
   element('model-tree').querySelectorAll<HTMLElement>('.tree-item-row[data-part-name]').forEach(row => {
@@ -291,12 +288,32 @@ async function run(task: () => Promise<void>): Promise<void> {
   }
 }
 
-let activeTabMode: 'prepare' | 'results' | 'optimize' | 'plugins' = 'prepare';
+let activeTabMode: 'prepare' | 'results' | 'optimize' = 'prepare';
+let copilotOpen = false;
 let resultsSubMode: 'fields' | 'fatigue' = 'fields';
+let treeFilterQuery = '';
+const selectedKeys = new Set<string>();
+let lastClickedTreeKey: string | null = null;
 let optimizePickingMode: { mode: 'face' | 'face-angle'; angle: number } | null = null;
 let optimizeController: OptimizeWorkspaceController | null = null;
 let pluginAiController: PluginAiWorkspaceController | null = null;
 let fatigueController: FatigueWorkspaceController | null = null;
+
+function syncCopilotDock(): void {
+  element('plugins-panel').hidden = !copilotOpen;
+  const toggleBtn = element('plugins-tab');
+  toggleBtn.classList.toggle('active', copilotOpen);
+  toggleBtn.setAttribute('aria-pressed', String(copilotOpen));
+  const ws = document.querySelector('.web-workspace');
+  ws?.classList.toggle('copilot-open', copilotOpen);
+  ws?.classList.toggle('plugins-active', copilotOpen);
+  if (copilotOpen && authenticated) void pluginAiController?.refresh();
+}
+
+function toggleCopilotDock(force?: boolean): void {
+  copilotOpen = force !== undefined ? force : !copilotOpen;
+  syncCopilotDock();
+}
 
 function syncResultsSubMode(): void {
   element('results-fields-view').hidden = resultsSubMode !== 'fields';
@@ -316,6 +333,10 @@ function syncResultsSubMode(): void {
 }
 
 function setTab(mode: 'prepare' | 'results' | 'optimize' | 'plugins'): void {
+  if (mode === 'plugins') {
+    toggleCopilotDock();
+    return;
+  }
   if (mode !== 'prepare') closeEditor();
   if (mode !== 'results') {
     closeHistoryDrawer();
@@ -329,16 +350,13 @@ function setTab(mode: 'prepare' | 'results' | 'optimize' | 'plugins'): void {
   element('prepare-panel').hidden = mode !== 'prepare';
   element('results-panel').hidden = mode !== 'results';
   element('optimize-panel').hidden = mode !== 'optimize';
-  element('plugins-panel').hidden = mode !== 'plugins';
   element('prepare-tab').classList.toggle('active', mode === 'prepare');
   element('results-tab').classList.toggle('active', mode === 'results');
   element('optimize-tab').classList.toggle('active', mode === 'optimize');
-  element('plugins-tab').classList.toggle('active', mode === 'plugins');
   document.querySelector('.web-workspace')?.classList.toggle('optimize-active', mode === 'optimize');
-  document.querySelector('.web-workspace')?.classList.toggle('plugins-active', mode === 'plugins');
   syncResultsSubMode();
+  if (mode === 'results') syncResultsExplorerTree();
   if (mode === 'optimize' && authenticated) void optimizeController?.refresh();
-  if (mode === 'plugins' && authenticated) void pluginAiController?.refresh();
 }
 function tab(results: boolean): void {
   setTab(results ? 'results' : 'prepare');
@@ -346,7 +364,9 @@ function tab(results: boolean): void {
 element('prepare-tab').onclick = () => setTab('prepare');
 element('results-tab').onclick = () => setTab('results');
 element('optimize-tab').onclick = () => setTab('optimize');
-element('plugins-tab').onclick = () => setTab('plugins');
+element('plugins-tab').onclick = () => toggleCopilotDock();
+document.getElementById('copilot-close')?.addEventListener('click', () => toggleCopilotDock(false));
+element('unit-system-badge').onclick = () => openEditor('unit-system-save');
 element('results-mode-fields').onclick = () => { resultsSubMode = 'fields'; syncResultsSubMode(); };
 element('results-mode-fatigue').onclick = () => { resultsSubMode = 'fatigue'; syncResultsSubMode(); };
 
@@ -392,6 +412,15 @@ function resetViewportToEmpty(): void {
   element<HTMLSelectElement>('camera').disabled = true;
   element<HTMLButtonElement>('projection-toggle').disabled = true;
   element<HTMLButtonElement>('box-zoom-toggle').disabled = true;
+  const secBtn = document.getElementById('section-cut-toggle') as HTMLButtonElement | null;
+  if (secBtn) {
+    secBtn.disabled = true;
+    secBtn.classList.remove('active');
+    secBtn.setAttribute('aria-pressed', 'false');
+  }
+  const secBar = document.getElementById('section-cut-bar');
+  if (secBar) secBar.hidden = true;
+  modelSectionCutActive = false;
   element('scene-counts').textContent = '';
   element('field-summary').textContent = '';
 }
@@ -617,7 +646,12 @@ function showContextMenu(x: number, y: number, title: string, actions: Contextua
   headingText.textContent = title;
   heading.append(headingIcon, headingText);
   contextMenu.append(heading);
-  for (const item of actions) {
+  const allActions: ContextualAction[] = [...actions];
+  const savedTools = customToolActions(pluginAiController?.getPlugins() ?? []);
+  if (savedTools.length > 0 && target.kind !== 'model') {
+    allActions.push(...savedTools);
+  }
+  for (const item of allActions) {
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('role', 'menuitem');
@@ -631,6 +665,12 @@ function showContextMenu(x: number, y: number, title: string, actions: Contextua
     if (item.danger) button.className = 'danger';
     button.onclick = () => {
       closeContextMenu();
+      if (item.action.startsWith('custom-tool:')) {
+        const slug = item.action.slice('custom-tool:'.length);
+        toggleCopilotDock(true);
+        pluginAiController?.openPluginForRun(slug);
+        return;
+      }
       openEditor(item.action, target);
     };
     contextMenu.append(button);
@@ -670,18 +710,39 @@ async function showViewportContextMenu(clientX: number, clientY: number): Promis
     },
   ];
   if (pickedPartName) {
-    const partToHide = pickedPartName;
-    entries.push({
-      label: `Hide part “${partToHide}”`,
-      symbol: 'visibility-off',
-      run: () => togglePartVisibility(partToHide),
-    });
+    const partTarget = pickedPartName;
+    entries.push(
+      {
+        label: `Isolate “${partTarget}”`,
+        symbol: 'visibility-on',
+        run: () => handleViewportPartIsolationAction('part-isolate', {
+          key: `part/${partTarget}`, kind: 'part', name: partTarget, step: null,
+          details: '', editor: 'part', creator: null, regionKind: null, children: [],
+        }),
+      },
+      {
+        label: `Ghost other parts (20%)`,
+        symbol: 'projection',
+        run: () => handleViewportPartIsolationAction('part-ghost-others', {
+          key: `part/${partTarget}`, kind: 'part', name: partTarget, step: null,
+          details: '', editor: 'part', creator: null, regionKind: null, children: [],
+        }),
+      },
+      {
+        label: `Hide part “${partTarget}”`,
+        symbol: 'visibility-off',
+        run: () => togglePartVisibility(partTarget),
+      },
+    );
   }
-  if (hiddenParts.size > 0) {
+  if (hiddenParts.size > 0 || pickedPartName) {
     entries.push({
-      label: `Show all parts (${hiddenParts.size} hidden)`,
+      label: hiddenParts.size > 0 ? `Show all parts (${hiddenParts.size} hidden)` : 'Show all parts solid',
       symbol: 'visibility-on',
-      run: () => showAllParts(),
+      run: () => handleViewportPartIsolationAction('part-show-all', {
+        key: 'all', kind: 'part', name: 'all', step: null,
+        details: '', editor: 'part', creator: null, regionKind: null, children: [],
+      }),
     });
   }
   entries.push({
@@ -797,8 +858,43 @@ function closeEditor(): void {
 element('editor-close').onclick = () => closeEditor();
 element('cancel-edit').onclick = () => closeEditor();
 
+function handleViewportPartIsolationAction(actionKind: string, target?: TreeNode): boolean {
+  if (!view || !target) return false;
+  const allParts = (state.parts ?? []).map(p => p.name);
+  if (actionKind === 'part-isolate' || actionKind === 'part-hide-others') {
+    hiddenParts.clear();
+    for (const p of allParts) {
+      if (p !== target.name) hiddenParts.add(p);
+      view.setPartVisibility(p, p === target.name);
+    }
+    syncPartVisibilityRows();
+    status.textContent = `Isolated part "${target.name}".`;
+    return true;
+  }
+  if (actionKind === 'part-ghost-others') {
+    hiddenParts.clear();
+    for (const p of allParts) {
+      view.setPartVisibility(p, true);
+      view.setPartOpacity(p, p === target.name ? 1 : 0.2);
+    }
+    syncPartVisibilityRows();
+    status.textContent = `Focused "${target.name}" with remaining parts ghosted at 20%.`;
+    return true;
+  }
+  if (actionKind === 'part-show-all') {
+    hiddenParts.clear();
+    view.setAllPartsVisibility(true);
+    view.resetAllPartOpacities();
+    syncPartVisibilityRows();
+    status.textContent = 'All mesh parts restored solid.';
+    return true;
+  }
+  return false;
+}
+
 function openEditor(actionKind: string, target?: TreeNode): void {
   if (!state.hasProject || state.readOnly) return;
+  if (handleViewportPartIsolationAction(actionKind, target)) return;
   closeContextMenu();
   const wasClosed = editorDrawer.hidden;
   tab(false);
@@ -903,35 +999,71 @@ function requestRegionPreview(node: TreeNode): void {
 
 function updateTreeSelectionHighlight(): void {
   element('model-tree').querySelectorAll<HTMLElement>('.tree-item-row').forEach(row => {
-    const match = row.dataset.key === selectedKey;
+    const match = row.dataset.key === selectedKey || (row.dataset.key !== undefined && selectedKeys.has(row.dataset.key));
     row.classList.toggle('selected', match);
     row.querySelector('.tree-item-btn')?.classList.toggle('selected', match);
   });
   element('model-tree').querySelectorAll<HTMLElement>('summary[data-key]').forEach(summary => {
-    summary.classList.toggle('selected', summary.dataset.key === selectedKey);
+    const match = summary.dataset.key === selectedKey || (summary.dataset.key !== undefined && selectedKeys.has(summary.dataset.key));
+    summary.classList.toggle('selected', match);
   });
 }
 
 function inspect(node: TreeNode, persist = false): void {
   const changed = selectedKey !== node.key;
   selectedKey = node.key;
+  if (selectedKeys.size === 0 || !selectedKeys.has(node.key)) {
+    selectedKeys.clear();
+    selectedKeys.add(node.key);
+  }
   if (persist && changed) void persistSelectionKey(selectedKey);
   updateTreeSelectionHighlight();
 
   const actions = itemActions(node);
-  const noteText = !actions.length && node.kind !== 'collection' && node.kind !== 'model'
-    ? 'Inspectable object. Dedicated editing is not yet available in this workspace.'
-    : undefined;
+  const noteText = node.warningText
+    ? node.warningText
+    : (!actions.length && node.kind !== 'collection' && node.kind !== 'model'
+      ? 'Inspectable object. Dedicated editing is not yet available in this workspace.'
+      : undefined);
   renderInspectorCard(
     nodeSymbol(node),
     nodeCategory(node),
-    node.name,
+    selectedKeys.size > 1 ? `${node.name} (+${selectedKeys.size - 1} selected)` : node.name,
     (node.active === false ? 'Inactive · ' : '') + (node.details || node.kind),
     noteText,
   );
 
   const actionsContainer = element('object-actions');
   actionsContainer.replaceChildren();
+  if (selectedKeys.size > 1) {
+    const multiNodes = Array.from(selectedKeys)
+      .map(k => findTreeNode(k))
+      .filter((n): n is TreeNode => !!n);
+    const partNodes = multiNodes.filter(n => n.kind === 'part');
+    if (partNodes.length > 0 && partNodes.length === multiNodes.length && view) {
+      const hideBtn = document.createElement('button');
+      hideBtn.type = 'button';
+      hideBtn.textContent = `Hide ${partNodes.length} parts`;
+      hideBtn.onclick = () => {
+        for (const p of partNodes) {
+          hiddenParts.add(p.name);
+          view?.setPartVisibility(p.name, false);
+        }
+        syncPartVisibilityRows();
+      };
+      const showBtn = document.createElement('button');
+      showBtn.type = 'button';
+      showBtn.textContent = `Show ${partNodes.length} parts`;
+      showBtn.onclick = () => {
+        for (const p of partNodes) {
+          hiddenParts.delete(p.name);
+          view?.setPartVisibility(p.name, true);
+        }
+        syncPartVisibilityRows();
+      };
+      actionsContainer.append(hideBtn, showBtn);
+    }
+  }
   if (actions.length) {
     for (const item of actions) {
       const btn = document.createElement('button');
@@ -945,6 +1077,47 @@ function inspect(node: TreeNode, persist = false): void {
       actionsContainer.append(btn);
     }
   }
+}
+
+function syncResultsExplorerTree(): void {
+  const root = document.getElementById('results-tree-root');
+  if (!root) return;
+  const idx = fieldSelect.value === '' ? null : Number(fieldSelect.value);
+  renderResultsTree(root, {
+    hasProject: state.hasProject,
+    readOnly: Boolean(state.readOnly),
+    hasFrd: Boolean(state.hasFrd),
+    fields: state.fields ?? [],
+    selectedFieldIndex: Number.isFinite(idx) ? idx : null,
+    resultSets: state.resultSets ?? [],
+    postProcessing: state.postProcessing ?? null,
+    histories: lastHistoryCatalog?.series ?? [],
+  }, {
+    onSelectField: (fieldIndex) => {
+      fieldSelect.value = String(fieldIndex);
+      void run(() => displayScene({ fieldIndex }));
+    },
+    onActivateResultSet: (resultSetId) => {
+      void run(async () => {
+        await api(`/api/workspace/results/sets/${encodeURIComponent(resultSetId)}/activate`, { method: 'POST' });
+        await refresh();
+        if ((state.fields?.length ?? 0) > 0) fieldSelect.value = '0';
+        await displayScene((state.fields?.length ?? 0) > 0 ? { fieldIndex: 0 } : undefined);
+      });
+    },
+    onFocusCard: (cardId) => {
+      resultsSubMode = 'fields';
+      syncResultsSubMode();
+      focusResultsCard(element('m09-advanced-post-root'), cardId);
+    },
+    onOpenHistory: (series) => {
+      void run(() => openHistorySeries(series));
+    },
+    onOpenFatigue: () => {
+      resultsSubMode = 'fatigue';
+      syncResultsSubMode();
+    },
+  });
 }
 
 async function refresh(): Promise<void> {
@@ -978,12 +1151,19 @@ async function refresh(): Promise<void> {
   element('read-only-results').hidden = !state.readOnly;
   element<HTMLButtonElement>('undo').disabled = !state.canUndo;
   element<HTMLButtonElement>('redo').disabled = !state.canRedo;
+  const unitBadge = element<HTMLButtonElement>('unit-system-badge');
+  unitBadge.textContent = state.unitSystem ?? 'mm-kg-s-C';
+  unitBadge.disabled = !state.hasProject || !!state.readOnly;
 
   const oldField = fieldSelect.value;
   fieldSelect.replaceChildren(new Option('Mesh geometry', ''));
   (state.fields ?? []).forEach((field, index) => fieldSelect.add(new Option(`${field.name} · ${field.component} · step ${field.step}, inc ${field.increment} · t=${field.time}`, String(index))));
   if (Array.from(fieldSelect.options).some(option => option.value === oldField)) fieldSelect.value = oldField;
 
+  renderModelTree(restoredSelection);
+}
+
+function renderModelTree(restoredSelection = false): void {
   const tree = element('model-tree');
   const existingOpen = Array.from(tree.querySelectorAll<HTMLDetailsElement>('details[open]'))
     .map(node => node.dataset.key)
@@ -1010,18 +1190,27 @@ async function refresh(): Promise<void> {
     return;
   }
 
+  const filterNeedle = treeFilterQuery.trim().toLowerCase();
+  function matchesFilter(node: TreeNode): boolean {
+    if (!filterNeedle) return true;
+    return node.name.toLowerCase().includes(filterNeedle)
+      || node.details.toLowerCase().includes(filterNeedle)
+      || node.children.some(matchesFilter);
+  }
+
   function containsSelected(node: TreeNode): boolean {
     if (!selectedKey) return false;
-    return node.key === selectedKey || node.children.some(containsSelected);
+    return node.key === selectedKey || selectedKeys.has(node.key) || node.children.some(containsSelected);
   }
 
   function append(nodes: TreeNode[], parent: HTMLElement): void {
     for (const node of nodes) {
+      if (filterNeedle && !matchesFilter(node)) continue;
       const isBranch = node.kind === 'collection' || node.children.length > 0 || node.kind === 'model';
       if (isBranch) {
         const details = document.createElement('details');
         details.dataset.key = node.key;
-        details.open = (initial && !storedExpanded
+        details.open = !!filterNeedle || (initial && !storedExpanded
           ? ['model', 'model/mesh', 'model/materials', 'model/steps'].includes(node.key)
           : expanded.has(node.key))
           || ((restoredSelection || !!selectedKey) && containsSelected(node));
@@ -1038,6 +1227,13 @@ async function refresh(): Promise<void> {
         label.className = 'tree-label';
         label.textContent = node.name;
         title.append(icon, label);
+        if (node.hasWarning) {
+          const warn = document.createElement('span');
+          warn.className = 'tree-warn-badge';
+          warn.textContent = '!';
+          warn.title = node.warningText ?? 'Review item warning';
+          title.append(warn);
+        }
         if (node.kind === 'collection' && node.children.length > 0) {
           const count = document.createElement('span');
           count.className = 'tree-count';
@@ -1118,10 +1314,36 @@ async function refresh(): Promise<void> {
         label.className = 'tree-item-label';
         label.textContent = node.name;
         button.append(icon, label);
+        if (node.hasWarning) {
+          const warn = document.createElement('span');
+          warn.className = 'tree-warn-badge';
+          warn.textContent = '!';
+          warn.title = node.warningText ?? 'Review item warning';
+          button.append(warn);
+        }
         button.dataset.key = node.key;
-        button.classList.toggle('selected', node.key === selectedKey);
-        button.onclick = () => {
+        button.classList.toggle('selected', node.key === selectedKey || selectedKeys.has(node.key));
+        button.onclick = event => {
           if (busy) return;
+          if (event.ctrlKey || event.metaKey) {
+            if (selectedKeys.has(node.key) && selectedKeys.size > 1) selectedKeys.delete(node.key);
+            else selectedKeys.add(node.key);
+          } else if (event.shiftKey && lastClickedTreeKey) {
+            const visibleKeys = Array.from(tree.querySelectorAll<HTMLElement>('.tree-item-row[data-key]'))
+              .map(r => r.dataset.key!)
+              .filter(Boolean);
+            const a = visibleKeys.indexOf(lastClickedTreeKey);
+            const b = visibleKeys.indexOf(node.key);
+            if (a >= 0 && b >= 0) {
+              const [lo, hi] = a <= b ? [a, b] : [b, a];
+              selectedKeys.clear();
+              for (let i = lo; i <= hi; i++) selectedKeys.add(visibleKeys[i]!);
+            }
+          } else {
+            selectedKeys.clear();
+            selectedKeys.add(node.key);
+          }
+          lastClickedTreeKey = node.key;
           inspect(node, true);
           requestRegionPreview(node);
         };
@@ -1262,6 +1484,12 @@ function renderEditor(kind: string, selected?: TreeNode): void {
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
+      },
+      preflightLint: async () => {
+        const res = await (await api('/api/workspace/jobs/preflight')).json() as {
+          report: { valid: boolean; errors: { code: string; message: string }[]; warnings: { code: string; message: string }[]; estimatedDofs: number };
+        };
+        return res.report;
       },
       registerCleanup: (fn) => { stopAnalysisRunner = fn; },
     });
@@ -1465,6 +1693,124 @@ function renderEditor(kind: string, selected?: TreeNode): void {
     }
     renderSelectionControls(parent);
     renderSelectionKey(key, existing);
+  } else if (kind === 'unit-system-save') {
+    select('unitSystem', 'Unit system', ['MM_TON_S_C', 'M_KG_S_C', 'M_TON_S_C', 'IN_LB_S_F', 'UNIT_LESS'], state.unitSystem ?? 'MM_TON_S_C');
+    const note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = 'Switching units updates the solver deck unit system and material library conversions cleanly on the next revision.';
+    parent.append(note);
+  } else if (kind === 'material-library-add') {
+    const templateSel = select('templateId', 'Engineering material preset', ['steel-s235', 'steel-304', 'alu-6061-t6', 'alu-7075-t6', 'ti-6al-4v', 'copper-c110'], 'steel-s235');
+    input('name', 'Material name (optional override)', 'Steel_S235', 'text').required = false;
+    const plasticLbl = document.createElement('label'); plasticLbl.className = 'selection-check';
+    const plasticChk = document.createElement('input'); plasticChk.type = 'checkbox'; plasticChk.name = 'includePlastic'; plasticChk.checked = true;
+    plasticLbl.append(plasticChk, ' Include isotropic plasticity curve');
+    const thermalLbl = document.createElement('label'); thermalLbl.className = 'selection-check';
+    const thermalChk = document.createElement('input'); thermalChk.type = 'checkbox'; thermalChk.name = 'includeThermal'; thermalChk.checked = true;
+    thermalLbl.append(thermalChk, ' Include thermal conductivity, Cp & CTE');
+    const preview = document.createElement('div'); preview.className = 'hint'; preview.textContent = 'Loading unit-aware library…';
+    parent.append(plasticLbl, thermalLbl, preview);
+    void (async () => {
+      try {
+        const res = await (await api('/api/workspace/materials/library')).json() as {
+          templates: { templateId: string; name: string; category: string; unitSystem: string; e: number; nu: number; density: number; notes: string }[];
+        };
+        const nameInput = parent.querySelector<HTMLInputElement>('input[name="name"]');
+        const prev = templateSel.value;
+        templateSel.replaceChildren();
+        for (const t of res.templates) {
+          templateSel.add(new Option(`${t.name} (${t.category})`, t.templateId));
+        }
+        if (res.templates.some(t => t.templateId === prev)) templateSel.value = prev;
+        const syncPreview = () => {
+          const item = res.templates.find(t => t.templateId === templateSel.value);
+          if (!item) return;
+          if (nameInput && (!nameInput.value || res.templates.some(t => t.name === nameInput.value))) nameInput.value = item.name;
+          preview.textContent = `[${item.unitSystem}] E=${item.e.toPrecision(4)}, ν=${item.nu}, ρ=${item.density.toExponential(3)} — ${item.notes}`;
+        };
+        templateSel.onchange = syncPreview;
+        syncPreview();
+      } catch (err) {
+        preview.textContent = err instanceof Error ? err.message : String(err);
+      }
+    })();
+  } else if (kind === 'keywords-edit') {
+    const info = document.createElement('p');
+    info.className = 'hint';
+    info.textContent = 'Inspect, toggle, edit or clear custom CalculiX deck cards. Clearing all cards restores full GUI authoring across the tree.';
+    const listWrap = document.createElement('div'); listWrap.className = 'var-grid-box';
+    const clearBtn = document.createElement('button'); clearBtn.type = 'button'; clearBtn.className = 'danger';
+    clearBtn.textContent = 'Clear all custom keywords (Unlock GUI)';
+    const addCardBtn = document.createElement('button'); addCardBtn.type = 'button';
+    addCardBtn.textContent = '+ Add keyword card';
+    const hiddenJson = document.createElement('input'); hiddenJson.type = 'hidden'; hiddenJson.name = 'keywordsJson'; hiddenJson.value = '[]';
+    const btnStrip = document.createElement('div'); btnStrip.className = 'selection-buttons';
+    btnStrip.append(addCardBtn, clearBtn);
+    parent.append(info, listWrap, btnStrip, hiddenJson);
+
+    let entries: { path: number[]; data: string; active: boolean }[] = [];
+    const syncRows = () => {
+      hiddenJson.value = JSON.stringify(entries);
+      listWrap.replaceChildren();
+      if (entries.length === 0) {
+        const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No custom CalculiX keywords in model.';
+        listWrap.append(p);
+        return;
+      }
+      entries.forEach((entry, idx) => {
+        const box = document.createElement('div'); box.className = 'm12-subrow';
+        const top = document.createElement('div'); top.className = 'm09-inline-row';
+        const chkLbl = document.createElement('label'); chkLbl.className = 'm09-check';
+        const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = entry.active;
+        chk.onchange = () => { entry.active = chk.checked; hiddenJson.value = JSON.stringify(entries); };
+        chkLbl.append(chk, `Card #${idx + 1} · Path [${entry.path.join(', ')}]`);
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'm09-chip-btn danger'; del.textContent = '×';
+        del.onclick = () => { entries.splice(idx, 1); syncRows(); };
+        top.append(chkLbl, del);
+        const ta = document.createElement('textarea'); ta.rows = 3; ta.value = entry.data;
+        ta.oninput = () => { entry.data = ta.value; hiddenJson.value = JSON.stringify(entries); };
+        box.append(top, ta);
+        listWrap.append(box);
+      });
+    };
+    addCardBtn.onclick = () => {
+      entries.push({ path: [entries.length], data: '*EL PRINT\nS', active: true });
+      syncRows();
+    };
+    clearBtn.onclick = () => { entries = []; syncRows(); };
+    void (async () => {
+      try {
+        const res = await (await api('/api/workspace/keywords')).json() as { entries: { path: number[]; data: string; active: boolean }[] };
+        entries = (res.entries ?? []).map(e => ({ path: [...e.path], data: e.data, active: e.active }));
+        syncRows();
+      } catch {
+        syncRows();
+      }
+    })();
+  } else if (kind === 'contact-auto-detect') {
+    input('tolerance', 'Clearance / gap tolerance (model units)', '0.25', 'number');
+    input('angleDeg', 'Max face normal angle (deg)', '35', 'number');
+    input('frictionCoefficient', 'Optional Coulomb friction (blank = frictionless)', '', 'text').required = false;
+    const grpLbl = document.createElement('label'); grpLbl.className = 'selection-check';
+    const grpChk = document.createElement('input'); grpChk.type = 'checkbox'; grpChk.name = 'groupByParts'; grpChk.checked = true;
+    grpLbl.append(grpChk, ' Group detected surfaces by part pair');
+    const previewBtn = document.createElement('button'); previewBtn.type = 'button'; previewBtn.textContent = 'Scan assembly pairs';
+    const previewOut = document.createElement('div'); previewOut.className = 'hint';
+    previewBtn.onclick = () => void run(async () => {
+      const fd = new FormData(element<HTMLFormElement>('edit-form'));
+      const res = await json('/api/workspace/contacts/auto-detect', {
+        expectedRevision: state.revision,
+        tolerance: Number(fd.get('tolerance') ?? 0.25),
+        angleDeg: Number(fd.get('angleDeg') ?? 35),
+        groupByParts: fd.get('groupByParts') === 'on',
+        createInModel: false,
+      }) as { report: { pairs: { name: string; masterPart: string; slavePart: string; masterFaceCount: number; slaveFaceCount: number }[] } };
+      const pairs = res.report.pairs ?? [];
+      previewOut.textContent = pairs.length === 0
+        ? 'No matching contact pairs found within tolerance.'
+        : `Found ${pairs.length} pair(s): ` + pairs.map(p => `${p.masterPart} ↔ ${p.slavePart} (${p.masterFaceCount}/${p.slaveFaceCount} faces)`).join('; ');
+    });
+    parent.append(grpLbl, previewBtn, previewOut);
   } else {
     const force = state.forces?.find(item => item.name === selected?.name && item.step === selected?.step) ?? state.forces?.[0];
     const stepNames = (state.analysisSteps?.filter(item => kind === 'support-add' ? item.supportsMechanicalBCs : item.supportsMechanicalLoads) ?? state.steps ?? []).map(item => item.name);
@@ -1480,13 +1826,13 @@ function renderEditor(kind: string, selected?: TreeNode): void {
         if (force?.step === step.value) names.value = force.name;
         updateForce();
       };
-      for (const key of ['f1', 'f2', 'f3'] as const) input(key, key.toUpperCase(), force?.[key] ?? 0, 'number');
+      for (const key of ['f1', 'f2', 'f3'] as const) input(key, `${key.toUpperCase()} (or =Param)`, force?.[key] ?? 0, 'text');
       step.onchange = updateNames; names.onchange = updateForce; updateNames();
     } else {
       input('name', kind === 'support-add' ? 'Support name' : 'Force name', kind === 'support-add' ? 'Fixed-support' : 'Nodal-force');
       select('region', 'Node set', state.summary?.nodeSets ?? []);
       if (kind === 'force-add') {
-        for (const key of ['f1', 'f2', 'f3']) input(key, `${key.toUpperCase()} (per node)`, 0, 'number');
+        for (const key of ['f1', 'f2', 'f3']) input(key, `${key.toUpperCase()} (per node, or =Param)`, 0, 'text');
       }
     }
   }
@@ -1747,6 +2093,66 @@ viewport.addEventListener('pointercancel', releaseViewportPointerState, true);
 viewport.addEventListener('lostpointercapture', releaseViewportPointerState, true);
 window.addEventListener('blur', releaseViewportPointerState);
 
+function resolveEquationNumber(raw: string, parameters: readonly { name: string; value: number }[] = []): number {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('=')) return Number(trimmed);
+  let expr = trimmed.slice(1).trim();
+  const sorted = [...parameters].sort((a, b) => b.name.length - a.name.length);
+  for (const p of sorted) {
+    const escaped = p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    expr = expr.replace(new RegExp(`\\b${escaped}\\b`, 'g'), String(p.value));
+  }
+  if (!/^[\d+\-*/().\sEe]+$/.test(expr)) {
+    throw new Error(`Unresolved parameter expression "${trimmed}".`);
+  }
+  // Safe recursive-descent arithmetic evaluator (no eval/Function).
+  let pos = 0;
+  const skip = () => { while (pos < expr.length && /\s/.test(expr[pos]!)) pos++; };
+  const parseExpr = (): number => {
+    let val = parseTerm();
+    skip();
+    while (pos < expr.length && (expr[pos] === '+' || expr[pos] === '-')) {
+      const op = expr[pos++];
+      const rhs = parseTerm();
+      val = op === '+' ? val + rhs : val - rhs;
+      skip();
+    }
+    return val;
+  };
+  const parseTerm = (): number => {
+    let val = parseFactor();
+    skip();
+    while (pos < expr.length && (expr[pos] === '*' || expr[pos] === '/')) {
+      const op = expr[pos++];
+      const rhs = parseFactor();
+      val = op === '*' ? val * rhs : val / rhs;
+      skip();
+    }
+    return val;
+  };
+  const parseFactor = (): number => {
+    skip();
+    if (expr[pos] === '-') { pos++; return -parseFactor(); }
+    if (expr[pos] === '+') { pos++; return parseFactor(); }
+    if (expr[pos] === '(') {
+      pos++;
+      const v = parseExpr();
+      skip();
+      if (expr[pos] !== ')') throw new Error(`Missing ')' in "${trimmed}".`);
+      pos++;
+      return v;
+    }
+    const m = /^\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?/.exec(expr.slice(pos));
+    if (!m) throw new Error(`Invalid expression "${trimmed}".`);
+    pos += m[0].length;
+    return Number(m[0]);
+  };
+  const out = parseExpr();
+  skip();
+  if (pos !== expr.length || !Number.isFinite(out)) throw new Error(`Invalid expression "${trimmed}".`);
+  return out;
+}
+
 element<HTMLFormElement>('edit-form').onsubmit = event => {
   event.preventDefault();
   if (!activeAction) return;
@@ -1755,12 +2161,13 @@ element<HTMLFormElement>('edit-form').onsubmit = event => {
     status.textContent = 'Validating model edit…';
     const data = new FormData(element<HTMLFormElement>('edit-form'));
     const edit: Record<string, unknown> = { action: currentAction };
+
     for (const [name, value] of data.entries()) {
       if (name === 'nodes') {
         const tokens = String(value).trim().split(/[\s,;]+/);
         if (tokens.some(token => !/^\d+$/.test(token))) throw new Error('Enter whole, positive node IDs separated by commas or spaces.');
         edit.nodes = tokens.map(Number);
-      } else edit[name] = ['e', 'nu', 'f1', 'f2', 'f3'].includes(name) ? Number(value) : String(value);
+      } else edit[name] = ['e', 'nu', 'f1', 'f2', 'f3'].includes(name) ? resolveEquationNumber(String(value), state.parameters) : String(value);
     }
     if (currentAction.startsWith('step-')) {
       const mutation = stepMutation(element<HTMLFormElement>('edit-form'), currentAction, state.steps ?? []);
@@ -1781,7 +2188,41 @@ element<HTMLFormElement>('edit-form').onsubmit = event => {
     }
     let geometryChanged = false;
     let customStatusMessage: string | null = null;
-    if (isGeometryMeshingAction(currentAction)) {
+    if (currentAction === 'unit-system-save') {
+      const res = await json('/api/workspace/unit-system', { expectedRevision: state.revision, unitSystem: String(edit.unitSystem) }) as { unitSystem: string };
+      customStatusMessage = `Switched project unit system to ${res.unitSystem}.`;
+    } else if (currentAction === 'material-library-add') {
+      const fd = new FormData(element<HTMLFormElement>('edit-form'));
+      await json('/api/workspace/materials/library', {
+        expectedRevision: state.revision,
+        templateId: String(fd.get('templateId') ?? ''),
+        name: String(fd.get('name') ?? '').trim() || null,
+        includePlastic: fd.get('includePlastic') === 'on',
+        includeThermal: fd.get('includeThermal') === 'on',
+      });
+      selectedKey = 'model/materials';
+      customStatusMessage = 'Added unit-scaled engineering material from library.';
+    } else if (currentAction === 'keywords-edit') {
+      const parsedEntries = JSON.parse(String(edit.keywordsJson ?? '[]')) as { path: number[]; data: string; active: boolean }[];
+      await json('/api/workspace/keywords', { expectedRevision: state.revision, entries: parsedEntries });
+      selectedKey = 'model/keywords';
+      customStatusMessage = parsedEntries.length === 0
+        ? 'Cleared custom CalculiX keywords. Standard GUI model editing unlocked.'
+        : `Saved ${parsedEntries.length} custom CalculiX keyword card(s).`;
+    } else if (currentAction === 'contact-auto-detect') {
+      const fd = new FormData(element<HTMLFormElement>('edit-form'));
+      const fricRaw = String(fd.get('frictionCoefficient') ?? '').trim();
+      const res = await json('/api/workspace/contacts/auto-detect', {
+        expectedRevision: state.revision,
+        tolerance: Number(fd.get('tolerance') ?? 0.25),
+        angleDeg: Number(fd.get('angleDeg') ?? 35),
+        groupByParts: fd.get('groupByParts') === 'on',
+        frictionCoefficient: fricRaw ? Number(fricRaw) : null,
+        createInModel: true,
+      }) as { report: { createdCount: number } };
+      selectedKey = 'model/contacts/pairs';
+      customStatusMessage = `Auto-created ${res.report.createdCount} contact pair(s) and surfaces.`;
+    } else if (isGeometryMeshingAction(currentAction)) {
       const plan = geometryMeshingRequest(element<HTMLFormElement>('edit-form'), currentAction);
       status.textContent = currentAction === 'geometry-remesh'
         ? 'Running Gmsh mesher…'
@@ -2168,9 +2609,11 @@ function renderProvenanceAndHistories(): void {
     lastHistoryCatalog = null;
     closeHistoryDrawer();
     advancedPost?.sync();
+    syncResultsExplorerTree();
     return;
   }
   advancedPost?.sync();
+  syncResultsExplorerTree();
   void refreshHistoryCatalog();
 }
 
@@ -2183,7 +2626,7 @@ async function refreshHistoryCatalog(): Promise<void> {
     if (state.revision !== rev) return;
     lastHistoryCatalog = catalog;
     list.replaceChildren();
-    if (!catalog.series.length) { histBox.hidden = true; return; }
+    if (!catalog.series.length) { histBox.hidden = true; syncResultsExplorerTree(); return; }
     histBox.hidden = false;
     for (const series of catalog.series) {
       const btn = document.createElement('button');
@@ -2197,7 +2640,8 @@ async function refreshHistoryCatalog(): Promise<void> {
       btn.onclick = () => void run(() => openHistorySeries(series));
       list.append(btn);
     }
-  } catch { histBox.hidden = true; }
+    syncResultsExplorerTree();
+  } catch { histBox.hidden = true; syncResultsExplorerTree(); }
 }
 
 async function openHistorySeries(series: HistorySeriesSummary): Promise<void> {
@@ -2311,8 +2755,8 @@ element<HTMLButtonElement>('box-zoom-toggle').onclick = () => {
 element<HTMLSelectElement>('nav-mode').onchange = event => {
   const mode = (event.target as HTMLSelectElement).value as NavigationMode;
   navController.mode = mode;
-  status.textContent = mode === 'prepomax'
-    ? 'PrePoMax navigation: Middle drag pans, Middle+Left/Right rotates, release side button to zoom.'
+  status.textContent = (mode === 'mustelem' || mode === 'prepomax')
+    ? 'Mustelem navigation: Middle drag pans, Middle+Left/Right rotates, release side button to zoom.'
     : 'Standard trackball navigation enabled.';
 };
 element<HTMLInputElement>('scalar-colors').onchange = event => {
@@ -2404,7 +2848,7 @@ async function displayScene(override?: { fieldIndex?: number; scale?: number; si
     const activeView = view;
     activeView.setParallelProjection(parallelProjection); activeView.setWorldOrigin(manifest.worldOrigin); activeView.setField(manifest.field);
     activeView.setGraphicsInteraction({
-      type: 'prepomax.graphics-interaction.updated-v1',
+      type: 'mustelem.graphics-interaction.updated-v1',
       pointSmoothing: true,
       lineSmoothing: true,
       primaryHighlightRgb: [0.92, 0.21, 0.22],
@@ -2433,7 +2877,7 @@ async function displayScene(override?: { fieldIndex?: number; scale?: number; si
     view.setContoursVisible(viewSettings.plotMode === 'ColorContours' && element<HTMLInputElement>('scalar-colors').checked);
     view.setUndeformedOverlay(viewSettings.showUndeformedOverlay);
   }
-  view.setScalarLegend({ type: 'prepomax.scalar-legend.updated-v1', visible: displayingField && element<HTMLInputElement>('scalar-colors').checked && (viewSettings?.plotMode ?? 'ColorContours') === 'ColorContours',
+  view.setScalarLegend({ type: 'mustelem.scalar-legend.updated-v1', visible: displayingField && element<HTMLInputElement>('scalar-colors').checked && (viewSettings?.plotMode ?? 'ColorContours') === 'ColorContours',
     fieldName: manifest.field.name, componentName: manifest.field.component, unit: manifest.field.units,
     complexComponent: state.postProcessing?.complex?.hasComplex ? state.postProcessing.complex.activeType : '',
     minMaxType: viewSettings && !viewSettings.legendAuto ? 'Custom range' : 'Automatic', numberFormat: 'G4', drawBackground: true, drawBorder: false,
@@ -2443,6 +2887,8 @@ async function displayScene(override?: { fieldIndex?: number; scale?: number; si
   });
   element<HTMLButtonElement>('fit').disabled = false; element<HTMLSelectElement>('camera').disabled = false;
   element<HTMLButtonElement>('projection-toggle').disabled = false; element<HTMLButtonElement>('box-zoom-toggle').disabled = false;
+  const secToggleBtn = document.getElementById('section-cut-toggle') as HTMLButtonElement | null;
+  if (secToggleBtn) secToggleBtn.disabled = false;
   syncProjectionButton();
   syncBoxZoomButton();
   syncPartVisibilityRows();
@@ -2457,11 +2903,120 @@ async function displayScene(override?: { fieldIndex?: number; scale?: number; si
     element('field-probe-card').hidden = true;
     await advancedPost?.syncSceneOverlays();
     compositeController?.syncGlyphs();
+    await syncModelSetupGlyphs();
   }
   if (!override?.silent) status.textContent = field !== null ? 'Result field displayed.' : 'Mesh geometry displayed.';
   displayedManifest = manifest;
   displayedSceneKey = sceneKey;
+  syncResultsExplorerTree();
 }
+
+let modelSectionCutActive = false;
+let latestCompositeGlyphs: HostDirectionalGlyph[] = [];
+let latestModelSetupGlyphs: HostDirectionalGlyph[] = [];
+
+function applyMergedModelGlyphs(): void {
+  if (!view || displayingField) return;
+  const showSetup = (document.getElementById('setup-glyphs-toggle') as HTMLInputElement | null)?.checked ?? true;
+  const combined = [
+    ...(showSetup ? latestModelSetupGlyphs : []),
+    ...latestCompositeGlyphs,
+  ];
+  view.setDirectionalGlyphs(combined);
+}
+
+async function syncModelSetupGlyphs(): Promise<void> {
+  if (!state.hasProject || state.readOnly || !view || displayingField) return;
+  const rev = state.revision;
+  try {
+    const resp = await api('/api/workspace/model/glyphs');
+    const data = await resp.json() as { glyphs?: BackendModelGlyph[] };
+    if (state.revision !== rev || displayingField || !view) return;
+    latestModelSetupGlyphs = toHostSetupGlyphs(data.glyphs ?? []);
+    applyMergedModelGlyphs();
+  } catch {
+    // Non-fatal overlay fetch
+  }
+}
+
+function applyModelSectionPlaneFromControls(): void {
+  if (!view) return;
+  const bounds = view.getSceneBounds();
+  if (!bounds) return;
+  const axis = (document.getElementById('model-section-axis') as HTMLSelectElement | null)?.value ?? 'X';
+  const frac = Number((document.getElementById('model-section-pos') as HTMLInputElement | null)?.value ?? '50') / 100;
+  const invert = (document.getElementById('model-section-invert') as HTMLInputElement | null)?.checked ?? false;
+  const cx = (bounds[0] + bounds[1]) * 0.5;
+  const cy = (bounds[2] + bounds[3]) * 0.5;
+  const cz = (bounds[4] + bounds[5]) * 0.5;
+  const point: [number, number, number] = [cx, cy, cz];
+  const sign = invert ? -1 : 1;
+  let normal: [number, number, number] = [sign, 0, 0];
+  if (axis === 'X') point[0] = bounds[0] + (bounds[1] - bounds[0]) * frac;
+  else if (axis === 'Y') {
+    point[1] = bounds[2] + (bounds[3] - bounds[2]) * frac;
+    normal = [0, sign, 0];
+  } else {
+    point[2] = bounds[4] + (bounds[5] - bounds[4]) * frac;
+    normal = [0, 0, sign];
+  }
+  view.setSectionView(point, normal);
+}
+
+document.getElementById('setup-glyphs-toggle')?.addEventListener('change', () => {
+  applyMergedModelGlyphs();
+});
+document.getElementById('section-cut-toggle')?.addEventListener('click', () => {
+  const btn = document.getElementById('section-cut-toggle') as HTMLButtonElement | null;
+  const bar = document.getElementById('section-cut-bar');
+  if (!btn || !bar || !view) return;
+  modelSectionCutActive = !modelSectionCutActive;
+  btn.classList.toggle('active', modelSectionCutActive);
+  btn.setAttribute('aria-pressed', String(modelSectionCutActive));
+  bar.hidden = !modelSectionCutActive;
+  if (modelSectionCutActive) {
+    applyModelSectionPlaneFromControls();
+    status.textContent = '3D section cut active.';
+  } else {
+    view.removeSectionView();
+    status.textContent = '3D section cut cleared.';
+  }
+});
+document.getElementById('model-section-axis')?.addEventListener('change', () => {
+  if (modelSectionCutActive) applyModelSectionPlaneFromControls();
+});
+document.getElementById('model-section-pos')?.addEventListener('input', () => {
+  if (modelSectionCutActive) applyModelSectionPlaneFromControls();
+});
+document.getElementById('model-section-invert')?.addEventListener('change', () => {
+  if (modelSectionCutActive) applyModelSectionPlaneFromControls();
+});
+document.getElementById('model-section-reset')?.addEventListener('click', () => {
+  modelSectionCutActive = false;
+  const btn = document.getElementById('section-cut-toggle') as HTMLButtonElement | null;
+  const bar = document.getElementById('section-cut-bar');
+  if (btn) {
+    btn.classList.remove('active');
+    btn.setAttribute('aria-pressed', 'false');
+  }
+  if (bar) bar.hidden = true;
+  view?.removeSectionView();
+  status.textContent = '3D section cut cleared.';
+});
+
+const treeFilterInput = document.getElementById('tree-filter-input') as HTMLInputElement | null;
+if (treeFilterInput) {
+  treeFilterInput.oninput = () => {
+    treeFilterQuery = treeFilterInput.value;
+    renderModelTree(false);
+  };
+}
+document.getElementById('tree-expand-toggle')?.addEventListener('click', () => {
+  const branches = Array.from(element('model-tree').querySelectorAll<HTMLDetailsElement>('details'));
+  const anyClosed = branches.some(d => !d.open);
+  branches.forEach(d => { d.open = anyClosed; });
+  saveStoredExpandedKeys();
+});
 
 element('webgl-recover-btn').onclick = () => void run(async () => {
   element('web-error').hidden = true;
@@ -2561,7 +3116,8 @@ compositeController = createCompositeWorkspaceController(element('m10-composites
   },
   setStatus: (msg) => { status.textContent = msg; },
   applyDirectionalGlyphs: (glyphs) => {
-    if (!displayingField) view?.setDirectionalGlyphs(glyphs);
+    latestCompositeGlyphs = [...glyphs];
+    if (!displayingField) applyMergedModelGlyphs();
   },
   hasActiveProject: () => state.hasProject,
   isReadOnly: () => Boolean(state.readOnly),
@@ -2668,6 +3224,13 @@ optimizeController = createOptimizeWorkspaceController(element('optimize-root'),
       ? `[${deltaTVec.map(v => v.toPrecision(4)).join(', ')}]`
       : deltaT.toPrecision(4);
     status.textContent = `Displaying ${jobName} iteration ${iteration} (Δt = ${dtLabel}) on morphed 3D mesh.`;
+  },
+  onPromotedToModel: async (revision, jobName, iteration) => {
+    await refresh();
+    fieldSelect.value = '';
+    setTab('prepare');
+    await displayScene();
+    status.textContent = `Promoted "${jobName}" iteration ${iteration} optimal mesh as Model revision ${revision}. Ready to solve or run fatigue.`;
   },
   onStatus: msg => { status.textContent = msg; },
   onError: msg => { reportError(msg); },

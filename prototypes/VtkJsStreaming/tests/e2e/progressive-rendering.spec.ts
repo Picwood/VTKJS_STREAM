@@ -11,18 +11,18 @@ test('renders the first chunk while the second is delayed and visibility does no
           data?: unknown; additionalData?: unknown; getBuffer?(): ArrayBuffer;
         }) => void): void;
       } };
-      __prepomaxHostMessages: unknown[];
-      __sendPrePoMaxHostMessage(value: unknown): void;
-      __sendPrePoMaxSharedBuffer(value: ArrayBuffer, metadata: unknown): void;
+      __mustelemHostMessages: unknown[];
+      __sendMustelemHostMessage(value: unknown): void;
+      __sendMustelemSharedBuffer(value: ArrayBuffer, metadata: unknown): void;
     };
-    target.__prepomaxHostMessages = [];
+    target.__mustelemHostMessages = [];
     const listeners = new Map<string, (event: {
       data?: unknown; additionalData?: unknown; getBuffer?(): ArrayBuffer;
     }) => void>();
     const chrome = target.chrome ?? {};
     chrome.webview = {
       postMessage(value: string) {
-        target.__prepomaxHostMessages.push(JSON.parse(value));
+        target.__mustelemHostMessages.push(JSON.parse(value));
       },
       addEventListener(type: string, listener: (event: {
         data?: unknown; additionalData?: unknown; getBuffer?(): ArrayBuffer;
@@ -30,8 +30,8 @@ test('renders the first chunk while the second is delayed and visibility does no
         listeners.set(type, listener);
       },
     };
-    target.__sendPrePoMaxHostMessage = (value: unknown) => listeners.get('message')?.({ data: value });
-    target.__sendPrePoMaxSharedBuffer = (value: ArrayBuffer, metadata: unknown) =>
+    target.__sendMustelemHostMessage = (value: unknown) => listeners.get('message')?.({ data: value });
+    target.__sendMustelemSharedBuffer = (value: ArrayBuffer, metadata: unknown) =>
       listeners.get('sharedbufferreceived')?.({ additionalData: metadata, getBuffer: () => value });
     target.chrome = chrome;
   });
@@ -100,15 +100,15 @@ test('renders the first chunk while the second is delayed and visibility does no
     pipelinePolys: 2,
   });
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; sceneId?: string; sceneRevision?: number;
+    __mustelemHostMessages: Array<{ type?: string; sceneId?: string; sceneRevision?: number;
       actorCount?: number; pipelineChunks?: number }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.scene.applied-v1').at(-1)))
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.scene.applied-v1').at(-1)))
     .toMatchObject({ sceneId: completeDiagnostics.sceneId, sceneRevision: 1, actorCount: 2, pipelineChunks: 2 });
   expect(resourceRequests).toBe(10);
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.viewport-appearance.updated-v1', gradient: true,
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.viewport-appearance.updated-v1', gradient: true,
     topRgb: [12 / 255, 34 / 255, 56 / 255], bottomRgb: [78 / 255, 90 / 255, 123 / 255],
     ambient: 0.35, diffuse: 0.65, redraw: true,
   }));
@@ -117,20 +117,20 @@ test('renders the first chunk while the second is delayed and visibility does no
     actorLighting: [{ ambient: 0.35, diffuse: 0.65 }, { ambient: 0.35, diffuse: 0.65 }],
   });
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; position?: number[]; focalPoint?: number[];
+    __mustelemHostMessages: Array<{ type?: string; position?: number[]; focalPoint?: number[];
       viewUp?: number[]; parallelScale?: number }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1').at(-1)))
-    .toMatchObject({ type: 'prepomax.camera.changed-v1' });
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1').at(-1)))
+    .toMatchObject({ type: 'mustelem.camera.changed-v1' });
 
   const cameraBeforeBoxZoom = await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; focalPoint?: number[]; parallelScale?: number }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1').at(-1));
+    __mustelemHostMessages: Array<{ type?: string; focalPoint?: number[]; parallelScale?: number }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1').at(-1));
   const areaMessageCountBeforeBoxZoom = await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.area.validated-v1').length);
+    __mustelemHostMessages: Array<{ type?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.area.validated-v1').length);
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({ type: 'prepomax.box-zoom.mode-v1', enabled: true }));
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({ type: 'mustelem.box-zoom.mode-v1', enabled: true }));
   const zoomViewport = page.locator('#viewport');
   await expect(zoomViewport).toHaveAttribute('data-box-zoom', 'true');
   const zoomBounds = await zoomViewport.boundingBox();
@@ -144,38 +144,38 @@ test('renders the first chunk while the second is delayed and visibility does no
   await expect(page.locator('#selection-rectangle')).toBeHidden();
   await expect(zoomViewport).toHaveAttribute('data-box-zoom', 'false');
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; applied?: boolean }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.box-zoom.ended-v1').at(-1)))
-    .toMatchObject({ type: 'prepomax.box-zoom.ended-v1', applied: true });
+    __mustelemHostMessages: Array<{ type?: string; applied?: boolean }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.box-zoom.ended-v1').at(-1)))
+    .toMatchObject({ type: 'mustelem.box-zoom.ended-v1', applied: true });
   const cameraAfterBoxZoom = await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; focalPoint?: number[]; parallelScale?: number }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1').at(-1));
+    __mustelemHostMessages: Array<{ type?: string; focalPoint?: number[]; parallelScale?: number }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1').at(-1));
   const boxZoomCameraMessages = await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; focalPoint?: number[]; parallelScale?: number }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1'));
+    __mustelemHostMessages: Array<{ type?: string; focalPoint?: number[]; parallelScale?: number }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1'));
   expect(cameraAfterBoxZoom?.parallelScale, JSON.stringify(boxZoomCameraMessages))
     .toBeLessThan(cameraBeforeBoxZoom?.parallelScale ?? 0);
   expect(cameraAfterBoxZoom?.focalPoint).not.toEqual(cameraBeforeBoxZoom?.focalPoint);
   expect(await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.area.validated-v1').length))
+    __mustelemHostMessages: Array<{ type?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.area.validated-v1').length))
     .toBe(areaMessageCountBeforeBoxZoom);
 
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({ type: 'prepomax.box-zoom.mode-v1', enabled: true }));
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({ type: 'mustelem.box-zoom.mode-v1', enabled: true }));
   await page.keyboard.press('Escape');
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; applied?: boolean }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.box-zoom.ended-v1').at(-1)))
-    .toMatchObject({ type: 'prepomax.box-zoom.ended-v1', applied: false });
+    __mustelemHostMessages: Array<{ type?: string; applied?: boolean }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.box-zoom.ended-v1').at(-1)))
+    .toMatchObject({ type: 'mustelem.box-zoom.ended-v1', applied: false });
   await expect(zoomViewport).toHaveAttribute('data-box-zoom', 'false');
   await page.locator('#reset-camera').click();
 
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.sphere-symbols.updated-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.sphere-symbols.updated-v1',
     symbols: [{ name: 'Gravity:sphere',
       points: [[1_234_567.3, 2_345_678.3, 3_456_789.25], [1_234_567.6, 2_345_678.4, 3_456_789.25]],
       rgba: [0.2, 0.4, 0.8, 1], symbolSize: 24 }],
@@ -188,24 +188,24 @@ test('renders the first chunk while the second is delayed and visibility does no
   expect(sphereState.renderer.sphereSymbols.scales.every((scale) => scale > 0)).toBe(true);
   const initialSphereScale = sphereState.renderer.sphereSymbols.scales[0]!;
   await page.evaluate((parallelScale) => (window as unknown as {
-    __prepomaxBenchmark: { setParallelScale(scale: number): void };
-  }).__prepomaxBenchmark.setParallelScale(parallelScale), sphereState.renderer.cameraParallelScale / 2);
+    __mustelemBenchmark: { setParallelScale(scale: number): void };
+  }).__mustelemBenchmark.setParallelScale(parallelScale), sphereState.renderer.cameraParallelScale / 2);
   await expect.poll(async () => (await readDiagnostics(page)).renderer.cameraParallelScale)
     .not.toBe(sphereState.renderer.cameraParallelScale);
   const zoomedSphereState = await readDiagnostics(page);
   expect(zoomedSphereState.renderer.sphereSymbols.scales[0]! / initialSphereScale)
     .toBeCloseTo(zoomedSphereState.renderer.cameraParallelScale / sphereState.renderer.cameraParallelScale, 5);
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({ type: 'prepomax.sphere-symbols.updated-v1', symbols: [] }));
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({ type: 'mustelem.sphere-symbols.updated-v1', symbols: [] }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.sphereSymbols)
     .toEqual({ actors: 0, points: 0, scales: [] });
   await page.locator('#reset-camera').click();
 
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.coordinate-overlays.updated-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.coordinate-overlays.updated-v1',
     axes: [{ name: 'Fixture:X:axis', point: [1_234_567.3, 2_345_678.3, 3_456_789.25],
       direction: [1, 0, 0], rgba: [1, 0, 0, 1], symbolSize: 24 }],
     captions: [{ name: 'Fixture:X', text: '<X & axis>', position: [1_234_567.3, 2_345_678.3, 3_456_789.25],
@@ -217,9 +217,9 @@ test('renders the first chunk while the second is delayed and visibility does no
   await expect(page.locator('.coordinate-caption[title="Fixture:X"]')).toHaveText('<X & axis>');
   await expect(page.locator('.coordinate-caption[title="Fixture:X"] > *')).toHaveCount(0);
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.annotations.updated-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.annotations.updated-v1',
     annotations: [{ name: 'overlay-composition', text: 'Annotation beside caption',
       anchorPoint: [1_234_567.3, 2_345_678.3, 3_456_789.25], offset: [0, 0],
       drawBackground: false, drawBorder: false, visible: true }],
@@ -230,16 +230,16 @@ test('renders the first chunk while the second is delayed and visibility does no
   const initialAxisScale = overlayState.renderer.coordinateAxes.scales[0]!;
   expect(initialAxisScale).toBeGreaterThan(0);
   await page.evaluate((parallelScale) => (window as unknown as {
-    __prepomaxBenchmark: { setParallelScale(scale: number): void };
-  }).__prepomaxBenchmark.setParallelScale(parallelScale), overlayState.renderer.cameraParallelScale / 2);
+    __mustelemBenchmark: { setParallelScale(scale: number): void };
+  }).__mustelemBenchmark.setParallelScale(parallelScale), overlayState.renderer.cameraParallelScale / 2);
   await expect.poll(async () => (await readDiagnostics(page)).renderer.cameraParallelScale)
     .not.toBe(overlayState.renderer.cameraParallelScale);
   const zoomedOverlayState = await readDiagnostics(page);
   expect(zoomedOverlayState.renderer.coordinateAxes.scales[0]! / initialAxisScale)
     .toBeCloseTo(zoomedOverlayState.renderer.cameraParallelScale / overlayState.renderer.cameraParallelScale, 5);
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({ type: 'prepomax.coordinate-overlays.updated-v1', axes: [], captions: [] }));
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({ type: 'mustelem.coordinate-overlays.updated-v1', axes: [], captions: [] }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.coordinateAxes)
     .toEqual({ actors: 0, scales: [] });
   await expect.poll(async () => (await readDiagnostics(page)).renderer.captions)
@@ -247,9 +247,9 @@ test('renders the first chunk while the second is delayed and visibility does no
   await page.locator('#reset-camera').click();
 
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.directional-glyphs.updated-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.directional-glyphs.updated-v1',
     glyphs: [{ name: 'Fixture constraint:cones', kind: 'displacement-cone',
       points: [[1_234_567.3, 2_345_678.3, 3_456_789.25], [1_234_567.6, 2_345_678.3, 3_456_789.25]],
       directions: [[1, 0, 0], [0, 1, 0]], rgba: [0.9, 0.2, 0.1, 1], symbolSize: 24 },
@@ -351,8 +351,8 @@ test('renders the first chunk while the second is delayed and visibility does no
   expect(directionalState.renderer.directionalGlyphs.arrowSources[2]?.polys)
     .toBeGreaterThan(directionalState.renderer.directionalGlyphs.arrowSources[0]?.polys ?? 0);
   await page.evaluate((parallelScale) => (window as unknown as {
-    __prepomaxBenchmark: { setParallelScale(scale: number): void };
-  }).__prepomaxBenchmark.setParallelScale(parallelScale), directionalState.renderer.cameraParallelScale / 2);
+    __mustelemBenchmark: { setParallelScale(scale: number): void };
+  }).__mustelemBenchmark.setParallelScale(parallelScale), directionalState.renderer.cameraParallelScale / 2);
   await expect.poll(async () => (await readDiagnostics(page)).renderer.cameraParallelScale)
     .not.toBe(directionalState.renderer.cameraParallelScale);
   const zoomedDirectionalState = await readDiagnostics(page);
@@ -360,16 +360,16 @@ test('renders the first chunk while the second is delayed and visibility does no
     .toBeCloseTo(zoomedDirectionalState.renderer.cameraParallelScale
       / directionalState.renderer.cameraParallelScale, 5);
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({ type: 'prepomax.directional-glyphs.updated-v1', glyphs: [] }));
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({ type: 'mustelem.directional-glyphs.updated-v1', glyphs: [] }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.directionalGlyphs)
     .toMatchObject({ actors: 0, points: 0, scales: [] });
   await page.locator('#reset-camera').click();
 
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.annotations.updated-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.annotations.updated-v1',
     annotations: [{
       name: 'fixture-callout', text: 'Safe fixture annotation',
       anchorPoint: [1_234_567.3, 2_345_678.3, 3_456_789.25],
@@ -387,8 +387,8 @@ test('renders the first chunk while the second is delayed and visibility does no
   await page.mouse.move(calloutBox.x + 35, calloutBox.y + 25);
   await page.mouse.up();
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; name?: string; offset?: number[] }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.annotation.moved-v1').at(-1)))
+    __mustelemHostMessages: Array<{ type?: string; name?: string; offset?: number[] }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.annotation.moved-v1').at(-1)))
     .toMatchObject({ name: 'fixture-callout', offset: [30, 20] });
 
   await callout.dblclick();
@@ -396,8 +396,8 @@ test('renders the first chunk while the second is delayed and visibility does no
   await page.keyboard.insertText('Host-authoritative edit');
   await page.keyboard.press('Control+Enter');
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; name?: string; text?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.annotation.edited-v1').at(-1)))
+    __mustelemHostMessages: Array<{ type?: string; name?: string; text?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.annotation.edited-v1').at(-1)))
     .toMatchObject({ name: 'fixture-callout', text: 'Host-authoritative edit' });
 
   await callout.click({ button: 'right' });
@@ -406,33 +406,33 @@ test('renders the first chunk while the second is delayed and visibility does no
   await expect(annotationMenu.getByRole('menuitem')).toHaveText(['Reset', 'Settings', 'Delete']);
   await annotationMenu.getByRole('menuitem', { name: 'Settings' }).click();
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; name?: string; action?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.annotation.action-v1').at(-1)))
+    __mustelemHostMessages: Array<{ type?: string; name?: string; action?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.annotation.action-v1').at(-1)))
     .toMatchObject({ name: 'fixture-callout', action: 'settings' });
 
   await callout.click({ button: 'right' });
   await annotationMenu.getByRole('menuitem', { name: 'Reset' }).click();
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; name?: string; action?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.annotation.action-v1').at(-1)))
+    __mustelemHostMessages: Array<{ type?: string; name?: string; action?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.annotation.action-v1').at(-1)))
     .toMatchObject({ name: 'fixture-callout', action: 'reset' });
 
   await callout.click({ button: 'right' });
   await annotationMenu.getByRole('menuitem', { name: 'Delete' }).click();
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; name?: string; action?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.annotation.action-v1').at(-1)))
+    __mustelemHostMessages: Array<{ type?: string; name?: string; action?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.annotation.action-v1').at(-1)))
     .toMatchObject({ name: 'fixture-callout', action: 'delete' });
 
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({ type: 'prepomax.annotations.updated-v1', annotations: [] }));
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({ type: 'mustelem.annotations.updated-v1', annotations: [] }));
   await expect(callout).toHaveCount(0);
 
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.annotations.updated-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.annotations.updated-v1',
     annotations: [{
       name: 'Min_Annotation', text: 'Min: 1.25',
       anchorPoint: [1_234_567.3, 2_345_678.3, 3_456_789.25], offset: [0, 0],
@@ -445,12 +445,12 @@ test('renders the first chunk while the second is delayed and visibility does no
   await expect(reservedMenu.getByRole('menuitem')).toHaveText(['Settings']);
   await reservedMenu.getByRole('menuitem').click();
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; name?: string; action?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.annotation.action-v1').at(-1)))
+    __mustelemHostMessages: Array<{ type?: string; name?: string; action?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.annotation.action-v1').at(-1)))
     .toMatchObject({ name: 'Min_Annotation', action: 'settings' });
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({ type: 'prepomax.annotations.updated-v1', annotations: [] }));
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({ type: 'mustelem.annotations.updated-v1', annotations: [] }));
   await expect(reservedCallout).toHaveCount(0);
 
   await page.evaluate(() => {
@@ -462,9 +462,9 @@ test('renders the first chunk while the second is delayed and visibility does no
     for (const value of [1, 2, 1, 0, 0, 0, 0, 0]) { view.setUint32(offset, value, true); offset += 4; }
     view.setInt32(offset, 1001, true);
     (window as unknown as {
-      __sendPrePoMaxSharedBuffer(value: ArrayBuffer, metadata: unknown): void;
-    }).__sendPrePoMaxSharedBuffer(buffer,
-      { type: 'prepomax.selection.shared-v1', byteLength: buffer.byteLength });
+      __sendMustelemSharedBuffer(value: ArrayBuffer, metadata: unknown): void;
+    }).__sendMustelemSharedBuffer(buffer,
+      { type: 'mustelem.selection.shared-v1', byteLength: buffer.byteLength });
   });
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection).toMatchObject({
     item: 'element', selectedIdCount: 1, overlayActors: 1, overflow: false,
@@ -480,9 +480,9 @@ test('renders the first chunk while the second is delayed and visibility does no
     for (const value of [1, 1, idCount, 0, 0, 0, 0, 0]) { view.setUint32(offset, value, true); offset += 4; }
     view.setInt32(offset, 101, true);
     (window as unknown as {
-      __sendPrePoMaxSharedBuffer(value: ArrayBuffer, metadata: unknown): void;
-    }).__sendPrePoMaxSharedBuffer(buffer,
-      { type: 'prepomax.selection.shared-v1', byteLength: buffer.byteLength });
+      __sendMustelemSharedBuffer(value: ArrayBuffer, metadata: unknown): void;
+    }).__sendMustelemSharedBuffer(buffer,
+      { type: 'mustelem.selection.shared-v1', byteLength: buffer.byteLength });
   });
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection).toMatchObject({
     item: 'node', selectedIdCount: 2, overlayActors: 1, overflow: false,
@@ -511,9 +511,9 @@ test('renders the first chunk while the second is delayed and visibility does no
   expect(pick.worldPosition[2]).toBeCloseTo(3_456_789.25, 4);
   await expect(page.locator('#pick-marker')).toBeVisible();
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: unknown[];
-  }).__prepomaxHostMessages.at(-1))).toMatchObject({
-    type: 'prepomax.pick.validated-v1',
+    __mustelemHostMessages: unknown[];
+  }).__mustelemHostMessages.at(-1))).toMatchObject({
+    type: 'mustelem.pick.validated-v1',
     validated: true,
     actorName: 'Front triangle',
     sourceElementId: 1001,
@@ -525,8 +525,8 @@ test('renders the first chunk while the second is delayed and visibility does no
   await clickPoint();
   await page.keyboard.up('Shift');
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ operation: string }>;
-  }).__prepomaxHostMessages.at(-1)?.operation)).toBe('add');
+    __mustelemHostMessages: Array<{ operation: string }>;
+  }).__mustelemHostMessages.at(-1)?.operation)).toBe('add');
 
   const viewportBox = await viewport.boundingBox();
   if (!viewportBox) throw new Error('Viewport has no bounding box.');
@@ -538,46 +538,46 @@ test('renders the first chunk while the second is delayed and visibility does no
   await page.keyboard.up('Alt');
   await expect(page.locator('#status')).toContainText('Area selected');
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: unknown[];
-  }).__prepomaxHostMessages.at(-1))).toMatchObject({
-    type: 'prepomax.area.validated-v1', validated: true, completelyInside: true,
+    __mustelemHostMessages: unknown[];
+  }).__mustelemHostMessages.at(-1))).toMatchObject({
+    type: 'mustelem.area.validated-v1', validated: true, completelyInside: true,
     operation: 'replace',
   });
   const areaMessage = await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ triangles?: unknown[] }>;
-  }).__prepomaxHostMessages.at(-1));
+    __mustelemHostMessages: Array<{ triangles?: unknown[] }>;
+  }).__mustelemHostMessages.at(-1));
   expect(areaMessage?.triangles?.length).toBeGreaterThan(0);
 
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.selection.updated-v1', item: 'element', ids: [1001], actorNames: [], faceNodeIds: [], edgeNodeIds: [],
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.selection.updated-v1', item: 'element', ids: [1001], actorNames: [], faceNodeIds: [], edgeNodeIds: [],
   }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection).toMatchObject({
     item: 'element', selectedIdCount: 1, overlayActors: 1, overflow: false,
   });
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.selection.updated-v1', item: 'surface', ids: [10011], actorNames: [],
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.selection.updated-v1', item: 'surface', ids: [10011], actorNames: [],
     faceNodeIds: [[101, 102, 103]], edgeNodeIds: [],
   }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection).toMatchObject({
     item: 'surface', selectedFaceCount: 1, overlayActors: 1, overflow: false,
   });
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.selection.updated-v1', item: 'geometry-edge', ids: [30001], actorNames: [], faceNodeIds: [],
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.selection.updated-v1', item: 'geometry-edge', ids: [30001], actorNames: [], faceNodeIds: [],
     edgeNodeIds: [[101, 102]],
   }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection).toMatchObject({
     item: 'geometry-edge', selectedEdgeCount: 1, overlayActors: 1, overflow: false,
   });
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.selection.updated-v1', item: 'geometry', ids: [101], actorNames: [],
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.selection.updated-v1', item: 'geometry', ids: [101], actorNames: [],
     faceNodeIds: [[101, 102, 103]], edgeNodeIds: [[101, 102]],
   }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection).toMatchObject({
@@ -585,26 +585,26 @@ test('renders the first chunk while the second is delayed and visibility does no
     overlayActors: 3, overflow: false,
   });
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.selection.updated-v1', item: 'node', ids: [101], actorNames: [], faceNodeIds: [], edgeNodeIds: [],
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.selection.updated-v1', item: 'node', ids: [101], actorNames: [], faceNodeIds: [], edgeNodeIds: [],
   }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection).toMatchObject({
     item: 'node', selectedIdCount: 1, overlayActors: 1,
   });
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.selection.updated-v1', item: 'part', ids: [], actorNames: ['Front triangle'], faceNodeIds: [], edgeNodeIds: [],
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.selection.updated-v1', item: 'part', ids: [], actorNames: ['Front triangle'], faceNodeIds: [], edgeNodeIds: [],
   }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection).toMatchObject({
     item: 'part', selectedActorCount: 1, overlayActors: 1,
   });
   const requestsBeforeExplodedPreview = resourceRequests;
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.exploded-view.preview-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.exploded-view.preview-v1',
     offsets: [{ actorName: 'Front triangle', offset: [0.25, 0, 0] }], animate: true, durationMs: 32,
     requestId: '0123456789abcdef0123456789abcdef',
   }));
@@ -615,8 +615,8 @@ test('renders the first chunk while the second is delayed and visibility does no
     .find((actor) => actor.actorName === 'Front triangle')?.position).toEqual([0.25, 0, 0]);
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection.overlayPositions[0]).toEqual([0.25, 0, 0]);
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; actorCount?: number; animated?: boolean; requestId?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.exploded-view.applied-v1').at(-1)))
+    __mustelemHostMessages: Array<{ type?: string; actorCount?: number; animated?: boolean; requestId?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.exploded-view.applied-v1').at(-1)))
     .toMatchObject({ actorCount: 1, animated: true, requestId: '0123456789abcdef0123456789abcdef' });
   const previewViewport = page.locator('#viewport');
   const previewBounds = await previewViewport.boundingBox();
@@ -629,18 +629,18 @@ test('renders the first chunk while the second is delayed and visibility does no
   await page.keyboard.up('Alt');
   await expect(page.locator('#status')).toHaveText('Rectangle selection is unavailable during an exploded-view preview.');
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.exploded-view.preview-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.exploded-view.preview-v1',
     offsets: [{ actorName: 'Front triangle', offset: [0, 0, 0] }], animate: false, durationMs: 0,
   }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.explodedPreview.actorCount).toBe(0);
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection.overlayPositions[0]).toEqual([0, 0, 0]);
   expect(resourceRequests).toBe(requestsBeforeExplodedPreview);
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.section-view.updated-v1', enabled: true,
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.section-view.updated-v1', enabled: true,
     point: [1_234_567.25, 2_345_678, 3_456_789], normal: [2, 0, 0],
     lightenColors: true, sectionColor: [0.8, 0.2, 0.1, 1],
   }));
@@ -649,12 +649,12 @@ test('renders the first chunk while the second is delayed and visibility does no
     pipelineClippingPlanes: [1, 1], clippedOverlayActors: 1, capActors: 0,
   });
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; enabled?: boolean; clippedChunks?: number; capActors?: number }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.section-view.applied-v1').at(-1)))
+    __mustelemHostMessages: Array<{ type?: string; enabled?: boolean; clippedChunks?: number; capActors?: number }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.section-view.applied-v1').at(-1)))
     .toMatchObject({ enabled: true, clippedChunks: 2, capActors: 0 });
   const sectionAreaCount = await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.area.validated-v1').length);
+    __mustelemHostMessages: Array<{ type?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.area.validated-v1').length);
   await page.keyboard.down('Alt');
   await page.mouse.move(previewBounds.x + previewBounds.width * 0.05, previewBounds.y + previewBounds.height * 0.05);
   await page.mouse.down();
@@ -663,21 +663,21 @@ test('renders the first chunk while the second is delayed and visibility does no
   await page.keyboard.up('Alt');
   await expect(page.locator('#status')).toContainText('Area selected');
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.area.validated-v1').length))
+    __mustelemHostMessages: Array<{ type?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.area.validated-v1').length))
     .toBe(sectionAreaCount + 1);
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; validated?: boolean; triangles?: unknown[] }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.area.validated-v1').at(-1)))
-    .toMatchObject({ type: 'prepomax.area.validated-v1', validated: true });
+    __mustelemHostMessages: Array<{ type?: string; validated?: boolean; triangles?: unknown[] }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.area.validated-v1').at(-1)))
+    .toMatchObject({ type: 'mustelem.area.validated-v1', validated: true });
   const sectionArea = await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; triangles?: unknown[] }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.area.validated-v1').at(-1));
+    __mustelemHostMessages: Array<{ type?: string; triangles?: unknown[] }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.area.validated-v1').at(-1));
   expect(sectionArea?.triangles?.length).toBeGreaterThan(0);
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.section-view.updated-v1', enabled: false,
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.section-view.updated-v1', enabled: false,
     point: [1_234_567.25, 2_345_678, 3_456_789], normal: [1, 0, 0],
     lightenColors: true, sectionColor: [0.8, 0.2, 0.1, 1],
   }));
@@ -686,9 +686,9 @@ test('renders the first chunk while the second is delayed and visibility does no
   });
   expect(resourceRequests).toBe(requestsBeforeExplodedPreview);
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.selection.updated-v1', item: 'none', ids: [], actorNames: [], faceNodeIds: [], edgeNodeIds: [],
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.selection.updated-v1', item: 'none', ids: [], actorNames: [], faceNodeIds: [], edgeNodeIds: [],
   }));
 
   const requestsBeforeVisibility = resourceRequests;
@@ -744,32 +744,32 @@ test('renders the first chunk while the second is delayed and visibility does no
   const requestsBeforeHostControls = resourceRequests;
   const cameraBeforeVisibility = await page.evaluate(() => {
     const messages = (window as unknown as {
-      __prepomaxHostMessages: Array<{ type?: string; parallelScale?: number }>;
-    }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1');
+      __mustelemHostMessages: Array<{ type?: string; parallelScale?: number }>;
+    }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1');
     return { count: messages.length, latest: messages.at(-1) };
   });
   await sendHostVisibility(page, 'Front triangle', false);
   await expect(page.getByLabel('Front triangle', { exact: true })).not.toBeChecked();
   await expect.poll(async () => (await readDiagnostics(page)).renderer.visiblePipelineChunks).toBe(1);
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1').length))
+    __mustelemHostMessages: Array<{ type?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1').length))
     .toBeGreaterThan(cameraBeforeVisibility.count);
   const cameraAfterHide = await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; parallelScale?: number }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1').at(-1));
+    __mustelemHostMessages: Array<{ type?: string; parallelScale?: number }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1').at(-1));
   expect(cameraAfterHide?.parallelScale).toBe(cameraBeforeVisibility.latest?.parallelScale);
   await sendHostCamera(page, 'top');
   await expect.poll(async () => (await readDiagnostics(page)).renderer.cameraDirection[1]).toBeCloseTo(-1, 4);
   const cameraCountBeforeShow = await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1').length);
+    __mustelemHostMessages: Array<{ type?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1').length);
   await sendHostVisibility(page, 'Front triangle', true);
   await expect(page.getByLabel('Front triangle', { exact: true })).toBeChecked();
   await expect.poll(async () => (await readDiagnostics(page)).renderer.visiblePipelineChunks).toBe(2);
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1').length))
+    __mustelemHostMessages: Array<{ type?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1').length))
     .toBeGreaterThan(cameraCountBeforeShow);
   expect(resourceRequests).toBe(requestsBeforeHostControls);
 
@@ -788,9 +788,9 @@ test('renders the first chunk while the second is delayed and visibility does no
   await expect.poll(async () => (await readDiagnostics(page)).renderer.cameraPosition).toEqual([10, 20, 30]);
   await expect.poll(async () => (await readDiagnostics(page)).renderer.cameraParallelScale).toBe(42);
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; position?: number[]; focalPoint?: number[];
+    __mustelemHostMessages: Array<{ type?: string; position?: number[]; focalPoint?: number[];
       viewUp?: number[]; parallelScale?: number }>;
-  }).__prepomaxHostMessages.some((message) => message.type === 'prepomax.camera.changed-v1'
+  }).__mustelemHostMessages.some((message) => message.type === 'mustelem.camera.changed-v1'
     && JSON.stringify(message.position) === JSON.stringify([1_234_577, 2_345_698, 3_456_819])
     && JSON.stringify(message.focalPoint) === JSON.stringify([1_234_567, 2_345_678, 3_456_789])
     && JSON.stringify(message.viewUp) === JSON.stringify([0, 1, 0])
@@ -824,9 +824,9 @@ test('renders the first chunk while the second is delayed and visibility does no
       color: [0.8, 0.4, 4 / 15], opacity: 1, visible: true, scalarVisibility: true,
     });
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.actor-contours.updated-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.actor-contours.updated-v1',
     actors: [{ name: 'Front triangle', colorContours: false }],
   }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.actorColors
@@ -843,9 +843,9 @@ test('renders the first chunk while the second is delayed and visibility does no
   expect((await readDiagnostics(page)).renderer.topologyTokens).toEqual(topologyBeforeHostScalars);
 
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.selection.updated-v1', item: 'element', ids: [1001], actorNames: [], faceNodeIds: [], edgeNodeIds: [],
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.selection.updated-v1', item: 'element', ids: [1001], actorNames: [], faceNodeIds: [], edgeNodeIds: [],
   }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection).toMatchObject({
     item: 'element', selectedIdCount: 1, overlayActors: 1, overflow: false,
@@ -855,14 +855,14 @@ test('renders the first chunk while the second is delayed and visibility does no
   const topologyBeforeFrame = (await readDiagnostics(page)).renderer.topologyTokens;
   const cameraBeforeFrame = await page.evaluate(() => {
     const messages = (window as unknown as {
-      __prepomaxHostMessages: Array<{ type?: string; parallelScale?: number }>;
-    }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1');
+      __mustelemHostMessages: Array<{ type?: string; parallelScale?: number }>;
+    }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1');
     return { count: messages.length, parallelScale: messages.at(-1)?.parallelScale };
   });
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.follower-view.updated-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.follower-view.updated-v1',
     actorNames: ['Front triangle', 'Front triangle', 'Front triangle'], nodeIds: [101, 102, 103],
   }));
   await sendHostFrame(page, 'Front triangle', [
@@ -879,13 +879,13 @@ test('renders the first chunk while the second is delayed and visibility does no
     cameraAdjusted: true,
   });
   const frameMessage = await page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; followerAdjusted?: boolean; cameraAdjusted?: boolean }>;
-  }).__prepomaxHostMessages.find((message) => message.type === 'prepomax.frame.activated-v1'));
-  expect(frameMessage).toMatchObject({ type: 'prepomax.frame.activated-v1', chunks: 1, bytes: 48,
+    __mustelemHostMessages: Array<{ type?: string; followerAdjusted?: boolean; cameraAdjusted?: boolean }>;
+  }).__mustelemHostMessages.find((message) => message.type === 'mustelem.frame.activated-v1'));
+  expect(frameMessage).toMatchObject({ type: 'mustelem.frame.activated-v1', chunks: 1, bytes: 48,
     followerAdjusted: true, cameraAdjusted: true });
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.camera.changed-v1').length))
+    __mustelemHostMessages: Array<{ type?: string }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.camera.changed-v1').length))
     .toBeGreaterThan(cameraBeforeFrame.count);
   expect((await readDiagnostics(page)).renderer.cameraParallelScale).toBe(cameraBeforeFrame.parallelScale);
   expect((await readDiagnostics(page)).renderer.topologyTokens).toEqual(topologyBeforeFrame);
@@ -893,8 +893,8 @@ test('renders the first chunk while the second is delayed and visibility does no
 
   const requestsBeforeRecovery = resourceRequests;
   await page.evaluate(() => (window as unknown as {
-    __prepomaxBenchmark: { disconnectEvents(): void };
-  }).__prepomaxBenchmark.disconnectEvents());
+    __mustelemBenchmark: { disconnectEvents(): void };
+  }).__mustelemBenchmark.disconnectEvents());
   await expect(page.locator('#status')).toHaveText('Loaded 2 actors.', { timeout: 30_000 });
   await expect.poll(() => resourceRequests).toBe(requestsBeforeRecovery + 10);
   await expect.poll(async () => (await readDiagnostics(page)).renderer.selection).toMatchObject({
@@ -903,9 +903,9 @@ test('renders the first chunk while the second is delayed and visibility does no
 
   const requestsBeforeReplacement = resourceRequests;
   await page.evaluate(() => (window as unknown as {
-    __sendPrePoMaxHostMessage(value: unknown): void;
-  }).__sendPrePoMaxHostMessage({
-    type: 'prepomax.exploded-view.preview-v1',
+    __sendMustelemHostMessage(value: unknown): void;
+  }).__sendMustelemHostMessage({
+    type: 'mustelem.exploded-view.preview-v1',
     offsets: [{ actorName: 'Back triangle', offset: [0.4, 0, 0] }], animate: false, durationMs: 0,
   }));
   await expect.poll(async () => (await readDiagnostics(page)).renderer.explodedPreview.actorCount).toBe(1);
@@ -917,13 +917,13 @@ test('renders the first chunk while the second is delayed and visibility does no
   await expect(page.locator('#status')).toHaveText('Loaded 2 actors.', { timeout: 30_000 });
   await expect.poll(() => resourceRequests).toBe(requestsBeforeReplacement + 10);
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; followerAdjusted?: boolean; cameraAdjusted?: boolean }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.follower-view.applied-v1').at(-1)))
+    __mustelemHostMessages: Array<{ type?: string; followerAdjusted?: boolean; cameraAdjusted?: boolean }>;
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.follower-view.applied-v1').at(-1)))
     .toMatchObject({ followerAdjusted: true, cameraAdjusted: true });
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; sceneId?: string; sceneRevision?: number;
+    __mustelemHostMessages: Array<{ type?: string; sceneId?: string; sceneRevision?: number;
       actorCount?: number; pipelineChunks?: number }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.scene.applied-v1').at(-1)))
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.scene.applied-v1').at(-1)))
     .toMatchObject({ sceneRevision: 1, actorCount: 2, pipelineChunks: 2 });
   await expect.poll(async () => (await readDiagnostics(page)).renderer).toMatchObject({
     pipelineChunks: 2, pipelinePoints: 6, pipelinePolys: 2,
@@ -934,9 +934,9 @@ test('renders the first chunk while the second is delayed and visibility does no
   await sendHostEmptyScene(page);
   await expect(page.locator('#status')).toHaveText('Loaded empty scene.', { timeout: 30_000 });
   await expect.poll(async () => page.evaluate(() => (window as unknown as {
-    __prepomaxHostMessages: Array<{ type?: string; sceneId?: string; sceneRevision?: number;
+    __mustelemHostMessages: Array<{ type?: string; sceneId?: string; sceneRevision?: number;
       actorCount?: number; pipelineChunks?: number }>;
-  }).__prepomaxHostMessages.filter((message) => message.type === 'prepomax.scene.applied-v1').at(-1)))
+  }).__mustelemHostMessages.filter((message) => message.type === 'mustelem.scene.applied-v1').at(-1)))
     .toMatchObject({ sceneRevision: 1, actorCount: 0, pipelineChunks: 0 });
   await expect.poll(async () => (await readDiagnostics(page)).renderer).toMatchObject({
     rendererActors: 0, pipelineChunks: 0, pipelinePoints: 0, pipelinePolys: 0,
@@ -951,7 +951,7 @@ test('resource integrity failure is visible and a clean reload recovers', async 
     corruptedUrl ??= route.request().url();
     if (route.request().url() === corruptedUrl && corruptedResponses < 2) {
       corruptedResponses += 1;
-      await route.fulfill({ status: 200, contentType: 'application/vnd.prepomax.render-buffer', body: Buffer.alloc(4) });
+      await route.fulfill({ status: 200, contentType: 'application/vnd.mustelem.render-buffer', body: Buffer.alloc(4) });
     } else {
       await route.continue();
     }
@@ -1093,8 +1093,8 @@ async function sendHostVisibility(
     const response = await fetch('http://127.0.0.1:5174/api/v1/host/actors/visibility', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/vnd.prepomax.actor-visibility-v1',
-        'X-PrePoMax-Host-Token': 'playwright-host-token',
+        'Content-Type': 'application/vnd.mustelem.actor-visibility-v1',
+        'X-Mustelem-Host-Token': 'playwright-host-token',
       },
       body,
     });
@@ -1109,7 +1109,7 @@ async function sendHostCamera(
   await page.evaluate(async (cameraView) => {
     const response = await fetch(`http://127.0.0.1:5174/api/v1/host/camera/${cameraView}`, {
       method: 'POST',
-      headers: { 'X-PrePoMax-Host-Token': 'playwright-host-token' },
+      headers: { 'X-Mustelem-Host-Token': 'playwright-host-token' },
     });
     if (!response.ok) throw new Error(`Host camera request failed: ${response.status}`);
   }, view);
@@ -1137,8 +1137,8 @@ async function sendHostActorMutation(
     const response = await fetch('http://127.0.0.1:5174/api/v1/host/actor', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/vnd.prepomax.actor-mutation-v1',
-        'X-PrePoMax-Host-Token': 'playwright-host-token',
+        'Content-Type': 'application/vnd.mustelem.actor-mutation-v1',
+        'X-Mustelem-Host-Token': 'playwright-host-token',
       },
       body,
     });
@@ -1165,8 +1165,8 @@ async function sendHostActorRemoval(
     const response = await fetch('http://127.0.0.1:5174/api/v1/host/actors/remove', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/vnd.prepomax.actor-removal-v1',
-        'X-PrePoMax-Host-Token': 'playwright-host-token',
+        'Content-Type': 'application/vnd.mustelem.actor-removal-v1',
+        'X-Mustelem-Host-Token': 'playwright-host-token',
       },
       body,
     });
@@ -1200,8 +1200,8 @@ async function sendHostFrame(
     const response = await fetch('http://127.0.0.1:5174/api/v1/host/frame', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/vnd.prepomax.animation-frame-v1',
-        'X-PrePoMax-Host-Token': 'playwright-host-token',
+        'Content-Type': 'application/vnd.mustelem.animation-frame-v1',
+        'X-Mustelem-Host-Token': 'playwright-host-token',
       },
       body,
     });
@@ -1255,8 +1255,8 @@ async function sendHostSceneReplacement(
     const response = await fetch('http://127.0.0.1:5174/api/v1/host/scene', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/vnd.prepomax.render-scene-v1',
-        'X-PrePoMax-Host-Token': 'playwright-host-token',
+        'Content-Type': 'application/vnd.mustelem.render-scene-v1',
+        'X-Mustelem-Host-Token': 'playwright-host-token',
       },
       body,
     });
@@ -1274,8 +1274,8 @@ async function sendHostEmptyScene(
     const response = await fetch('http://127.0.0.1:5174/api/v1/host/scene', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/vnd.prepomax.render-scene-v1',
-        'X-PrePoMax-Host-Token': 'playwright-host-token',
+        'Content-Type': 'application/vnd.mustelem.render-scene-v1',
+        'X-Mustelem-Host-Token': 'playwright-host-token',
       },
       body,
     });
@@ -1305,8 +1305,8 @@ async function sendHostCustomCamera(
     const response = await fetch('http://127.0.0.1:5174/api/v1/host/camera/custom', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/vnd.prepomax.camera-v1',
-        'X-PrePoMax-Host-Token': 'playwright-host-token',
+        'Content-Type': 'application/vnd.mustelem.camera-v1',
+        'X-Mustelem-Host-Token': 'playwright-host-token',
       },
       body,
     });
@@ -1334,8 +1334,8 @@ async function sendHostFieldMetadata(
     const response = await fetch('http://127.0.0.1:5174/api/v1/host/field/metadata', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/vnd.prepomax.field-metadata-v1',
-        'X-PrePoMax-Host-Token': 'playwright-host-token',
+        'Content-Type': 'application/vnd.mustelem.field-metadata-v1',
+        'X-Mustelem-Host-Token': 'playwright-host-token',
       },
       body,
     });
@@ -1366,8 +1366,8 @@ async function sendHostScalars(
     const response = await fetch('http://127.0.0.1:5174/api/v1/host/scalars', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/vnd.prepomax.scalar-update-v1',
-        'X-PrePoMax-Host-Token': 'playwright-host-token',
+        'Content-Type': 'application/vnd.mustelem.scalar-update-v1',
+        'X-Mustelem-Host-Token': 'playwright-host-token',
       },
       body,
     });

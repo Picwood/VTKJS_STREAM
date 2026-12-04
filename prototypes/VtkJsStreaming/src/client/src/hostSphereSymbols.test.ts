@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { maximumSphereSymbolPoints, normalizeHostSphereSymbols } from './hostSphereSymbols';
 
 const valid = {
-  type: 'prepomax.sphere-symbols.updated-v1',
+  type: 'mustelem.sphere-symbols.updated-v1',
   symbols: [{ name: 'Gravity::sphere', points: [[1, 2, 3], [4, 5, 6]],
     rgba: [0.25, 0.5, 0.75, 1], symbolSize: 24 }],
 } as const;

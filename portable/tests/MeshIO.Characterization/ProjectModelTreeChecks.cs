@@ -1,8 +1,8 @@
 using CaeGlobals;
 using CaeMesh;
 using CaeModel;
-using PrePoMax.Application;
-using PrePoMax.Persistence;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 internal static class ProjectModelTreeChecks
 {
@@ -32,10 +32,10 @@ internal static class ProjectModelTreeChecks
             ModelTreeNode Node(string key) => all.Single(node => node.Key == key);
             check(tree.Select(node => node.Name).SequenceEqual(new[] { "Model", "Analyses" }), "tree retains original model and analyses roots");
             check(Node("model").Children.Select(node => node.Name).SequenceEqual(new[] {
-                "Mesh", "Features", "Materials", "Sections", "Constraints", "Contacts", "Distributions", "Amplitudes", "Initial Conditions", "Steps" }),
-                "tree preserves the project owner's reference screenshot branch order");
+                "Mesh", "Features", "Parameters", "Materials", "Sections", "Constraints", "Contacts", "Amplitudes", "Initial Conditions", "Steps", "CalculiX Keywords" }),
+                "tree follows the canonical engineer workflow branch order and hides empty Distributions");
             check(Node("model/features").Children.Select(node => node.Name).SequenceEqual(new[] {
-                "Reference Points", "Cylinders", "Coordinate Systems" }), "tree preserves the reference screenshot feature hierarchy");
+                "Reference Points", "Coordinate Systems" }), "tree retains populated/actionable feature branches and hides empty Cylinders");
             check(Node("model/mesh").Children.Select(node => node.Name).SequenceEqual(
                 new[] { "Parts", "Node Sets", "Element Sets", "Surfaces" }), "tree retains original mesh region hierarchy");
             check(Node("model/contacts").Children.Select(node => node.Name).SequenceEqual(

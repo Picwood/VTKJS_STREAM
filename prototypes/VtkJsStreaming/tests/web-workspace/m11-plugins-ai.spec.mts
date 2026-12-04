@@ -6,7 +6,7 @@ const { expect, test } = playwrightTest;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = path.resolve(__dirname, '../../../../scripts/fixtures/composite_shells.inp');
-const SHOT_DIR = process.env.PREPOMAX_M11_SHOT_DIR ?? '';
+const SHOT_DIR = (process.env.MUSTELEM_M11_SHOT_DIR ?? process.env.PREPOMAX_M11_SHOT_DIR) ?? '';
 
 async function saveShot(page: import('@playwright/test').Page, name: string): Promise<void> {
   if (!SHOT_DIR) return;
@@ -40,7 +40,7 @@ test.describe('M11 VS Code-style Agent Tabs, Durable Threads, & Reusable Plugin 
     await expect(page.locator('#m11-tab-mcp')).toBeVisible();
 
     // If local Codex CLI is available (e.g. test fake-codex or host codex), wait for discovery then send a real prompt & promote the thread!
-    if (process.env.PREPOMAX_WEB_CODEX_CLI) {
+    if ((process.env.MUSTELEM_WEB_CODEX_CLI ?? process.env.PREPOMAX_WEB_CODEX_CLI)) {
       await expect(page.locator('#m11-prompt-input')).toBeEnabled({ timeout: 15_000 });
     } else {
       await page.waitForTimeout(400);
@@ -126,7 +126,7 @@ test.describe('M11 VS Code-style Agent Tabs, Durable Threads, & Reusable Plugin 
     await page.locator('#m11-tok-name').fill('Antigravity Local');
     await page.locator('#m11-tok-submit').click();
     await expect(page.locator('#m11-token-issued')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('#m11-token-issued')).toContainText('ppm_');
+    await expect(page.locator('#m11-token-issued')).toContainText('mst_');
     await expect(page.locator('#m11-connectors-list')).toContainText('Antigravity Plugin');
     await expect(page.locator('#m11-connectors-list')).toContainText('Claude Code');
     await expect(page.locator('#m11-connectors-list')).toContainText('OpenAI Codex CLI');

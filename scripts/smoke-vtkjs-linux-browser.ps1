@@ -31,7 +31,7 @@ publish_root=__PUBLISH_ROOT__
 client_root=__CLIENT_ROOT__
 package_root=__PACKAGE_ROOT__
 node_version=__NODE_VERSION__
-work_root=$(mktemp -d /tmp/prepomax-vtkjs-browser-XXXXXX)
+work_root=$(mktemp -d /tmp/mustelem-vtkjs-browser-XXXXXX)
 server_log=$work_root/server.log
 pid=
 cleanup() {
@@ -74,11 +74,11 @@ port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); pr
 host_token=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
 cd "$publish_root"
 ASPNETCORE_ENVIRONMENT=Production \
-PREPOMAX_RENDER_PORT="$port" \
-PREPOMAX_RENDER_CLIENT_ROOT="$client_root" \
-PREPOMAX_RENDER_ALLOWED_ORIGINS="http://127.0.0.1:$port" \
-PREPOMAX_RENDER_HOST_TOKEN="$host_token" \
-./PrePoMax.Render.Server >"$server_log" 2>&1 &
+MUSTELEM_RENDER_PORT="$port" \
+MUSTELEM_RENDER_CLIENT_ROOT="$client_root" \
+MUSTELEM_RENDER_ALLOWED_ORIGINS="http://127.0.0.1:$port" \
+MUSTELEM_RENDER_HOST_TOKEN="$host_token" \
+./Mustelem.Render.Server >"$server_log" 2>&1 &
 pid=$!
 for attempt in $(seq 1 120); do
   if curl -fsS "http://127.0.0.1:$port/healthz" >/dev/null 2>&1; then break; fi
@@ -102,7 +102,7 @@ try {
   });
   page.on('pageerror', error => console.error(`BrowserPageError=${error.message}`));
   const sessionResponse = await fetch(`${origin}/api/v1/sessions`, {
-    method: 'POST', headers: { 'X-PrePoMax-Host-Token': hostToken },
+    method: 'POST', headers: { 'X-Mustelem-Host-Token': hostToken },
   });
   if (!sessionResponse.ok) throw new Error(`session bootstrap: expected 200, got ${sessionResponse.status}`);
   const session = await sessionResponse.json();
@@ -117,16 +117,16 @@ try {
       },
       postMessage(message) { hostMessages.push(JSON.parse(message)); },
     } } });
-    window.__prepomaxHostMessages = hostMessages;
-    window.__sendPrePoMaxHostMessage = data => {
+    window.__mustelemHostMessages = hostMessages;
+    window.__sendMustelemHostMessage = data => {
       for (const listener of listeners.get('message') ?? []) listener({ data });
     };
   });
   await page.goto(`${origin}/?embedded=1`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__prepomaxHostMessages
-    ?.some(message => message.type === 'prepomax.client.ready-v1'));
-  await page.evaluate(value => window.__sendPrePoMaxHostMessage(value), {
-    type: 'prepomax.session.bootstrap-v1',
+  await page.waitForFunction(() => window.__mustelemHostMessages
+    ?.some(message => message.type === 'mustelem.client.ready-v1'));
+  await page.evaluate(value => window.__sendMustelemHostMessage(value), {
+    type: 'mustelem.session.bootstrap-v1',
     sessionId: session.sessionId,
     accessToken: session.accessToken,
     sceneId: session.sceneId,
@@ -161,7 +161,7 @@ try {
   }
   const shutdownStatus = await page.evaluate(async ({ token }) => {
     const response = await fetch('/api/v1/host/shutdown', {
-      method: 'POST', headers: { 'X-PrePoMax-Host-Token': token },
+      method: 'POST', headers: { 'X-Mustelem-Host-Token': token },
     });
     return response.status;
   }, { token: hostToken });

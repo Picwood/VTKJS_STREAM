@@ -9,9 +9,9 @@ const repo = fileURLToPath(new URL('../', import.meta.url));
 export async function launchViewer({ dotnet, project, server, clientRoot, headless = false, software = false,
   startupTimeoutMs = 45_000, benchmark = false, cacheHome = process.env.XDG_CACHE_HOME,
   viewport = { width: 1200, height: 800 } }) {
-  const host = spawn(resolve(dotnet), [resolve(repo, 'portable/PrePoMax.ViewerHost/bin/Release/net10.0/PrePoMax.ViewerHost.dll'),
+  const host = spawn(resolve(dotnet), [resolve(repo, 'portable/Mustelem.ViewerHost/bin/Release/net10.0/Mustelem.ViewerHost.dll'),
     resolve(project), resolve(dotnet), resolve(server), '--view-only', ...(benchmark ? ['--benchmark'] : [])], {
-    cwd: repo, detached: true, env: { ...process.env, PREPOMAX_RENDER_CLIENT_ROOT: resolve(clientRoot),
+    cwd: repo, detached: true, env: { ...process.env, MUSTELEM_RENDER_CLIENT_ROOT: resolve(clientRoot),
       ...(cacheHome === undefined ? {} : { XDG_CACHE_HOME: cacheHome }) },
     stdio: ['pipe', 'pipe', 'pipe']
   });
@@ -70,8 +70,8 @@ export async function launchViewer({ dotnet, project, server, clientRoot, headle
             typeof message !== 'string' || message.length > 1024) return;
         let value;
         try { value = JSON.parse(message); } catch { return; }
-        if (value?.type === 'prepomax.scene.applied-v1') { applied.push(value); if (applied.length > 256) applied.shift(); return; }
-        if (value?.type !== 'prepomax.client.ready-v1') return;
+        if (value?.type === 'mustelem.scene.applied-v1') { applied.push(value); if (applied.length > 256) applied.shift(); return; }
+        if (value?.type !== 'mustelem.client.ready-v1') return;
         const { bootstrap } = await command({ source: source.frame.url(), topLevel: true, message });
         if (bootstrap && !closed && source.frame === page.mainFrame() && source.frame.url() === address)
           await source.frame.evaluate(json => window.__deliver(JSON.parse(json)), bootstrap);

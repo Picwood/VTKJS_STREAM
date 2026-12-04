@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
-using PrePoMax.Application;
+using Mustelem.Application;
 
 internal static class M11PluginMcpChecks
 {
@@ -13,11 +13,11 @@ internal static class M11PluginMcpChecks
 
     public static async Task Run(Action<bool, string> check)
     {
-        string root = Path.Combine(Path.GetTempPath(), "prepomax-m11-checks-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "mustelem-m11-checks-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {
-            var opts = DurableStorageOptions.FromLookup(k => k == "PREPOMAX_WEB_WORK_ROOT" ? root : null);
+            var opts = DurableStorageOptions.FromLookup(k => k == "MUSTELEM_WEB_WORK_ROOT" ? root : null);
             var owners = new DurableOwnerStore(opts);
             var alice = owners.Register("alice_m11_unit", "Password123!");
             var bob = owners.Register("bob_m11_unit", "Password123!");
@@ -81,8 +81,8 @@ internal static class M11PluginMcpChecks
             // 2. Scoped Personal Access Tokens (PATs)
             var tokenStore = new DurableApiTokenStore(opts, owners);
             var issued = tokenStore.Issue(alice.Id, "Antigravity Agent", ["read", "plugins"], aliceProj.ProjectId, 30);
-            check(issued.Token.StartsWith("ppm_", StringComparison.Ordinal) && issued.Token.Length >= 40,
-                "M11 issues cryptographically random ppm_ scoped API token");
+            check(issued.Token.StartsWith("mst_", StringComparison.Ordinal) && issued.Token.Length >= 40,
+                "M11 issues cryptographically random mst_ scoped API token");
             string tokenFileText = File.ReadAllText(Path.Combine(root, "auth", "api-tokens.json"));
             check(!tokenFileText.Contains(issued.Token, StringComparison.Ordinal),
                 "M11 never writes raw PAT secret to api-tokens.json (SHA-256 hash only)");
@@ -231,7 +231,7 @@ internal static class M11PluginMcpChecks
                     Slug: "py-sdk-check",
                     Name: "Python SDK Check",
                     Version: "1.0.0",
-                    Description: "Calls prepomax.lint_inp() via RPC bridge",
+                    Description: "Calls mustelem.lint_inp() via RPC bridge",
                     Author: "Alice",
                     Category: "experimental",
                     Runtime: "python_sandbox",
@@ -239,17 +239,17 @@ internal static class M11PluginMcpChecks
                     Parameters: [new("factor", "Multiplier", "number", "3", Required: true)],
                     WorkflowSteps: [],
                     PythonScript: """
-                        f = float(prepomax.params["factor"])
-                        lint = prepomax.lint_inp()
-                        prepomax.log(f"Lint valid={lint['valid']} dofs={lint['estimatedDofs']}")
-                        prepomax.set_output("scaledDofs", lint["estimatedDofs"] * f)
-                        prepomax.set_output("valid", lint["valid"])
+                        f = float(mustelem.params["factor"])
+                        lint = mustelem.lint_inp()
+                        mustelem.log(f"Lint valid={lint['valid']} dofs={lint['estimatedDofs']}")
+                        mustelem.set_output("scaledDofs", lint["estimatedDofs"] * f)
+                        mustelem.set_output("valid", lint["valid"])
                         """));
                 var pyRun = await PluginExecutionEngine.RunAsync(pyPlugin, new() { ["factor"] = JsonSerializer.SerializeToElement(2.5) }, fakeExec);
                 check(pyRun.Status == "succeeded" &&
                       pyRun.Outputs.TryGetValue("scaledDofs", out var sd) && Math.Abs(sd.GetDouble() - 60.0) < 1e-9 &&
                       pyRun.Outputs.TryGetValue("valid", out var pv) && pv.GetBoolean(),
-                    "M11 sandboxed Python plugin executes with prepomax SDK RPC bridge and returns structured outputs");
+                    "M11 sandboxed Python plugin executes with mustelem SDK RPC bridge and returns structured outputs");
 
                 // Security check: AST sandbox MUST block subprocess, socket, and open()
                 foreach (var (slug, code, label) in new[]

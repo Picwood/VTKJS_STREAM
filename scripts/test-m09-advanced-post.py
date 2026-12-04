@@ -27,9 +27,9 @@ import urllib.request
 import zipfile
 
 REPO = Path(__file__).resolve().parent.parent
-PORT = int(os.environ.get("PREPOMAX_M09_PORT", "5199"))
+PORT = int((os.environ.get("MUSTELEM_M09_PORT") or os.environ.get("PREPOMAX_M09_PORT") or "5199"))
 BASE = f"http://localhost:{PORT}"
-CCX = Path(os.environ.get("PREPOMAX_CCX") or shutil.which("ccx") or "/usr/bin/ccx")
+CCX = Path((os.environ.get("MUSTELEM_CCX") or os.environ.get("PREPOMAX_CCX")) or shutil.which("ccx") or "/usr/bin/ccx")
 
 if not CCX.is_file() or not os.access(CCX, os.X_OK):
     raise SystemExit(f"CalculiX binary not found at {CCX}.")
@@ -203,22 +203,22 @@ class Client:
 
 
 def start_server(storage_dir: Path, log_path: Path):
-    web_dll = REPO / "portable/PrePoMax.Web/bin/Release/net10.0/PrePoMax.Web.dll"
-    renderer_dll = REPO / "prototypes/VtkJsStreaming/src/PrePoMax.Render.Server/bin/Release/net8.0/PrePoMax.Render.Server.dll"
+    web_dll = REPO / "portable/Mustelem.Web/bin/Release/net10.0/Mustelem.Web.dll"
+    renderer_dll = REPO / "prototypes/VtkJsStreaming/src/Mustelem.Render.Server/bin/Release/net8.0/Mustelem.Render.Server.dll"
     env = os.environ.copy()
     env.update({
-        "PREPOMAX_WEB_PORT": str(PORT),
-        "PREPOMAX_WEB_DOTNET": shutil.which("dotnet") or "/usr/bin/dotnet",
-        "PREPOMAX_WEB_RENDER_SERVER": str(renderer_dll),
-        "PREPOMAX_WEB_CLIENT_ROOT": str(REPO / "prototypes/VtkJsStreaming/src/client/dist"),
-        "PREPOMAX_WEB_WORK_ROOT": str(storage_dir),
-        "PREPOMAX_WEB_REQUIRE_AUTH": "1",
-        "PREPOMAX_WEB_OPERATION_TIMEOUT_SECONDS": "180",
-        "PREPOMAX_CCX": str(CCX),
+        "MUSTELEM_WEB_PORT": str(PORT),
+        "MUSTELEM_WEB_DOTNET": shutil.which("dotnet") or "/usr/bin/dotnet",
+        "MUSTELEM_WEB_RENDER_SERVER": str(renderer_dll),
+        "MUSTELEM_WEB_CLIENT_ROOT": str(REPO / "prototypes/VtkJsStreaming/src/client/dist"),
+        "MUSTELEM_WEB_WORK_ROOT": str(storage_dir),
+        "MUSTELEM_WEB_REQUIRE_AUTH": "1",
+        "MUSTELEM_WEB_OPERATION_TIMEOUT_SECONDS": "180",
+        "MUSTELEM_CCX": str(CCX),
     })
     log_f = open(log_path, "wb")
     proc = subprocess.Popen(
-        [env["PREPOMAX_WEB_DOTNET"], str(web_dll)],
+        [env["MUSTELEM_WEB_DOTNET"], str(web_dll)],
         cwd=str(REPO),
         env=env,
         stdout=log_f,
@@ -233,11 +233,11 @@ def start_server(storage_dir: Path, log_path: Path):
         except Exception:
             if proc.poll() is not None:
                 log_f.close()
-                raise RuntimeError(f"PrePoMax.Web exited early:\n{log_path.read_text(errors='replace')}")
+                raise RuntimeError(f"Mustelem.Web exited early:\n{log_path.read_text(errors='replace')}")
             time.sleep(0.2)
     proc.terminate()
     log_f.close()
-    raise RuntimeError(f"PrePoMax.Web failed to become ready.\n{log_path.read_text(errors='replace')}")
+    raise RuntimeError(f"Mustelem.Web failed to become ready.\n{log_path.read_text(errors='replace')}")
 
 
 def stop_server(proc, log_f):
@@ -259,7 +259,7 @@ def check(cond, msg):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix="prepomax-m09-http-"))
+    tmp = Path(tempfile.mkdtemp(prefix="mustelem-m09-http-"))
     storage = tmp / "storage"
     log1 = tmp / "server1.log"
     log2 = tmp / "server2.log"

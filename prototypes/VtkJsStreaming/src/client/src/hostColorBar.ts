@@ -13,7 +13,7 @@ export function normalizeHostColorBar(value: unknown): HostColorBarMessage {
   const validLabels = Array.isArray(labels) && labels.length <= 4096
     && labels.every((label) => typeof label === 'string' && label.length <= 256
       && !unsafeText.test(label));
-  if (!message || message.type !== 'prepomax.color-bar.updated-v1'
+  if (!message || (message.type !== 'mustelem.color-bar.updated-v1' && message.type !== 'prepomax.color-bar.updated-v1')
     || typeof message.visible !== 'boolean'
     || typeof message.drawBackground !== 'boolean' || typeof message.drawBorder !== 'boolean'
     || !validColors || !validLabels || colors!.length !== labels!.length

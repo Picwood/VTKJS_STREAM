@@ -19,7 +19,7 @@ export default defineConfig({
     // Use Playwright's pinned Chromium by default so the suite does not depend
     // on a separately installed Chrome distribution. Set this when a branded
     // browser is required for a compatibility run (for example, "chrome").
-    channel: process.env.PREPOMAX_PLAYWRIGHT_CHANNEL,
+    channel: (process.env.MUSTELEM_PLAYWRIGHT_CHANNEL ?? process.env.MUSTELEM_PLAYWRIGHT_CHANNEL),
     headless: true,
     viewport: { width: 1400, height: 900 },
     deviceScaleFactor: 1,
@@ -27,7 +27,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'dotnet run --project src/PrePoMax.Render.Server -c Release',
+      command: 'dotnet run --project src/Mustelem.Render.Server -c Release',
       cwd: prototypeRoot,
       url: 'http://127.0.0.1:5174/healthz',
       timeout: 120_000,
@@ -35,10 +35,10 @@ export default defineConfig({
       env: {
         ...process.env,
         ASPNETCORE_ENVIRONMENT: 'Development',
-        PREPOMAX_RENDER_PORT: '5174',
-        PREPOMAX_RENDER_DELAY_CHUNK_ORDINAL: '1',
-        PREPOMAX_RENDER_DELAY_MS: '1500',
-        PREPOMAX_RENDER_HOST_TOKEN: 'playwright-host-token',
+        MUSTELEM_RENDER_PORT: '5174',
+        MUSTELEM_RENDER_DELAY_CHUNK_ORDINAL: '1',
+        MUSTELEM_RENDER_DELAY_MS: '1500',
+        MUSTELEM_RENDER_HOST_TOKEN: 'playwright-host-token',
       },
     },
     {

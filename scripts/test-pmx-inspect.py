@@ -11,11 +11,11 @@ import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-DOTNET = os.environ.get('PREPOMAX_DOTNET') or shutil.which('dotnet') or str(Path.home() / '.local/share/prepomax/dotnet/dotnet')
-DLL = ROOT / 'portable/PrePoMax.PmxInspect/bin/Release/net10.0/PrePoMax.PmxInspect.dll'
+DOTNET = os.environ.get('MUSTELEM_DOTNET') or shutil.which('dotnet') or str(Path.home() / '.local/share/mustelem/dotnet/dotnet')
+DLL = ROOT / 'portable/Mustelem.PmxInspect/bin/Release/net10.0/Mustelem.PmxInspect.dll'
 
 
-def pmx(payload, version=b'PrePoMax v2.5.1 dev', declared=None, binary=b''):
+def pmx(payload, version=b'Mustelem v2.5.1 dev', declared=None, binary=b''):
     raw = struct.pack('<q', len(payload) if declared is None else declared) + payload + binary
     compressor = zlib.compressobj(wbits=-15)
     compressed = compressor.compress(raw) + compressor.flush()
@@ -143,7 +143,7 @@ def model_payload(size_override=None, regions=None, results=False):
         controller_members['_allResults'] = obj('CaeResults.ResultsCollection', _results=obj(
             'CaeGlobals.OrderedDictionary`2', _dictionary=obj('System.Collections.Generic.Dictionary`2',
                 KeyValuePairs=[obj('Pair', key='Case', value=obj('CaeResults.FeResults'))])))
-    controller = obj('PrePoMax.Controller', **controller_members)
+    controller = obj('Mustelem.Controller', **controller_members)
     # Root id is the next allocated id, 11. Library records are not object ids.
     return (b'\0' + struct.pack('<iiii', 11, -1, 1, 0) + b'\x0c' + struct.pack('<i', 1)
             + text('Fixture') + encode([controller]) + b'\x0b')
@@ -162,7 +162,7 @@ def main():
         ('invalid-list-size', pmx(model_payload(-1)), False),
         ('oversized-list', pmx(model_payload(100001)), False),
         ('short-header', b'PMX', False),
-        ('old-version', pmx(payload, b'PrePoMax v2.0.5'), False),
+        ('old-version', pmx(payload, b'Mustelem v2.0.5'), False),
         ('unknown-header', pmx(payload, b'unknown'), False),
         ('truncated-block', pmx(payload)[:-1], False),
         ('negative-block', good[:32] + struct.pack('<i', -1), False),
@@ -281,7 +281,7 @@ def main():
         for name, binary, valid in mesh_cases:
             source = Path(directory) / (name + '.pmx')
             has_metadata = name.startswith('part-') or name.startswith('face-')
-            data = pmx(model_payload(regions=name) if has_metadata else payload, version=b'PrePoMax v2.0.6' if name == 'old-layout' else b'PrePoMax v2.5.1', binary=binary)
+            data = pmx(model_payload(regions=name) if has_metadata else payload, version=b'Mustelem v2.0.6' if name == 'old-layout' else b'Mustelem v2.5.1', binary=binary)
             source.write_bytes(data)
             result = subprocess.run([DOTNET, str(DLL), str(source), '--mesh'], capture_output=True, text=True, timeout=20)
             assert result.returncode == (0 if valid else 1), (name, result.stderr)

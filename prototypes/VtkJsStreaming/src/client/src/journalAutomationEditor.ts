@@ -107,7 +107,7 @@ export interface JournalAutomationController {
   };
 }
 
-/** Maps unattended PrePoMax exit status codes to crisp badge CSS classes. */
+/** Maps unattended Mustelem exit status codes to crisp badge CSS classes. */
 export function exitStatusBadgeClass(exitCode: number): string {
   if (exitCode === 0) return 'm11-pill green';
   if (exitCode === 5 || exitCode === 4 || exitCode === 7) return 'm11-pill warn';
@@ -144,7 +144,7 @@ export function filterVocabularyEntries(
 const STARTER_SCRIPTS: Array<{ label: string; code: string }> = [
   {
     label: 'Material & Step',
-    code: `# PrePoMax Python Automation Script (pmx)
+    code: `# Mustelem Python Automation Script (pmx)
 pmx.model.materials.add('Auto_Steel', [pmx.create.elastic(210000, 0.3), pmx.create.density(7.85e-9)], description='Scripted S355')
 pmx.model.parameters.add('P_Load', 1250.0)
 print('Materials:', pmx.model.materials.get_names())
@@ -197,12 +197,12 @@ export function createJournalAutomationController(
   cHead.append(el('strong', undefined, 'Python Automation Console (pmx)'));
   const dlSdkBtn = el('button', 'm09-chip-btn', 'SDK (.py)'); dlSdkBtn.type = 'button'; dlSdkBtn.id = 'm13-download-sdk';
   dlSdkBtn.onclick = () => void host.run(async () => {
-    const resp = await host.api('/api/automation/sdk/prepomax_pmx_sdk.py');
+    const resp = await host.api('/api/automation/sdk/mustelem_pmx_sdk.py');
     const url = URL.createObjectURL(await resp.blob());
-    const a = document.createElement('a'); a.href = url; a.download = 'prepomax_pmx_sdk.py';
+    const a = document.createElement('a'); a.href = url; a.download = 'mustelem_pmx_sdk.py';
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    host.setStatus('Downloaded prepomax_pmx_sdk.py client SDK.');
+    host.setStatus('Downloaded mustelem_pmx_sdk.py client SDK.');
   });
   cHead.append(dlSdkBtn);
 
@@ -304,10 +304,10 @@ export function createJournalAutomationController(
   exportBtn.onclick = () => void host.run(async () => {
     const resp = await host.api('/api/workspace/journal/script');
     const url = URL.createObjectURL(await resp.blob());
-    const a = document.createElement('a'); a.href = url; a.download = 'prepomax-journal.py';
+    const a = document.createElement('a'); a.href = url; a.download = 'mustelem-journal.py';
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    host.setStatus('Downloaded Python command journal (prepomax-journal.py).');
+    host.setStatus('Downloaded Python command journal (mustelem-journal.py).');
   });
 
   replayBtn.onclick = () => void host.run(async () => {

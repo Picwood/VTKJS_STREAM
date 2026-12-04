@@ -3,13 +3,13 @@ import { fileURLToPath } from 'node:url';
 import playwrightTest from '../../src/client/node_modules/@playwright/test/index.js';
 
 const { test, expect } = playwrightTest;
-const project = process.env.PREPOMAX_BRAKE_PMA;
-const reference = process.env.PREPOMAX_BRAKE_REFERENCE;
-const expectPrepared = process.env.PREPOMAX_BRAKE_EXPECT_PREPARED;
+const project = (process.env.MUSTELEM_BRAKE_PMA ?? process.env.MUSTELEM_BRAKE_PMA);
+const reference = (process.env.MUSTELEM_BRAKE_REFERENCE ?? process.env.MUSTELEM_BRAKE_REFERENCE);
+const expectPrepared = (process.env.MUSTELEM_BRAKE_EXPECT_PREPARED ?? process.env.MUSTELEM_BRAKE_EXPECT_PREPARED);
 const cube = fileURLToPath(new URL('../../../../portable/tests/fixtures/calculix/cube.inp', import.meta.url));
 
 test('cancel a staged brake import, then open the PMA and display its stress field', async ({ page }, info) => {
-  test.skip(!project, 'Set PREPOMAX_BRAKE_PMA to the large brake results archive.');
+  test.skip(!project, 'Set MUSTELEM_BRAKE_PMA to the large brake results archive.');
   test.setTimeout(180_000);
   const status = page.locator('#web-status');
   const upload = async (file: string) => {
@@ -99,7 +99,7 @@ test('cancel a staged brake import, then open the PMA and display its stress fie
     };
   }, manifest.sceneId);
   expect(browser.resourceCount).toBe(manifest.resources.length);
-  if (process.env.PREPOMAX_BRAKE_HARDWARE === '1') {
+  if ((process.env.MUSTELEM_BRAKE_HARDWARE ?? process.env.MUSTELEM_BRAKE_HARDWARE) === '1') {
     expect(browser.webGlRenderer).toBeTruthy();
     expect(browser.webGlRenderer).not.toMatch(/swiftshader|software|llvmpipe|softpipe/i);
   }

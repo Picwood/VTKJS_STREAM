@@ -6,8 +6,8 @@ using CaeGlobals;
 using CaeMesh;
 using CaeModel;
 using CaeResults;
-using PrePoMax.Application;
-using PrePoMax.Persistence;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 internal static class M10CompositeChecks
 {
@@ -191,7 +191,7 @@ internal static class M10CompositeChecks
 
     public static async Task Run(Action<bool, string> check)
     {
-        string root = Path.Combine(Path.GetTempPath(), "prepomax-m10-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "mustelem-m10-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {

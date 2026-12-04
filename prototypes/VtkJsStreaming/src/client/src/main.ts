@@ -65,7 +65,7 @@ let transportDiagnostics = { serverVersion: null as string | null, resourceRetri
 let view = createSceneView();
 view.setParallelProjection(elements.orthographic.checked);
 let hostSelection: HostSelectionStateMessage = {
-  type: 'prepomax.selection.updated-v1',
+  type: 'mustelem.selection.updated-v1',
   item: 'none',
   ids: [],
   actorNames: [],
@@ -81,42 +81,42 @@ let hostDirectionalGlyphs: readonly HostDirectionalGlyph[] = [];
 let hostActorContours: readonly HostActorContour[] = [];
 let hostActorHighlights: readonly string[] = [];
 let hostViewportAppearance: HostViewportAppearanceMessage = {
-  type: 'prepomax.viewport-appearance.updated-v1', gradient: false,
+  type: 'mustelem.viewport-appearance.updated-v1', gradient: false,
   topRgb: [0.87, 0.91, 0.95], bottomRgb: [0.87, 0.91, 0.95],
   ambient: 0, diffuse: 1, redraw: false,
 };
 let hostOrientationMarker: HostOrientationMarkerMessage = {
-  type: 'prepomax.orientation-marker.updated-v1', visible: true,
+  type: 'mustelem.orientation-marker.updated-v1', visible: true,
 };
 let hostScaleWidget: HostScaleWidgetMessage = {
-  type: 'prepomax.scale-widget.updated-v1', visible: true, unit: '',
+  type: 'mustelem.scale-widget.updated-v1', visible: true, unit: '',
 };
 let hostScalarLegend: HostScalarLegendMessage = {
-  type: 'prepomax.scalar-legend.updated-v1', visible: false,
-  fieldName: 'PrePoMax values', componentName: 'value', unit: '', complexComponent: '',
+  type: 'mustelem.scalar-legend.updated-v1', visible: false,
+  fieldName: 'Mustelem values', componentName: 'value', unit: '', complexComponent: '',
   minMaxType: 'Automatic', numberFormat: 'G4', drawBackground: false, drawBorder: false,
   minimum: 0, maximum: 1, colors: [[0.23, 0.30, 0.75], [0.71, 0.02, 0.15]],
 };
 let hostColorBar: HostColorBarMessage = {
-  type: 'prepomax.color-bar.updated-v1', visible: false,
+  type: 'mustelem.color-bar.updated-v1', visible: false,
   drawBackground: false, drawBorder: true, colors: [], labels: [],
 };
 let hostStatusBlock: HostStatusBlockMessage = {
-  type: 'prepomax.status-block.updated-v1', visible: false,
+  type: 'mustelem.status-block.updated-v1', visible: false,
   drawBackground: false, drawBorder: false, lines: [],
 };
 let hostResultWidgetLayout: HostResultWidgetLayoutMessage = {
-  type: 'prepomax.result-widget-layout.updated-v1',
+  type: 'mustelem.result-widget-layout.updated-v1',
   scalarLegend: { top: 20, left: 20 }, colorBar: { top: 20, left: 20 },
   statusBlock: { top: 20, right: 20 },
 };
 let hostGraphicsInteraction: HostGraphicsInteractionMessage = {
-  type: 'prepomax.graphics-interaction.updated-v1', pointSmoothing: true, lineSmoothing: true,
+  type: 'mustelem.graphics-interaction.updated-v1', pointSmoothing: true, lineSmoothing: true,
   primaryHighlightRgb: [1, 0, 0], secondaryHighlightRgb: [0.93, 0.51, 0.93],
   mouseHighlightRgb: [1, 0.65, 0],
 };
 let hostTransformations: HostTransformationStateMessage = {
-  type: 'prepomax.transformations.updated-v1', visible: true, matrices: [],
+  type: 'mustelem.transformations.updated-v1', visible: true, matrices: [],
 };
 let hostFollowerView: { actorNames: readonly string[]; nodeIds: readonly number[] } = { actorNames: [], nodeIds: [] };
 let hostExplodedPreview = new Map<string, readonly [number, number, number]>();
@@ -233,7 +233,7 @@ embeddedWebView?.addEventListener?.('sharedbufferreceived', (event) => {
   if (!buffer) { showError('The embedded host sent an invalid shared selection.'); return; }
   try {
     const metadata = event.additionalData as { type?: unknown; byteLength?: unknown } | null;
-    if (!metadata || metadata.type !== 'prepomax.selection.shared-v1'
+    if (!metadata || (metadata.type !== 'mustelem.selection.shared-v1' && metadata.type !== 'mustelem.selection.shared-v1')
       || metadata.byteLength !== buffer.byteLength) throw new Error('The shared selection metadata is invalid.');
     applyHostSelection(decodeHostSelection(buffer), true);
   } catch (error) {
@@ -243,7 +243,7 @@ embeddedWebView?.addEventListener?.('sharedbufferreceived', (event) => {
   }
 });
 if (launchParameters.get('embedded') === '1') {
-  notifyHost({ type: 'prepomax.client.ready-v1' });
+  notifyHost({ type: 'mustelem.client.ready-v1' });
 }
 window.addEventListener('beforeunload', () => {
   activeLoad?.abort();
@@ -565,7 +565,7 @@ async function resolvePick(event: MouseEvent, growConnected = false): Promise<vo
     }
     showPick(response.payload.result);
     const actorName = scene.actors.find((actor) => actor.actorId === response.payload.result.actorId)?.name;
-    if (actorName) notifyPrePoMaxHost(response.payload.result, actorName, selectionOperation, growConnected);
+    if (actorName) notifyMustelemHost(response.payload.result, actorName, selectionOperation, growConnected);
     setStatus(`${growConnected ? 'Growing from' : 'Selected'} element ${response.payload.result.sourceElementId}, node ${response.payload.result.candidateSourceNodeId}.`);
   } catch (error) {
     if (controller.signal.aborted) {
@@ -593,10 +593,10 @@ function getSelectionOperation(event: MouseEvent): HostSelectionOperation {
   return 'replace';
 }
 
-function notifyPrePoMaxHost(pick: ResolvedPick, actorName: string, operation: HostSelectionOperation,
+function notifyMustelemHost(pick: ResolvedPick, actorName: string, operation: HostSelectionOperation,
   growConnected: boolean): void {
   const message: HostValidatedPickMessage = {
-    type: 'prepomax.pick.validated-v1',
+    type: 'mustelem.pick.validated-v1',
     validated: true,
     sourceElementId: pick.sourceElementId,
     sourceNodeId: pick.candidateSourceNodeId,
@@ -672,7 +672,7 @@ function updateSelectionRectangle(clientX: number, clientY: number): void {
 function finishBoxZoom(applied: boolean): void {
   boxZoomEnabled = false;
   elements.viewport.dataset.boxZoom = 'false';
-  notifyHost({ type: 'prepomax.box-zoom.ended-v1', applied });
+  notifyHost({ type: 'mustelem.box-zoom.ended-v1', applied });
   setStatus(applied ? 'Box zoom applied.' : 'Box zoom cancelled.');
 }
 
@@ -693,7 +693,7 @@ async function resolveArea(startX: number, startY: number, endX: number, endY: n
     const completelyInside = endX > startX;
     if (meshNodeSelectionActive) {
       const frustum = view.createFrustum(startX, startY, endX, endY, completelyInside);
-      notifyHost({ type: 'prepomax.node-selection.frustum-v1', frustum, operation });
+      notifyHost({ type: 'mustelem.node-selection.frustum-v1', frustum, operation });
       setStatus('Resolving rectangle against the full mesh…');
       return;
     }
@@ -707,7 +707,7 @@ async function resolveArea(startX: number, startY: number, endX: number, endY: n
         if (generation !== sceneGeneration || controller.signal.aborted) return;
         const result = frustumResponse.payload.result;
         const message: HostValidatedAreaMessage = {
-          type: 'prepomax.area.validated-v1', validated: true, triangles: [], cameraDirection: result.cameraDirection,
+          type: 'mustelem.area.validated-v1', validated: true, triangles: [], cameraDirection: result.cameraDirection,
           completelyInside: result.completelyInside, operation, locatorValidated: true,
           sourceNodeIds: result.sourceNodeIds, sourceElementIds: result.sourceElementIds, actorNames: result.actorNames,
         };
@@ -726,7 +726,7 @@ async function resolveArea(startX: number, startY: number, endX: number, endY: n
     if (response.type !== 'command.completed' || response.payload.commandType !== 'area.resolve')
       throw new Error('The server returned an unexpected area response.');
     const message: HostValidatedAreaMessage = {
-      type: 'prepomax.area.validated-v1', validated: true, triangles: response.payload.result.triangles,
+      type: 'mustelem.area.validated-v1', validated: true, triangles: response.payload.result.triangles,
       cameraDirection: response.payload.result.cameraDirection,
       completelyInside: response.payload.result.completelyInside, operation,
     };
@@ -746,13 +746,13 @@ async function resolveArea(startX: number, startY: number, endX: number, endY: n
 
 function applyHostMessage(value: unknown): void {
   const type = (value as { type?: unknown } | null)?.type;
-  if (type === 'prepomax.host.visibility-v1' && launchParameters.get('embedded') === '1') {
+  if ((type === 'mustelem.host.visibility-v1' || type === 'mustelem.host.visibility-v1') && launchParameters.get('embedded') === '1') {
     const visible = (value as { visible?: unknown }).visible;
     if (typeof visible === 'boolean') setHostVisible(visible);
   }
-  else if (type === 'prepomax.session.bootstrap-v1') void applySessionBootstrap(value);
-  else if (type === 'prepomax.selection.updated-v1') applyHostSelection(value);
-  else if (type === 'prepomax.node-selection.mode-v1' && launchParameters.get('embedded') === '1') {
+  else if (type === 'mustelem.session.bootstrap-v1') void applySessionBootstrap(value);
+  else if (type === 'mustelem.selection.updated-v1') applyHostSelection(value);
+  else if (type === 'mustelem.node-selection.mode-v1' && launchParameters.get('embedded') === '1') {
     const active = (value as { active?: unknown }).active;
     if (typeof active === 'boolean') {
       if (!active && meshNodeSelectionActive) {
@@ -764,26 +764,26 @@ function applyHostMessage(value: unknown): void {
       meshNodeSelectionRectangle = active && (value as { rectangle?: unknown }).rectangle === true;
     }
   }
-  else if (type === 'prepomax.annotations.updated-v1') applyHostAnnotations(value);
-  else if (type === 'prepomax.sphere-symbols.updated-v1') applyHostSphereSymbols(value);
-  else if (type === 'prepomax.transient-primitives.updated-v1') applyHostTransientPrimitives(value);
-  else if (type === 'prepomax.coordinate-overlays.updated-v1') applyHostCoordinateOverlays(value);
-  else if (type === 'prepomax.directional-glyphs.updated-v1') applyHostDirectionalGlyphs(value);
-  else if (type === 'prepomax.actor-contours.updated-v1') applyHostActorContours(value);
-  else if (type === 'prepomax.actor-highlights.updated-v1') applyHostActorHighlights(value);
-  else if (type === 'prepomax.viewport-appearance.updated-v1') applyHostViewportAppearance(value);
-  else if (type === 'prepomax.orientation-marker.updated-v1') applyHostOrientationMarker(value);
-  else if (type === 'prepomax.scale-widget.updated-v1') applyHostScaleWidget(value);
-  else if (type === 'prepomax.scalar-legend.updated-v1') applyHostScalarLegend(value);
-  else if (type === 'prepomax.color-bar.updated-v1') applyHostColorBar(value);
-  else if (type === 'prepomax.status-block.updated-v1') applyHostStatusBlock(value);
-  else if (type === 'prepomax.result-widget-layout.updated-v1') applyHostResultWidgetLayout(value);
-  else if (type === 'prepomax.graphics-interaction.updated-v1') applyHostGraphicsInteraction(value);
-  else if (type === 'prepomax.transformations.updated-v1') void applyHostTransformations(value);
-  else if (type === 'prepomax.box-zoom.mode-v1') applyBoxZoomMode(value);
-  else if (type === 'prepomax.follower-view.updated-v1') applyFollowerView(value);
-  else if (type === 'prepomax.exploded-view.preview-v1') void applyExplodedViewPreview(value);
-  else if (type === 'prepomax.section-view.updated-v1') void applySectionView(value);
+  else if (type === 'mustelem.annotations.updated-v1') applyHostAnnotations(value);
+  else if (type === 'mustelem.sphere-symbols.updated-v1') applyHostSphereSymbols(value);
+  else if (type === 'mustelem.transient-primitives.updated-v1') applyHostTransientPrimitives(value);
+  else if (type === 'mustelem.coordinate-overlays.updated-v1') applyHostCoordinateOverlays(value);
+  else if (type === 'mustelem.directional-glyphs.updated-v1') applyHostDirectionalGlyphs(value);
+  else if (type === 'mustelem.actor-contours.updated-v1') applyHostActorContours(value);
+  else if (type === 'mustelem.actor-highlights.updated-v1') applyHostActorHighlights(value);
+  else if (type === 'mustelem.viewport-appearance.updated-v1') applyHostViewportAppearance(value);
+  else if (type === 'mustelem.orientation-marker.updated-v1') applyHostOrientationMarker(value);
+  else if (type === 'mustelem.scale-widget.updated-v1') applyHostScaleWidget(value);
+  else if (type === 'mustelem.scalar-legend.updated-v1') applyHostScalarLegend(value);
+  else if (type === 'mustelem.color-bar.updated-v1') applyHostColorBar(value);
+  else if (type === 'mustelem.status-block.updated-v1') applyHostStatusBlock(value);
+  else if (type === 'mustelem.result-widget-layout.updated-v1') applyHostResultWidgetLayout(value);
+  else if (type === 'mustelem.graphics-interaction.updated-v1') applyHostGraphicsInteraction(value);
+  else if (type === 'mustelem.transformations.updated-v1') void applyHostTransformations(value);
+  else if (type === 'mustelem.box-zoom.mode-v1') applyBoxZoomMode(value);
+  else if (type === 'mustelem.follower-view.updated-v1') applyFollowerView(value);
+  else if (type === 'mustelem.exploded-view.preview-v1') void applyExplodedViewPreview(value);
+  else if (type === 'mustelem.section-view.updated-v1') void applySectionView(value);
 }
 
 function applyHostViewportAppearance(value: unknown): void {
@@ -911,7 +911,7 @@ async function applySectionView(value: unknown): Promise<void> {
     && candidate.every((component) => typeof component === 'number' && Number.isFinite(component)
       && Math.abs(component) <= 1e150)
     && (!nonzero || candidate.some((component) => Math.abs(component as number) > 1e-12));
-  if (!message || message.type !== 'prepomax.section-view.updated-v1' || typeof message.enabled !== 'boolean'
+  if (!message || message.type !== 'mustelem.section-view.updated-v1' || typeof message.enabled !== 'boolean'
     || !validVector(message.point, false) || !validVector(message.normal, true)
     || typeof message.lightenColors !== 'boolean' || !Array.isArray(message.sectionColor)
     || message.sectionColor.length !== 4 || message.sectionColor.some((component) => typeof component !== 'number'
@@ -971,7 +971,7 @@ async function resolveSectionGeometry(): Promise<void> {
 }
 
 function notifySectionApplied(capActors: number, skippedCells = 0): void {
-  notifyHost({ type: 'prepomax.section-view.applied-v1', enabled: hostSectionView.enabled,
+  notifyHost({ type: 'mustelem.section-view.applied-v1', enabled: hostSectionView.enabled,
     clippedChunks: hostSectionView.enabled && manifest
       ? manifest.actors.reduce((sum, actor) => sum + actor.chunks.length, 0) : 0,
     capActors, skippedCells });
@@ -981,7 +981,7 @@ async function applyExplodedViewPreview(value: unknown): Promise<void> {
   const message = value as { type?: unknown; offsets?: unknown; animate?: unknown; durationMs?: unknown;
     requestId?: unknown } | null;
   const offsets = message?.offsets;
-  if (!message || message.type !== 'prepomax.exploded-view.preview-v1' || !Array.isArray(offsets)
+  if (!message || message.type !== 'mustelem.exploded-view.preview-v1' || !Array.isArray(offsets)
     || offsets.length > 512 || typeof message.animate !== 'boolean'
     || !Number.isInteger(message.durationMs) || (message.durationMs as number) < 0 || (message.durationMs as number) > 60_000
     || (message.requestId !== undefined && (typeof message.requestId !== 'string'
@@ -1007,7 +1007,7 @@ async function applyExplodedViewPreview(value: unknown): Promise<void> {
     else hostExplodedPreview.set(entry.actorName, [...entry.offset]);
   }
   const applied = await view.setExplodedViewPreview(update, message.animate, message.durationMs as number);
-  if (applied) notifyHost({ type: 'prepomax.exploded-view.applied-v1', actorCount: update.size,
+  if (applied) notifyHost({ type: 'mustelem.exploded-view.applied-v1', actorCount: update.size,
     animated: message.animate, ...(message.requestId === undefined ? {} : { requestId: message.requestId }) });
   if (applied && hostSectionView.enabled) await resolveSectionGeometry();
   updateDiagnostics();
@@ -1015,7 +1015,7 @@ async function applyExplodedViewPreview(value: unknown): Promise<void> {
 
 function applyFollowerView(value: unknown): void {
   const message = value as { type?: unknown; actorNames?: unknown; nodeIds?: unknown } | null;
-  if (!message || message.type !== 'prepomax.follower-view.updated-v1'
+  if (!message || message.type !== 'mustelem.follower-view.updated-v1'
     || !Array.isArray(message.actorNames) || !Array.isArray(message.nodeIds)
     || message.actorNames.length !== message.nodeIds.length
     || ![0, 1, 3].includes(message.nodeIds.length)
@@ -1030,7 +1030,7 @@ function applyFollowerView(value: unknown): void {
 
 function applyBoxZoomMode(value: unknown): void {
   const message = value as { type?: unknown; enabled?: unknown } | null;
-  if (!message || message.type !== 'prepomax.box-zoom.mode-v1' || typeof message.enabled !== 'boolean') {
+  if (!message || message.type !== 'mustelem.box-zoom.mode-v1' || typeof message.enabled !== 'boolean') {
     showError('The embedded host sent an invalid box-zoom mode.');
     return;
   }
@@ -1049,7 +1049,7 @@ function applyHostSelection(value: unknown, allowLarge = false): void {
   const maximumFaceNodes = allowLarge ? 2_000_000 : 1_000_000;
   const maximumEdgeNodes = allowLarge ? 750_000 : 300_000;
   const supportedItems = new Set(['none', 'node', 'element', 'surface', 'geometry-edge', 'geometry', 'part', 'unsupported']);
-  if (!message || message.type !== 'prepomax.selection.updated-v1'
+  if (!message || message.type !== 'mustelem.selection.updated-v1'
     || !message.item || !supportedItems.has(message.item)
     || !Array.isArray(message.ids) || message.ids.length > maximumIds
     || message.ids.some((id) => !Number.isInteger(id))
@@ -1067,7 +1067,7 @@ function applyHostSelection(value: unknown, allowLarge = false): void {
     return;
   }
   hostSelection = {
-    type: 'prepomax.selection.updated-v1',
+    type: 'mustelem.selection.updated-v1',
     item: message.item,
     ids: [...message.ids],
     actorNames: [...message.actorNames],
@@ -1118,20 +1118,20 @@ function applyHostDirectionalGlyphs(value: unknown): void {
 }
 
 function notifyAnnotationEdited(name: string, text: string): void {
-  notifyHost({ type: 'prepomax.annotation.edited-v1', name, text });
+  notifyHost({ type: 'mustelem.annotation.edited-v1', name, text });
 }
 
 function notifyAnnotationMoved(name: string, offset: readonly [number, number]): void {
-  notifyHost({ type: 'prepomax.annotation.moved-v1', name, offset });
+  notifyHost({ type: 'mustelem.annotation.moved-v1', name, offset });
 }
 
 function notifyAnnotationAction(name: string, action: HostAnnotationAction): void {
-  const message: HostAnnotationActionMessage = { type: 'prepomax.annotation.action-v1', name, action };
+  const message: HostAnnotationActionMessage = { type: 'mustelem.annotation.action-v1', name, action };
   notifyHost(message);
 }
 
 function notifyCameraChanged(camera: CameraParameters): void {
-  notifyHost({ type: 'prepomax.camera.changed-v1', ...camera });
+  notifyHost({ type: 'mustelem.camera.changed-v1', ...camera });
 }
 
 function notifyHost(message: unknown): void {
@@ -1203,12 +1203,12 @@ async function handleSceneEvent(message: ProtocolMessage): Promise<void> {
     if (!authenticatedApi) return;
     hostExplodedPreview.clear();
     view.cancelExplodedViewPreview();
-    setStatus('PrePoMax published a replacement scene; loading its snapshot…');
+    setStatus('Mustelem published a replacement scene; loading its snapshot…');
     await loadScene(undefined, true, { api: authenticatedApi, sceneId: payload.sceneId });
     // A newer clear can supersede the event that initiated this reload. The fetched
     // manifest is authoritative; an empty snapshot needs no event camera replay.
     if (manifest?.actors.length === 0) {
-      notifyHost({ type: 'prepomax.follower-view.applied-v1', sceneRevision: manifest.sceneRevision,
+      notifyHost({ type: 'mustelem.follower-view.applied-v1', sceneRevision: manifest.sceneRevision,
         followerAdjusted: false, cameraAdjusted: false });
       notifySceneApplied();
       setStatus('Loaded empty scene.');
@@ -1228,7 +1228,7 @@ async function handleSceneEvent(message: ProtocolMessage): Promise<void> {
     const followerAdjusted = view.updateFollowerView();
     const cameraAdjusted = followerAdjusted && view.adjustCameraDistanceAndClipping();
     await nextStableFrame();
-    notifyHost({ type: 'prepomax.follower-view.applied-v1', sceneRevision: manifest?.sceneRevision ?? 0,
+    notifyHost({ type: 'mustelem.follower-view.applied-v1', sceneRevision: manifest?.sceneRevision ?? 0,
       followerAdjusted, cameraAdjusted });
     notifySceneApplied();
     return;
@@ -1400,7 +1400,7 @@ async function handleSceneEvent(message: ProtocolMessage): Promise<void> {
       frameActivationSamples.push(sample);
       if (frameActivationSamples.length > 32) frameActivationSamples.shift();
       updateDiagnostics();
-      embeddedWebView?.postMessage?.(JSON.stringify({ type: 'prepomax.frame.activated-v1', ...sample }));
+      embeddedWebView?.postMessage?.(JSON.stringify({ type: 'mustelem.frame.activated-v1', ...sample }));
       setStatus(`Activated animation frame without replacing topology.`);
     } catch (error) {
       showError(error instanceof Error ? error.message : String(error));
@@ -1482,7 +1482,7 @@ async function handleSceneEvent(message: ProtocolMessage): Promise<void> {
 function notifySceneApplied(): void {
   if (!manifest) return;
   notifyHost({
-    type: 'prepomax.scene.applied-v1',
+    type: 'mustelem.scene.applied-v1',
     sceneId: manifest.sceneId,
     sceneRevision: manifest.sceneRevision,
     actorCount: manifest.actors.length,
@@ -1493,7 +1493,7 @@ function notifySceneApplied(): void {
 
 function notifyTransformationsApplied(): void {
   const diagnostics = view.getTransformationDiagnostics();
-  notifyHost({ type: 'prepomax.transformations.applied-v1', ...diagnostics });
+  notifyHost({ type: 'mustelem.transformations.applied-v1', ...diagnostics });
 }
 
 interface FrameActivationSample {
@@ -1579,7 +1579,7 @@ function downloadDiagnostics(): void {
   const blob = new Blob([elements.diagnostics.textContent ?? '{}'], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = `prepomax-render-diagnostics-${new Date().toISOString().replaceAll(':', '-')}.json`;
+  link.download = `mustelem-render-diagnostics-${new Date().toISOString().replaceAll(':', '-')}.json`;
   link.click();
   URL.revokeObjectURL(link.href);
 }
@@ -1637,7 +1637,7 @@ function readResourceConcurrency(): number {
 
 declare global {
   interface Window {
-    __prepomaxBenchmark?: {
+    __mustelemBenchmark?: {
       measureOrbit(frameCount?: number): Promise<number[]>;
       setParallelScale(scale: number): void;
       selectCanonicalNodes(count: number): Promise<number>;
@@ -1650,7 +1650,7 @@ declare global {
 
 if (['1'].includes(new URLSearchParams(window.location.search).get('benchmark') ?? '')
   || ['1'].includes(new URLSearchParams(window.location.search).get('testHooks') ?? '')) {
-  window.__prepomaxBenchmark = {
+  window.__mustelemBenchmark = {
     measureOrbit: async (frameCount) => {
       const samples = await view.measureOrbit(frameCount);
       updateDiagnostics();
@@ -1668,7 +1668,7 @@ if (['1'].includes(new URLSearchParams(window.location.search).get('benchmark') 
       const ids = new Array<number>(count);
       for (let index = 0; index < count; index += 1) ids[index] = index + 1;
       hostSelection = {
-        type: 'prepomax.selection.updated-v1', item: 'node', ids,
+        type: 'mustelem.selection.updated-v1', item: 'node', ids,
         actorNames: [], faceNodeIds: [], edgeNodeIds: [],
       };
       const started = performance.now();
@@ -1679,7 +1679,7 @@ if (['1'].includes(new URLSearchParams(window.location.search).get('benchmark') 
     },
     clearSelection: () => {
       hostSelection = {
-        type: 'prepomax.selection.updated-v1', item: 'none', ids: [],
+        type: 'mustelem.selection.updated-v1', item: 'none', ids: [],
         actorNames: [], faceNodeIds: [], edgeNodeIds: [],
       };
       view.setSelection('none', [], [], [], []);

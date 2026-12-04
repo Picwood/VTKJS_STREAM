@@ -33,14 +33,14 @@ def main():
             if RUN.digest(REPO / item['path']) != item['sha256']:
                 raise RuntimeError('Reference source/runtime drift: ' + item['path'])
     verify()
-    for project in ['tests/Parity.Probe', 'PrePoMax.Web']:
+    for project in ['tests/Parity.Probe', 'Mustelem.Web']:
         RUN.execute(['dotnet', 'build', project, '-c', 'Release', '-v:q'], TRIAL / 'portable', output / (Path(project).name + '-build.log'))
     probe = TRIAL / 'portable/tests/Parity.Probe/bin/Release/net10.0/Parity.Probe.dll'
     adapter = TRIAL / 'tests/parity/reference_inp_amplitudes.py'
     fixture_root = TRIAL / 'tests/parity/fixtures'
     tracked = [Path(__file__), adapter, TRIAL / 'portable/tests/Parity.Probe/Program.cs', TRIAL / 'scripts/run-web-parity.py', TRIAL / 'tests/parity/compare.py', *fixture_root.glob('amplitude-*.inp'),
                TRIAL / 'prototypes/VtkJsStreaming/src/client/workspace.html', TRIAL / 'prototypes/VtkJsStreaming/src/client/src/workspace.ts']
-    for folder in ['PrePoMax.Application', 'PrePoMax.Persistence', 'PrePoMax.Web']:
+    for folder in ['Mustelem.Application', 'Mustelem.Persistence', 'Mustelem.Web']:
         tracked.extend((TRIAL / 'portable' / folder).glob('*.cs'))
     RUN.write(output / 'inputs.json', {'captureSha256': RUN.digest(args.baseline), 'implementationSha256': {str(p.relative_to(REPO)): RUN.digest(p) for p in sorted(set(tracked))}})
     with socket.socket() as sock:
@@ -48,7 +48,7 @@ def main():
         port = sock.getsockname()[1]
     comparisons, negative, solver_results = [], [], []
     with (output / 'host.log').open('wb') as log:
-        process = subprocess.Popen(['bash', 'scripts/start-web-workspace.sh'], cwd=TRIAL, env=dict(os.environ, PREPOMAX_WEB_PORT=str(port)), stdout=log, stderr=subprocess.STDOUT)
+        process = subprocess.Popen(['bash', 'scripts/start-web-workspace.sh'], cwd=TRIAL, env=dict(os.environ, MUSTELEM_WEB_PORT=str(port)), stdout=log, stderr=subprocess.STDOUT)
         try:
             web = RUN.Web(f'http://127.0.0.1:{port}')
             deadline = time.monotonic() + 35
@@ -70,7 +70,7 @@ def main():
                 desktop.mkdir()
                 command = ['xvfb-run', '-a', str(REPO / 'macOS/PrePoMax/bin/Release/net10.0/PrePoMax.com'), '--noSettingsSave', '-f', str(first), '-u', 'M_KG_S_C', '--script', str(adapter), '-g', 'No', '-x', 'Yes', '-w', str(desktop), '--report', str(desktop / 'run.json'), '--timeout', '90']
                 RUN.write(desktop / 'invocation.json', command)
-                RUN.execute(command, REPO, desktop / 'process.log', dict(os.environ, PREPOMAX_PARITY_OUTPUT=str(desktop / 'model.json'), PREPOMAX_AMPLITUDE_MODE=mode, PREPOMAX_GPU='system'), timeout=110)
+                RUN.execute(command, REPO, desktop / 'process.log', dict(os.environ, MUSTELEM_PARITY_OUTPUT=str(desktop / 'model.json'), MUSTELEM_AMPLITUDE_MODE=mode, MUSTELEM_GPU='system'), timeout=110)
                 report = json.loads((desktop / 'run.json').read_text())
                 if report['exitCode'] or report['exitStatus'] != 'Ok' or report['invocation']['settingsSaved'] or 'TEST PASSED: bounded INP amplitude editing reference' not in (desktop / 'process.log').read_text():
                     raise RuntimeError('Desktop reference contract failed.')

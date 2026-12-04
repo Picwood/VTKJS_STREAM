@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import playwrightTest from '../../src/client/node_modules/@playwright/test/index.js';
 const { defineConfig } = playwrightTest;
-const hardware = process.env.PREPOMAX_BRAKE_HARDWARE === '1';
-const linuxGpu = process.env.PREPOMAX_LINUX_PHYSICAL_GPU === '1';
-const runRoot = mkdtempSync(join(tmpdir(), 'prepomax-pw-web-'));
+const hardware = (process.env.MUSTELEM_BRAKE_HARDWARE ?? process.env.MUSTELEM_BRAKE_HARDWARE) === '1';
+const linuxGpu = (process.env.MUSTELEM_LINUX_PHYSICAL_GPU ?? process.env.MUSTELEM_LINUX_PHYSICAL_GPU) === '1';
+const runRoot = mkdtempSync(join(tmpdir(), 'mustelem-pw-web-'));
 export default defineConfig({
   testDir: '.', testMatch: '*.spec.mts', timeout: 60_000, workers: 1, reporter: 'list',
   outputDir: 'test-results/web-workspace',
@@ -22,6 +22,6 @@ export default defineConfig({
     command: 'bash scripts/start-web-workspace.sh',
     cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
     url: `http://localhost:${port}/workspace.html`, timeout: 30_000, reuseExistingServer: false,
-    env: { ...process.env, PREPOMAX_WEB_PORT: String(port), PREPOMAX_WEB_WORK_ROOT: join(runRoot, `port-${port}`), PREPOMAX_WEB_MAX_WORKSPACES: '16' },
+    env: { ...process.env, MUSTELEM_WEB_PORT: String(port), MUSTELEM_WEB_WORK_ROOT: join(runRoot, `port-${port}`), MUSTELEM_WEB_MAX_WORKSPACES: '16' },
   })),
 });

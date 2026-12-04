@@ -1,6 +1,6 @@
 using CaeModel;
-using PrePoMax.Application;
-using PrePoMax.Persistence;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 internal static class ProjectCentrifugalChecks
 {

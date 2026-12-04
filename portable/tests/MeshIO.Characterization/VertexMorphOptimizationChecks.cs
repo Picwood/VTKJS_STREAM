@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Text;
 using CaeMesh;
-using PrePoMax.Application;
+using Mustelem.Application;
 
 internal static class VertexMorphOptimizationChecks
 {
     internal static void Run(Action<bool, string> check)
     {
-        string tempDir = Path.Combine(Path.GetTempPath(), "prepomax-morph-checks-" + Guid.NewGuid().ToString("N"));
+        string tempDir = Path.Combine(Path.GetTempPath(), "mustelem-morph-checks-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
         try
         {

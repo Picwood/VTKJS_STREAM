@@ -97,7 +97,7 @@ try {
   await viewer.page.screenshot({ path: screenshot, clip: { x: 0, y: 0, width: 940, height: 800 } });
   await writeFile(diagnosticsPath, JSON.stringify(diagnostics, null, 2) + '\n');
 
-  const cli = resolve(repo, 'portable/PrePoMax.Cli/bin/Release/net10.0/PrePoMax.Cli.dll');
+  const cli = resolve(repo, 'portable/Mustelem.Cli/bin/Release/net10.0/Mustelem.Cli.dll');
   await requireFile(cli, 'portable CLI');
   const fingerprint = await runJson(dotnet, [cli, 'result-fingerprint', project, name, component,
     String(step), String(increment), String(time), '--json']);
@@ -106,7 +106,7 @@ try {
   const unchangedSha256 = await sha256File(project);
   assert.equal(unchangedSha256, sourceSha256, 'Reference capture modified the source project.');
   const reference = {
-    Schema: 'prepomax-linux-result-reference-v1',
+    Schema: 'mustelem-linux-result-reference-v1',
     Project: { FileName: basename(project), Sha256: sourceSha256 },
     Field: selected,
     DeformationScale: deformationScale,

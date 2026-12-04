@@ -67,79 +67,79 @@ if ($ExerciseAnimationAviCapture -and -not $ExerciseAnimation) {
 }
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $executable = Resolve-Path (Join-Path $repositoryRoot 'PrePoMax\bin\x64\Release\PrePoMax.exe')
-$env:PREPOMAX_RENDERER = 'vtkjs'
+$env:MUSTELEM_RENDERER = 'vtkjs'
 $hostTokenBytes = New-Object byte[] 32
 $hostTokenGenerator = [Security.Cryptography.RandomNumberGenerator]::Create()
 try { $hostTokenGenerator.GetBytes($hostTokenBytes) }
 finally { $hostTokenGenerator.Dispose() }
 $smokeHostToken = [Convert]::ToBase64String($hostTokenBytes).Replace('+', '-').Replace('/', '_').TrimEnd('=')
-$env:PREPOMAX_VTKJS_HOST_TOKEN_OVERRIDE = $smokeHostToken
-$traceFile = Join-Path ([System.IO.Path]::GetTempPath()) ("prepomax-vtkjs-smoke-{0}.log" -f [Guid]::NewGuid().ToString('N'))
-$fieldSwitchTrigger = Join-Path ([System.IO.Path]::GetTempPath()) ("prepomax-vtkjs-field-{0}.trigger" -f [Guid]::NewGuid().ToString('N'))
-$pickTrigger = Join-Path ([System.IO.Path]::GetTempPath()) ("prepomax-vtkjs-pick-{0}.trigger" -f [Guid]::NewGuid().ToString('N'))
-$animationTrigger = Join-Path ([System.IO.Path]::GetTempPath()) ("prepomax-vtkjs-animation-{0}.trigger" -f [Guid]::NewGuid().ToString('N'))
-$animationFrameTrigger = Join-Path ([System.IO.Path]::GetTempPath()) ("prepomax-vtkjs-animation-frame-{0}.trigger" -f [Guid]::NewGuid().ToString('N'))
-$sceneClearTrigger = Join-Path ([System.IO.Path]::GetTempPath()) ("prepomax-vtkjs-scene-clear-{0}.trigger" -f [Guid]::NewGuid().ToString('N'))
-$env:PREPOMAX_RENDER_TRACE_FILE = $traceFile
+$env:MUSTELEM_VTKJS_HOST_TOKEN_OVERRIDE = $smokeHostToken
+$traceFile = Join-Path ([System.IO.Path]::GetTempPath()) ("mustelem-vtkjs-smoke-{0}.log" -f [Guid]::NewGuid().ToString('N'))
+$fieldSwitchTrigger = Join-Path ([System.IO.Path]::GetTempPath()) ("mustelem-vtkjs-field-{0}.trigger" -f [Guid]::NewGuid().ToString('N'))
+$pickTrigger = Join-Path ([System.IO.Path]::GetTempPath()) ("mustelem-vtkjs-pick-{0}.trigger" -f [Guid]::NewGuid().ToString('N'))
+$animationTrigger = Join-Path ([System.IO.Path]::GetTempPath()) ("mustelem-vtkjs-animation-{0}.trigger" -f [Guid]::NewGuid().ToString('N'))
+$animationFrameTrigger = Join-Path ([System.IO.Path]::GetTempPath()) ("mustelem-vtkjs-animation-frame-{0}.trigger" -f [Guid]::NewGuid().ToString('N'))
+$sceneClearTrigger = Join-Path ([System.IO.Path]::GetTempPath()) ("mustelem-vtkjs-scene-clear-{0}.trigger" -f [Guid]::NewGuid().ToString('N'))
+$env:MUSTELEM_RENDER_TRACE_FILE = $traceFile
 if (-not [string]::IsNullOrWhiteSpace($SwitchField)) {
-    $env:PREPOMAX_VTKJS_SMOKE_FIELD = $SwitchField
-    $env:PREPOMAX_VTKJS_SMOKE_FIELD_TRIGGER = $fieldSwitchTrigger
+    $env:MUSTELEM_VTKJS_SMOKE_FIELD = $SwitchField
+    $env:MUSTELEM_VTKJS_SMOKE_FIELD_TRIGGER = $fieldSwitchTrigger
 }
 if ($ExercisePick) {
-    $env:PREPOMAX_VTKJS_SMOKE_PICK_TRIGGER = $pickTrigger
-    $env:PREPOMAX_VTKJS_SMOKE_PICK_ITEM = $PickItem
+    $env:MUSTELEM_VTKJS_SMOKE_PICK_TRIGGER = $pickTrigger
+    $env:MUSTELEM_VTKJS_SMOKE_PICK_ITEM = $PickItem
 }
-if ($ExerciseAnnotation) { $env:PREPOMAX_VTKJS_SMOKE_ANNOTATION = '1' }
-if ($ExerciseExtrema) { $env:PREPOMAX_VTKJS_SMOKE_EXTREMA = '1' }
-if ($ExerciseAnnotationInteraction) { $env:PREPOMAX_VTKJS_SMOKE_ANNOTATION_INTERACTION = '1' }
-if ($ExerciseAnnotationSettings) { $env:PREPOMAX_VTKJS_SMOKE_ANNOTATION_SETTINGS = '1' }
-if ($ExerciseLargeSelection) { $env:PREPOMAX_VTKJS_SMOKE_LARGE_SELECTION = '1' }
-if ($ExerciseCameraState) { $env:PREPOMAX_VTKJS_SMOKE_CAMERA = '1' }
-if ($ExerciseBoxZoom) { $env:PREPOMAX_VTKJS_SMOKE_BOX_ZOOM = '1' }
-if ($ExerciseVisibilityCamera) { $env:PREPOMAX_VTKJS_SMOKE_VISIBILITY_CAMERA = '1' }
-if ($ExerciseTransformations) { $env:PREPOMAX_VTKJS_SMOKE_TRANSFORMATIONS = '1' }
-if ($ExerciseExplodedPreview) { $env:PREPOMAX_VTKJS_SMOKE_EXPLODED_PREVIEW = '1' }
-if ($ExerciseSectionView) { $env:PREPOMAX_VTKJS_SMOKE_SECTION_VIEW = '1' }
-if ($ExerciseSphereSymbol) { $env:PREPOMAX_VTKJS_SMOKE_SPHERE_SYMBOL = '1' }
-if ($ExerciseCoordinateOverlay) { $env:PREPOMAX_VTKJS_SMOKE_COORDINATE_OVERLAY = '1' }
-if ($ExerciseDirectionalGlyph) { $env:PREPOMAX_VTKJS_SMOKE_DIRECTIONAL_GLYPH = '1' }
-if ($ExerciseGeneralConeGlyph) { $env:PREPOMAX_VTKJS_SMOKE_GENERAL_CONE_GLYPH = '1' }
-if ($ExerciseRotationalGlyph) { $env:PREPOMAX_VTKJS_SMOKE_ROTATIONAL_GLYPH = '1' }
-if ($ExerciseArrowGlyph) { $env:PREPOMAX_VTKJS_SMOKE_ARROW_GLYPH = '1' }
-if ($ExerciseDoubleArrowGlyph) { $env:PREPOMAX_VTKJS_SMOKE_DOUBLE_ARROW_GLYPH = '1' }
-if ($ExerciseSpringGlyph) { $env:PREPOMAX_VTKJS_SMOKE_SPRING_GLYPH = '1' }
-if ($ExerciseThermalGlyph) { $env:PREPOMAX_VTKJS_SMOKE_THERMAL_GLYPH = '1' }
-if ($ExerciseFluxGlyph) { $env:PREPOMAX_VTKJS_SMOKE_FLUX_GLYPH = '1' }
-if ($ExerciseViewportAppearance) { $env:PREPOMAX_VTKJS_SMOKE_VIEWPORT_APPEARANCE = '1' }
-if ($ExerciseOrientationMarker) { $env:PREPOMAX_VTKJS_SMOKE_ORIENTATION_MARKER = '1' }
-if ($ExerciseScaleWidget) { $env:PREPOMAX_VTKJS_SMOKE_SCALE_WIDGET = '1' }
-if ($ExerciseScalarLegend) { $env:PREPOMAX_VTKJS_SMOKE_SCALAR_LEGEND = '1' }
-if ($ExerciseColorBar) { $env:PREPOMAX_VTKJS_SMOKE_COLOR_BAR = '1' }
-if ($ExerciseStatusBlock) { $env:PREPOMAX_VTKJS_SMOKE_STATUS_BLOCK = '1' }
-if ($ExerciseGraphicsInteraction) { $env:PREPOMAX_VTKJS_SMOKE_GRAPHICS_INTERACTION = '1' }
-if ($ExerciseActorPresentation) { $env:PREPOMAX_VTKJS_SMOKE_ACTOR_PRESENTATION = '1' }
-if ($ExerciseActorHighlight) { $env:PREPOMAX_VTKJS_SMOKE_ACTOR_HIGHLIGHT = '1' }
+if ($ExerciseAnnotation) { $env:MUSTELEM_VTKJS_SMOKE_ANNOTATION = '1' }
+if ($ExerciseExtrema) { $env:MUSTELEM_VTKJS_SMOKE_EXTREMA = '1' }
+if ($ExerciseAnnotationInteraction) { $env:MUSTELEM_VTKJS_SMOKE_ANNOTATION_INTERACTION = '1' }
+if ($ExerciseAnnotationSettings) { $env:MUSTELEM_VTKJS_SMOKE_ANNOTATION_SETTINGS = '1' }
+if ($ExerciseLargeSelection) { $env:MUSTELEM_VTKJS_SMOKE_LARGE_SELECTION = '1' }
+if ($ExerciseCameraState) { $env:MUSTELEM_VTKJS_SMOKE_CAMERA = '1' }
+if ($ExerciseBoxZoom) { $env:MUSTELEM_VTKJS_SMOKE_BOX_ZOOM = '1' }
+if ($ExerciseVisibilityCamera) { $env:MUSTELEM_VTKJS_SMOKE_VISIBILITY_CAMERA = '1' }
+if ($ExerciseTransformations) { $env:MUSTELEM_VTKJS_SMOKE_TRANSFORMATIONS = '1' }
+if ($ExerciseExplodedPreview) { $env:MUSTELEM_VTKJS_SMOKE_EXPLODED_PREVIEW = '1' }
+if ($ExerciseSectionView) { $env:MUSTELEM_VTKJS_SMOKE_SECTION_VIEW = '1' }
+if ($ExerciseSphereSymbol) { $env:MUSTELEM_VTKJS_SMOKE_SPHERE_SYMBOL = '1' }
+if ($ExerciseCoordinateOverlay) { $env:MUSTELEM_VTKJS_SMOKE_COORDINATE_OVERLAY = '1' }
+if ($ExerciseDirectionalGlyph) { $env:MUSTELEM_VTKJS_SMOKE_DIRECTIONAL_GLYPH = '1' }
+if ($ExerciseGeneralConeGlyph) { $env:MUSTELEM_VTKJS_SMOKE_GENERAL_CONE_GLYPH = '1' }
+if ($ExerciseRotationalGlyph) { $env:MUSTELEM_VTKJS_SMOKE_ROTATIONAL_GLYPH = '1' }
+if ($ExerciseArrowGlyph) { $env:MUSTELEM_VTKJS_SMOKE_ARROW_GLYPH = '1' }
+if ($ExerciseDoubleArrowGlyph) { $env:MUSTELEM_VTKJS_SMOKE_DOUBLE_ARROW_GLYPH = '1' }
+if ($ExerciseSpringGlyph) { $env:MUSTELEM_VTKJS_SMOKE_SPRING_GLYPH = '1' }
+if ($ExerciseThermalGlyph) { $env:MUSTELEM_VTKJS_SMOKE_THERMAL_GLYPH = '1' }
+if ($ExerciseFluxGlyph) { $env:MUSTELEM_VTKJS_SMOKE_FLUX_GLYPH = '1' }
+if ($ExerciseViewportAppearance) { $env:MUSTELEM_VTKJS_SMOKE_VIEWPORT_APPEARANCE = '1' }
+if ($ExerciseOrientationMarker) { $env:MUSTELEM_VTKJS_SMOKE_ORIENTATION_MARKER = '1' }
+if ($ExerciseScaleWidget) { $env:MUSTELEM_VTKJS_SMOKE_SCALE_WIDGET = '1' }
+if ($ExerciseScalarLegend) { $env:MUSTELEM_VTKJS_SMOKE_SCALAR_LEGEND = '1' }
+if ($ExerciseColorBar) { $env:MUSTELEM_VTKJS_SMOKE_COLOR_BAR = '1' }
+if ($ExerciseStatusBlock) { $env:MUSTELEM_VTKJS_SMOKE_STATUS_BLOCK = '1' }
+if ($ExerciseGraphicsInteraction) { $env:MUSTELEM_VTKJS_SMOKE_GRAPHICS_INTERACTION = '1' }
+if ($ExerciseActorPresentation) { $env:MUSTELEM_VTKJS_SMOKE_ACTOR_PRESENTATION = '1' }
+if ($ExerciseActorHighlight) { $env:MUSTELEM_VTKJS_SMOKE_ACTOR_HIGHLIGHT = '1' }
 if ($ExerciseSceneClear) {
-    $env:PREPOMAX_VTKJS_SMOKE_SCENE_CLEAR = '1'
-    $env:PREPOMAX_VTKJS_SMOKE_SCENE_CLEAR_TRIGGER = $sceneClearTrigger
+    $env:MUSTELEM_VTKJS_SMOKE_SCENE_CLEAR = '1'
+    $env:MUSTELEM_VTKJS_SMOKE_SCENE_CLEAR_TRIGGER = $sceneClearTrigger
 }
-if ($ExerciseThreeMfExportInput) { $env:PREPOMAX_VTKJS_SMOKE_3MF_EXPORT_INPUT = '1' }
-if ($ExerciseStaticScalarConstruction) { $env:PREPOMAX_VTKJS_SMOKE_STATIC_SCALAR_CONSTRUCTION = '1' }
-if ($ExerciseSelectionSurfaceConstruction) { $env:PREPOMAX_VTKJS_SMOKE_SELECTION_SURFACE = '1' }
-if ($ExerciseSelectionPrimitiveConstruction) { $env:PREPOMAX_VTKJS_SMOKE_SELECTION_PRIMITIVES = '1' }
-if ($ExerciseAuxiliaryConstruction) { $env:PREPOMAX_VTKJS_SMOKE_AUXILIARY_CONSTRUCTION = '1' }
-if ($ExerciseGenericConstruction) { $env:PREPOMAX_VTKJS_SMOKE_GENERIC_CONSTRUCTION = '1' }
-if ($ExerciseCellClassification) { $env:PREPOMAX_VTKJS_SMOKE_CELL_CLASSIFICATION = '1' }
-if ($SelectionCapacityIds -gt 0) { $env:PREPOMAX_VTKJS_SMOKE_SELECTION_CAPACITY = $SelectionCapacityIds.ToString() }
+if ($ExerciseThreeMfExportInput) { $env:MUSTELEM_VTKJS_SMOKE_3MF_EXPORT_INPUT = '1' }
+if ($ExerciseStaticScalarConstruction) { $env:MUSTELEM_VTKJS_SMOKE_STATIC_SCALAR_CONSTRUCTION = '1' }
+if ($ExerciseSelectionSurfaceConstruction) { $env:MUSTELEM_VTKJS_SMOKE_SELECTION_SURFACE = '1' }
+if ($ExerciseSelectionPrimitiveConstruction) { $env:MUSTELEM_VTKJS_SMOKE_SELECTION_PRIMITIVES = '1' }
+if ($ExerciseAuxiliaryConstruction) { $env:MUSTELEM_VTKJS_SMOKE_AUXILIARY_CONSTRUCTION = '1' }
+if ($ExerciseGenericConstruction) { $env:MUSTELEM_VTKJS_SMOKE_GENERIC_CONSTRUCTION = '1' }
+if ($ExerciseCellClassification) { $env:MUSTELEM_VTKJS_SMOKE_CELL_CLASSIFICATION = '1' }
+if ($SelectionCapacityIds -gt 0) { $env:MUSTELEM_VTKJS_SMOKE_SELECTION_CAPACITY = $SelectionCapacityIds.ToString() }
 if ($ExerciseAnimation) {
-    $env:PREPOMAX_VTKJS_SMOKE_ANIMATION = '1'
-    $env:PREPOMAX_VTKJS_SMOKE_ANIMATION_MODE = $AnimationMode
-    $env:PREPOMAX_VTKJS_SMOKE_ANIMATION_TRIGGER = $animationTrigger
-    $env:PREPOMAX_VTKJS_SMOKE_ANIMATION_FRAME_TRIGGER = $animationFrameTrigger
-    if ($MeasureAnimationCadence) { $env:PREPOMAX_VTKJS_SMOKE_ANIMATION_SEQUENCE = '1' }
-    if ($ExerciseFollowerRedraw) { $env:PREPOMAX_VTKJS_SMOKE_FOLLOWER_REDRAW = '1' }
-    if ($ExerciseAnimationPngCapture) { $env:PREPOMAX_VTKJS_SMOKE_ANIMATION_PNG_CAPTURE = '1' }
-    if ($ExerciseAnimationAviCapture) { $env:PREPOMAX_VTKJS_SMOKE_ANIMATION_AVI_CAPTURE = '1' }
+    $env:MUSTELEM_VTKJS_SMOKE_ANIMATION = '1'
+    $env:MUSTELEM_VTKJS_SMOKE_ANIMATION_MODE = $AnimationMode
+    $env:MUSTELEM_VTKJS_SMOKE_ANIMATION_TRIGGER = $animationTrigger
+    $env:MUSTELEM_VTKJS_SMOKE_ANIMATION_FRAME_TRIGGER = $animationFrameTrigger
+    if ($MeasureAnimationCadence) { $env:MUSTELEM_VTKJS_SMOKE_ANIMATION_SEQUENCE = '1' }
+    if ($ExerciseFollowerRedraw) { $env:MUSTELEM_VTKJS_SMOKE_FOLLOWER_REDRAW = '1' }
+    if ($ExerciseAnimationPngCapture) { $env:MUSTELEM_VTKJS_SMOKE_ANIMATION_PNG_CAPTURE = '1' }
+    if ($ExerciseAnimationAviCapture) { $env:MUSTELEM_VTKJS_SMOKE_ANIMATION_AVI_CAPTURE = '1' }
 }
 elseif ($MeasureAnimationCadence) { throw 'MeasureAnimationCadence requires ExerciseAnimation.' }
 $prePoMaxProcess = $null
@@ -324,7 +324,7 @@ function Invoke-PrepareInputDeckPrompt([int]$ProcessId, [bool]$AllowRecovery, [b
     foreach ($window in $windows) {
         $recoveryCondition = New-Object Windows.Automation.PropertyCondition(
             [Windows.Automation.AutomationElement]::NameProperty,
-            'A recovery file from a previous PrePoMax session exists. Would you like to try to recover it?')
+            'A recovery file from a previous Mustelem session exists. Would you like to try to recover it?')
         if ($AllowRecovery -and
             $null -ne $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $recoveryCondition)) {
             $cancelCondition = New-Object Windows.Automation.PropertyCondition(
@@ -398,7 +398,7 @@ try {
 
     for ($attempt = 0; $attempt -lt 100 -and $null -eq $rendererProcessId; $attempt++) {
         $child = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($prePoMaxProcess.Id)" |
-            Where-Object { $_.Name -eq 'dotnet.exe' -and $_.CommandLine -match 'PrePoMax.Render.Server.dll' } |
+            Where-Object { $_.Name -eq 'dotnet.exe' -and $_.CommandLine -match 'Mustelem.Render.Server.dll' } |
             Select-Object -First 1
         if ($null -ne $child) { $rendererProcessId = [int]$child.ProcessId }
         else { Start-Sleep -Milliseconds 100 }
@@ -427,8 +427,8 @@ try {
         if ($null -eq $listeningPort) { throw 'The renderer child loopback port was not discovered.' }
         $baseUrl = "http://127.0.0.1:$listeningPort"
         $session = Invoke-RestMethod -Method Post "$baseUrl/api/v1/sessions" `
-            -Headers @{ 'X-PrePoMax-Host-Token' = $smokeHostToken }
-        $headers = @{ 'X-PrePoMax-Session' = $session.accessToken }
+            -Headers @{ 'X-Mustelem-Host-Token' = $smokeHostToken }
+        $headers = @{ 'X-Mustelem-Session' = $session.accessToken }
         $isInputDeck = [string]::Equals(
             [System.IO.Path]::GetExtension($resolvedModel.Path), '.inp', [System.StringComparison]::OrdinalIgnoreCase)
         $recoveryPromptHandled = $false
@@ -450,7 +450,7 @@ try {
                     $candidate = Invoke-RestMethod "$baseUrl/api/v1/scenes/$($scenes[0].sceneId)/manifest" -Headers $headers
                     $inputDeckReady = -not $isInputDeck -or ($unitPromptHandled -and
                         (Test-Path $traceFile) -and (Select-String -Path $traceFile -Pattern 'camera view=' -Quiet))
-                    if ($inputDeckReady -and $candidate.name -eq 'PrePoMax current surface snapshot' -and
+                    if ($inputDeckReady -and $candidate.name -eq 'Mustelem current surface snapshot' -and
                         $candidate.actors.Count -gt 0) {
                         $uploadedScene = $candidate
                     }
@@ -469,14 +469,14 @@ try {
                 if ($important.Count -gt 0) { ($important | Select-Object -Last 20) -join ' | ' }
                 else { (Get-Content $traceFile -Tail 12) -join ' | ' }
             } else { '<none>' }
-            throw "PrePoMax did not publish a non-empty real surface snapshot. Last scene: $lastScene. UI: $windowDiagnostic Capture: $captureDiagnostic"
+            throw "Mustelem did not publish a non-empty real surface snapshot. Last scene: $lastScene. UI: $windowDiagnostic Capture: $captureDiagnostic"
         }
         if ($ExpectFiniteScalars -and
             $uploadedScene.field.validRange[0] -eq 0 -and $uploadedScene.field.validRange[1] -eq 1) {
             throw 'The uploaded result scene did not expose a non-default finite scalar range.'
         }
-        if ($ExpectFiniteScalars -and $uploadedScene.field.name -eq 'PrePoMax values') {
-            throw 'The uploaded result scene did not expose real PrePoMax field metadata.'
+        if ($ExpectFiniteScalars -and $uploadedScene.field.name -eq 'Mustelem values') {
+            throw 'The uploaded result scene did not expose real Mustelem field metadata.'
         }
         if ($ExerciseSceneClear) {
             New-Item -ItemType File -Path $sceneClearTrigger -Force | Out-Null
@@ -510,7 +510,7 @@ try {
             }
             if ($null -eq $animationBaseline) {
                 $animationDiagnostic = if (Test-Path $traceFile) { (Get-Content $traceFile -Tail 35) -join ' | ' } else { '<none>' }
-                throw "PrePoMax did not publish animation frame 0 before the delta. Trace: $animationDiagnostic"
+                throw "Mustelem did not publish animation frame 0 before the delta. Trace: $animationDiagnostic"
             }
             $animationConstructionBrowserOnly =
                 (Select-String -Path $traceFile -Pattern 'compatibility bypass capability=result-animation operation=construction-browser-only' -Quiet) -and
@@ -625,7 +625,7 @@ try {
                 $frameTimer.Stop()
                 if (-not $frameAccepted) {
                     $animationDiagnostic = if (Test-Path $traceFile) { (Get-Content $traceFile -Tail 35) -join ' | ' } else { '<none>' }
-                    throw "PrePoMax did not publish $AnimationMode frame $targetFrame with the required invariants " +
+                    throw "Mustelem did not publish $AnimationMode frame $targetFrame with the required invariants " +
                         "(sameScene=$animationSameScene revisionAdvanced=$animationRevisionAdvanced " +
                         "positionsChanged=$animationPositionsChanged topologyStable=$animationTopologyStable). " +
                         "Trace: $animationDiagnostic"
@@ -688,7 +688,7 @@ try {
                 if ($null -eq $captureLine -or $captureLine.Line -notmatch 'captureMs=([0-9]+(?:\.[0-9]+)?)' -or
                     $null -eq $activationLine -or $activationLine.Line -notmatch
                     'legacyMs=([0-9]+(?:\.[0-9]+)?) mirrorMs=([0-9]+(?:\.[0-9]+)?) totalMs=([0-9]+(?:\.[0-9]+)?)') {
-                    throw "PrePoMax did not report capture timing for frame $targetFrame."
+                    throw "Mustelem did not report capture timing for frame $targetFrame."
                 }
                 $captureFrameSamples.Add([pscustomobject]@{
                     Frame = $targetFrame
@@ -751,7 +751,7 @@ try {
             }
             if ($null -eq $switchedScene) {
                 $switchDiagnostic = if (Test-Path $traceFile) { (Get-Content $traceFile -Tail 20) -join ' | ' } else { '<none>' }
-                throw "PrePoMax did not switch to result field '$SwitchField'. Last field='$($candidate.field.name)/$($candidate.field.component)'. Trace: $switchDiagnostic"
+                throw "Mustelem did not switch to result field '$SwitchField'. Last field='$($candidate.field.name)/$($candidate.field.component)'. Trace: $switchDiagnostic"
             }
             $switchedTopologyIds = @($switchedScene.actors.chunks | ForEach-Object {
                 $_.resources.positions.resourceId
@@ -791,7 +791,7 @@ try {
             }
             if (-not $validatedPickApplied) {
                 $pickDiagnostic = if (Test-Path $traceFile) { (Get-Content $traceFile -Tail 25) -join ' | ' } else { '<none>' }
-                throw "The browser pick was not applied to the PrePoMax $PickItem selection. Trace: $pickDiagnostic"
+                throw "The browser pick was not applied to the Mustelem $PickItem selection. Trace: $pickDiagnostic"
             }
             if ($selectionLine.Line -match 'ids=([0-9,-]+)') { $selectedIds = $Matches[1] }
             if ($PickItem -eq 'Geometry') {
@@ -807,7 +807,7 @@ try {
             }
             if (-not $selectionOverlayVisible) {
                 $overlayDiagnostic = if (Test-Path $traceFile) { (Get-Content $traceFile -Tail 25) -join ' | ' } else { '<none>' }
-                throw "The PrePoMax selection did not produce a visible renderer overlay. Trace: $overlayDiagnostic"
+                throw "The Mustelem selection did not produce a visible renderer overlay. Trace: $overlayDiagnostic"
             }
         }
         if ($ExerciseAnnotation) {
@@ -818,7 +818,7 @@ try {
             }
             if (-not $annotationVisible) {
                 $annotationDiagnostic = if (Test-Path $traceFile) { (Get-Content $traceFile -Tail 25) -join ' | ' } else { '<none>' }
-                throw "The PrePoMax annotation did not produce a visible renderer callout. Trace: $annotationDiagnostic"
+                throw "The Mustelem annotation did not produce a visible renderer callout. Trace: $annotationDiagnostic"
             }
         }
         if ($ExerciseExtrema) {
@@ -829,7 +829,7 @@ try {
             }
             if (-not $extremaVisible) {
                 $extremaDiagnostic = if (Test-Path $traceFile) { (Get-Content $traceFile -Tail 30) -join ' | ' } else { '<none>' }
-                throw "The PrePoMax result extrema did not produce visible Min/Max renderer callouts. Trace: $extremaDiagnostic"
+                throw "The Mustelem result extrema did not produce visible Min/Max renderer callouts. Trace: $extremaDiagnostic"
             }
         }
         if ($ExerciseAnnotationInteraction) {
@@ -848,7 +848,7 @@ try {
             }
             if (-not $annotationInteractionApplied) {
                 $interactionDiagnostic = if (Test-Path $traceFile) { (Get-Content $traceFile -Tail 35) -join ' | ' } else { '<none>' }
-                throw "The browser annotation move/edit/reset/delete workflow was not applied and echoed by PrePoMax. Trace: $interactionDiagnostic"
+                throw "The browser annotation move/edit/reset/delete workflow was not applied and echoed by Mustelem. Trace: $interactionDiagnostic"
             }
         }
         if ($ExerciseAnnotationSettings) {
@@ -883,7 +883,7 @@ try {
             $minimumExpectedCount = if ($SelectionCapacityIds -gt 0) { $SelectionCapacityIds } else { 100001 }
             if ($largeSelectionCount -lt $minimumExpectedCount -or -not $sharedPublished) {
                 $largeDiagnostic = if (Test-Path $traceFile) { (Get-Content $traceFile -Tail 35) -join ' | ' } else { '<none>' }
-                throw "The large PrePoMax selection did not cross the shared-buffer path and render visibly. Trace: $largeDiagnostic"
+                throw "The large Mustelem selection did not cross the shared-buffer path and render visibly. Trace: $largeDiagnostic"
             }
         }
         $requiresInitialCameraForward = -not [string]::Equals(
@@ -896,7 +896,7 @@ try {
         }
         if ($requiresInitialCameraForward -and -not $cameraForwarded) {
             $cameraDiagnostic = if (Test-Path $traceFile) { (Get-Content $traceFile -Tail 35) -join ' | ' } else { '<none>' }
-            throw "PrePoMax did not forward its initial camera view to the renderer host. Trace: $cameraDiagnostic"
+            throw "Mustelem did not forward its initial camera view to the renderer host. Trace: $cameraDiagnostic"
         }
         if ($ExerciseCameraState) {
             for ($attempt = 0; $attempt -lt 80 -and -not $cameraStateRetained; $attempt++) {
@@ -1595,7 +1595,7 @@ try {
     }
     if (-not $prePoMaxProcess.HasExited) {
         $prePoMaxProcess.Refresh()
-        throw "PrePoMax did not close after WM_CLOSE. Window='$($prePoMaxProcess.MainWindowTitle)', handle=$($prePoMaxProcess.MainWindowHandle)."
+        throw "Mustelem did not close after WM_CLOSE. Window='$($prePoMaxProcess.MainWindowTitle)', handle=$($prePoMaxProcess.MainWindowHandle)."
     }
 
     $rendererExited = $false
@@ -1721,59 +1721,59 @@ finally {
         $prePoMaxProcess.WaitForExit(2000) | Out-Null
     }
     Remove-Item -LiteralPath $traceFile -Force -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_RENDER_TRACE_FILE -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_HOST_TOKEN_OVERRIDE -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_FIELD -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_FIELD_TRIGGER -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_PICK_TRIGGER -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_PICK_ITEM -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ANNOTATION -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_EXTREMA -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ANNOTATION_INTERACTION -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ANNOTATION_SETTINGS -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_LARGE_SELECTION -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_CAMERA -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_BOX_ZOOM -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_VISIBILITY_CAMERA -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_TRANSFORMATIONS -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_EXPLODED_PREVIEW -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_SECTION_VIEW -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_SPHERE_SYMBOL -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_COORDINATE_OVERLAY -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_DIRECTIONAL_GLYPH -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_GENERAL_CONE_GLYPH -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ROTATIONAL_GLYPH -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ARROW_GLYPH -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_DOUBLE_ARROW_GLYPH -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_SPRING_GLYPH -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_THERMAL_GLYPH -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_FLUX_GLYPH -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_VIEWPORT_APPEARANCE -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ORIENTATION_MARKER -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_SCALE_WIDGET -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_SCALAR_LEGEND -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_COLOR_BAR -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_STATUS_BLOCK -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_GRAPHICS_INTERACTION -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ACTOR_PRESENTATION -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_SCENE_CLEAR -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_SCENE_CLEAR_TRIGGER -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_3MF_EXPORT_INPUT -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_STATIC_SCALAR_CONSTRUCTION -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_SELECTION_SURFACE -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_SELECTION_PRIMITIVES -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_AUXILIARY_CONSTRUCTION -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_GENERIC_CONSTRUCTION -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_CELL_CLASSIFICATION -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_SELECTION_CAPACITY -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ANIMATION -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ANIMATION_MODE -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ANIMATION_SEQUENCE -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_FOLLOWER_REDRAW -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ANIMATION_PNG_CAPTURE -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ANIMATION_AVI_CAPTURE -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ANIMATION_TRIGGER -ErrorAction SilentlyContinue
-    Remove-Item Env:PREPOMAX_VTKJS_SMOKE_ANIMATION_FRAME_TRIGGER -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_RENDER_TRACE_FILE -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_HOST_TOKEN_OVERRIDE -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_FIELD -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_FIELD_TRIGGER -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_PICK_TRIGGER -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_PICK_ITEM -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ANNOTATION -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_EXTREMA -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ANNOTATION_INTERACTION -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ANNOTATION_SETTINGS -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_LARGE_SELECTION -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_CAMERA -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_BOX_ZOOM -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_VISIBILITY_CAMERA -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_TRANSFORMATIONS -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_EXPLODED_PREVIEW -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_SECTION_VIEW -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_SPHERE_SYMBOL -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_COORDINATE_OVERLAY -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_DIRECTIONAL_GLYPH -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_GENERAL_CONE_GLYPH -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ROTATIONAL_GLYPH -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ARROW_GLYPH -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_DOUBLE_ARROW_GLYPH -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_SPRING_GLYPH -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_THERMAL_GLYPH -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_FLUX_GLYPH -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_VIEWPORT_APPEARANCE -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ORIENTATION_MARKER -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_SCALE_WIDGET -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_SCALAR_LEGEND -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_COLOR_BAR -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_STATUS_BLOCK -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_GRAPHICS_INTERACTION -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ACTOR_PRESENTATION -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_SCENE_CLEAR -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_SCENE_CLEAR_TRIGGER -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_3MF_EXPORT_INPUT -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_STATIC_SCALAR_CONSTRUCTION -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_SELECTION_SURFACE -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_SELECTION_PRIMITIVES -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_AUXILIARY_CONSTRUCTION -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_GENERIC_CONSTRUCTION -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_CELL_CLASSIFICATION -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_SELECTION_CAPACITY -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ANIMATION -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ANIMATION_MODE -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ANIMATION_SEQUENCE -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_FOLLOWER_REDRAW -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ANIMATION_PNG_CAPTURE -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ANIMATION_AVI_CAPTURE -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ANIMATION_TRIGGER -ErrorAction SilentlyContinue
+    Remove-Item Env:MUSTELEM_VTKJS_SMOKE_ANIMATION_FRAME_TRIGGER -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $fieldSwitchTrigger -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $pickTrigger -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $animationTrigger -Force -ErrorAction SilentlyContinue

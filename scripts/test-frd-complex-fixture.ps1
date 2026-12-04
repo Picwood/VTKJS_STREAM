@@ -37,7 +37,7 @@ function Assert-Near([double]$Actual, [double]$Expected, [double]$Tolerance, [st
 }
 
 try {
-    # PrePoMax establishes invariant numeric parsing during application startup.
+    # Mustelem establishes invariant numeric parsing during application startup.
     # Reproduce that host contract when invoking the reader directly from PowerShell.
     [Globalization.CultureInfo]::CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
     [Globalization.CultureInfo]::CurrentUICulture = [Globalization.CultureInfo]::InvariantCulture

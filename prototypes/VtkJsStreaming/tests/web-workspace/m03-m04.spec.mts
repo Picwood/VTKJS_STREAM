@@ -105,7 +105,7 @@ async function getDiagnostics(page: import('@playwright/test').Page): Promise<Wo
 }
 
 test('M03/M04: filled-face surface selection, camera/nav/context-menu, tree visibility, append, CS, transform, quality & delete undo/redo', async ({ page }) => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prepomax-pw-m03-m04-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mustelem-pw-m03-m04-'));
   const baseInp = path.join(tmpDir, 'two-hex.inp');
   const appendInp = path.join(tmpDir, 'append-cube.inp');
   const invertedInp = path.join(tmpDir, 'inverted-pair.inp');
@@ -150,7 +150,7 @@ test('M03/M04: filled-face surface selection, camera/nav/context-menu, tree visi
     await snap('m03-selected-surface-filled-editor.png');
     await page.locator('#editor-close').click();
 
-    // 3. M03-T03: Camera presets (all 7 views), Ortho <-> Persp toggle, Box Zoom, PrePoMax navigation & right-click menu.
+    // 3. M03-T03: Camera presets (all 7 views), Ortho <-> Persp toggle, Box Zoom, Mustelem navigation & right-click menu.
     await page.locator('#camera').selectOption('front');
     const frontDir = (await getDiagnostics(page)).renderer!.cameraDirection;
     await page.locator('#camera').selectOption('right');
@@ -179,8 +179,8 @@ test('M03/M04: filled-face surface selection, camera/nav/context-menu, tree visi
     expect((await getDiagnostics(page)).renderer!.cameraParallelScale).toBeLessThan(scaleBeforeBox);
     await page.locator('#fit').click();
 
-    // PrePoMax navigation mode + drag outside viewport -> zero stuck drag!
-    await page.locator('#nav-mode').selectOption('prepomax');
+    // Mustelem navigation mode + drag outside viewport -> zero stuck drag!
+    await page.locator('#nav-mode').selectOption('mustelem');
     await page.mouse.move(vpBox.x + vpBox.width * 0.5, vpBox.y + vpBox.height * 0.5);
     await page.mouse.down({ button: 'middle' });
     await page.mouse.move(vpBox.x + vpBox.width + 60, vpBox.y + vpBox.height * 0.5, { steps: 4 });

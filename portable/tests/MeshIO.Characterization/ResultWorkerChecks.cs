@@ -1,10 +1,11 @@
-using PrePoMax.Application;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 internal static class ResultWorkerChecks
 {
     internal static void Run(Action<bool, string> check, string project)
     {
-        string? executable = Environment.GetEnvironmentVariable("PREPOMAX_TEST_RESULT_WORKER");
+        string? executable = MustelemEnv.Get("TEST_RESULT_WORKER");
         if (!OperatingSystem.IsLinux() || string.IsNullOrEmpty(executable)) return;
         var root = Directory.CreateTempSubdirectory("result-worker-check-");
         try

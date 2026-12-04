@@ -2,7 +2,7 @@
 """
 M13 Live End-to-End Verification (M13-T01, M13-T02, M13-T03):
   1. M13-T01 Public Python/API (`pmx`) Validation, Enum Vocabulary & Readback:
-     - Enum vocabulary catalog matches prepomax_pmx_sdk.py
+     - Enum vocabulary catalog matches mustelem_pmx_sdk.py
      - Strict keyword argument guard (unknown keyword TypeError, difflib misspelling suggestion,
        duplicate positional+keyword TypeError, preserved inspect.signature, ZERO mutation on refusal)
      - Strict typed & finite-number checks (None/1.5/non-bool/NaN/±Inf refused naming exact argument
@@ -49,7 +49,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 CUBE_INP = REPO / "portable" / "tests" / "fixtures" / "calculix" / "cube.inp"
-SDK_PATH = REPO / "portable" / "PrePoMax.Web" / "ExternalTools" / "PythonApi" / "prepomax_pmx_sdk.py"
+SDK_PATH = REPO / "portable" / "Mustelem.Web" / "ExternalTools" / "PythonApi" / "mustelem_pmx_sdk.py"
 CCX = Path("/usr/bin/ccx")
 PORT = 5251
 BASE = f"http://127.0.0.1:{PORT}"
@@ -113,22 +113,22 @@ class Client:
 
 
 def start_server(data_root: Path):
-    renderer_dll = REPO / "prototypes" / "VtkJsStreaming" / "src" / "PrePoMax.Render.Server" / "bin" / "Release" / "net8.0" / "PrePoMax.Render.Server.dll"
-    web_dll = REPO / "portable" / "PrePoMax.Web" / "bin" / "Release" / "net10.0" / "PrePoMax.Web.dll"
+    renderer_dll = REPO / "prototypes" / "VtkJsStreaming" / "src" / "Mustelem.Render.Server" / "bin" / "Release" / "net8.0" / "Mustelem.Render.Server.dll"
+    web_dll = REPO / "portable" / "Mustelem.Web" / "bin" / "Release" / "net10.0" / "Mustelem.Web.dll"
     dotnet_bin = shutil.which("dotnet") or "/usr/bin/dotnet"
     log_path = data_root / "server.log"
     env = os.environ.copy()
     env.update({
         "DOTNET_ROLL_FORWARD": "Major",
-        "PREPOMAX_WEB_PORT": str(PORT),
-        "PREPOMAX_WEB_DOTNET": dotnet_bin,
-        "PREPOMAX_WEB_RENDER_SERVER": str(renderer_dll),
-        "PREPOMAX_WEB_CLIENT_ROOT": str(REPO / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"),
-        "PREPOMAX_WEB_WORK_ROOT": str(data_root),
-        "PREPOMAX_WEB_REQUIRE_AUTH": "1",
-        "PREPOMAX_WEB_OPERATION_TIMEOUT_SECONDS": "180",
-        "PREPOMAX_WEB_CCX": str(CCX),
-        "PREPOMAX_CCX": str(CCX),
+        "MUSTELEM_WEB_PORT": str(PORT),
+        "MUSTELEM_WEB_DOTNET": dotnet_bin,
+        "MUSTELEM_WEB_RENDER_SERVER": str(renderer_dll),
+        "MUSTELEM_WEB_CLIENT_ROOT": str(REPO / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"),
+        "MUSTELEM_WEB_WORK_ROOT": str(data_root),
+        "MUSTELEM_WEB_REQUIRE_AUTH": "1",
+        "MUSTELEM_WEB_OPERATION_TIMEOUT_SECONDS": "180",
+        "MUSTELEM_WEB_CCX": str(CCX),
+        "MUSTELEM_CCX": str(CCX),
     })
     log_f = open(log_path, "ab")
     proc = subprocess.Popen([dotnet_bin, str(web_dll)], cwd=str(REPO), env=env, stdout=log_f, stderr=subprocess.STDOUT)
@@ -173,7 +173,7 @@ def main():
         print(f"  [PASS] {msg}")
         checks += 1
 
-    data_root = Path(tempfile.mkdtemp(prefix="prepomax-m13-http-"))
+    data_root = Path(tempfile.mkdtemp(prefix="mustelem-m13-http-"))
     proc = None
     try:
         proc = start_server(data_root)
@@ -200,8 +200,10 @@ def main():
         _, vocab = alice.json("GET", "/api/automation/vocabulary")
         ok(len(vocab["enumVocabulary"]) >= 20 and len(vocab["methods"]) >= 40,
            f"API catalog exposes {len(vocab['enumVocabulary'])} enums & {len(vocab['methods'])} methods")
-        _, sdk_bytes = alice.request("GET", "/api/automation/sdk/prepomax_pmx_sdk.py")
-        ok(b"class PrePoMaxClient" in sdk_bytes, "Downloadable prepomax_pmx_sdk.py served cleanly")
+        _, sdk_bytes = alice.request("GET", "/api/automation/sdk/mustelem_pmx_sdk.py")
+        ok(b"class MustelemClient" in sdk_bytes and b"PrePoMaxClient = MustelemClient" in sdk_bytes, "Downloadable mustelem_pmx_sdk.py served cleanly")
+        _, legacy_sdk_bytes = alice.request("GET", "/api/automation/sdk/prepomax_pmx_sdk.py")
+        ok(legacy_sdk_bytes == sdk_bytes, "Legacy /api/automation/sdk/prepomax_pmx_sdk.py alias serves identical SDK")
 
         # 3. M13-T01: Strict keyword-argument guard, typed/finite validation & session rules inside hosted Python!
         t01_script = """

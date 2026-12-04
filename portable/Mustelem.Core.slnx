@@ -1,0 +1,14 @@
+<Solution>
+  <Project Path="STL/STL.csproj" />
+  <Project Path="CaeGlobals/CaeGlobals.csproj" />
+  <Project Path="CaeMesh/CaeMesh.csproj" />
+  <Project Path="CaeModel/CaeModel.csproj" />
+  <Project Path="CaeJob/CaeJob.csproj" />
+  <Project Path="CaeResults/CaeResults.csproj" />
+  <Project Path="Mustelem.Persistence/Mustelem.Persistence.csproj" />
+  <Project Path="Mustelem.Cli/Mustelem.Cli.csproj" />
+  <Project Path="Mustelem.Application/Mustelem.Application.csproj" />
+  <Project Path="Mustelem.Web/Mustelem.Web.csproj" />
+  <Project Path="Mustelem.ViewerHost/Mustelem.ViewerHost.csproj" />
+  <Project Path="Mustelem.PmxInspect/Mustelem.PmxInspect.csproj" />
+</Solution>

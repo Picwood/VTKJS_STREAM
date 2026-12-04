@@ -62,7 +62,7 @@ def list_renderer_pids_for_parent(parent_pid):
             fields = stat_text[rparen + 2:].split()
             ppid = int(fields[1])
             cmdline = (entry / "cmdline").read_bytes().decode("utf-8", errors="ignore")
-            if ppid == parent_pid and "PrePoMax.Render.Server" in cmdline:
+            if ppid == parent_pid and "Mustelem.Render.Server" in cmdline:
                 pids.append(int(entry.name))
         except OSError:
             continue
@@ -73,7 +73,7 @@ def find_web_server_pid(launcher_pid):
     proc = Path("/proc")
     if not proc.exists():
         return launcher_pid
-    # start-web-workspace.sh uses exec dotnet PrePoMax.Web.dll, so launcher_pid IS the dotnet process.
+    # start-web-workspace.sh uses exec dotnet Mustelem.Web.dll, so launcher_pid IS the dotnet process.
     return launcher_pid
 
 
@@ -91,7 +91,7 @@ class Client:
             cloned.set_cookie(cookie)
         return cloned
 
-    def cookie_value(self, name="PrePoMax.Workspace"):
+    def cookie_value(self, name="Mustelem.Workspace"):
         for cookie in self.jar:
             if cookie.name == name:
                 return cookie.value
@@ -135,7 +135,7 @@ class ServerHandle:
         self.process = None
 
     def start(self):
-        env = dict(os.environ, PREPOMAX_WEB_PORT=str(self.port), PREPOMAX_WEB_WORK_ROOT=str(self.work_root))
+        env = dict(os.environ, MUSTELEM_WEB_PORT=str(self.port), MUSTELEM_WEB_WORK_ROOT=str(self.work_root))
         env.update({k: str(v) for k, v in self.extra_env.items()})
         self.process = subprocess.Popen(
             ["bash", "scripts/start-web-workspace.sh"],
@@ -184,7 +184,7 @@ def test_m02_t01_durable_restart_and_recovery():
     """M02-T01: Two saved projects with revisions + source/result artifacts, interrupted publication, restart/crash recovery and GC."""
     with tempfile.TemporaryDirectory(prefix="m02-t01-") as work_root:
         port = free_port()
-        env = {"PREPOMAX_WEB_REQUIRE_AUTH": "1", "PREPOMAX_WEB_ISOLATE_RESULT_CACHE": "1"}
+        env = {"MUSTELEM_WEB_REQUIRE_AUTH": "1", "MUSTELEM_WEB_ISOLATE_RESULT_CACHE": "1"}
         server = ServerHandle(port, work_root, env)
         try:
             server.start()
@@ -347,7 +347,7 @@ def test_m02_t02_ownership_and_access_boundaries():
     """M02-T02: Two authenticated owners, two projects per owner, anonymous/revoked/expired sessions, CSRF/Origin/Host, no path/secret leaks."""
     with tempfile.TemporaryDirectory(prefix="m02-t02-") as work_root:
         port = free_port()
-        env = {"PREPOMAX_WEB_REQUIRE_AUTH": "1", "PREPOMAX_WEB_PARITY": "1", "PREPOMAX_WEB_ISOLATE_RESULT_CACHE": "1"}
+        env = {"MUSTELEM_WEB_REQUIRE_AUTH": "1", "MUSTELEM_WEB_PARITY": "1", "MUSTELEM_WEB_ISOLATE_RESULT_CACHE": "1"}
         server = ServerHandle(port, work_root, env)
         try:
             server.start()
@@ -433,7 +433,7 @@ def test_m02_t02_ownership_and_access_boundaries():
 
             # Verify zero secret/path leakage across every observed HTTP body.
             alice_token = alice.cookie_value()
-            forbidden_markers = [work_root, "/home/", "PREPOMAX_RENDER_HOST_TOKEN", "PrePoMax.Render.Server", "blobs/"]
+            forbidden_markers = [work_root, "/home/", "MUSTELEM_RENDER_HOST_TOKEN", "Mustelem.Render.Server", "blobs/"]
             if alice_token:
                 forbidden_markers.append(alice_token)
             for client in (alice, bob, anon):
@@ -446,7 +446,7 @@ def test_m02_t02_ownership_and_access_boundaries():
     # Expired session boundary with short 2-second TTL.
     with tempfile.TemporaryDirectory(prefix="m02-t02-ttl-") as ttl_root:
         port = free_port()
-        server = ServerHandle(port, ttl_root, {"PREPOMAX_WEB_REQUIRE_AUTH": "1", "PREPOMAX_WEB_SESSION_TTL_SECONDS": "2"})
+        server = ServerHandle(port, ttl_root, {"MUSTELEM_WEB_REQUIRE_AUTH": "1", "MUSTELEM_WEB_SESSION_TTL_SECONDS": "2"})
         try:
             server.start()
             user = Client(server.base)
@@ -468,15 +468,15 @@ def test_m02_t03_admission_cancellation_and_cleanup():
         port = free_port()
         env = {
             "XDG_CACHE_HOME": xdg_cache,
-            "PREPOMAX_WEB_REQUIRE_AUTH": "1",
-            "PREPOMAX_WEB_ISOLATE_RESULT_CACHE": "1",
-            "PREPOMAX_WEB_MAX_WORKSPACES": "2",
-            "PREPOMAX_WEB_MAX_PROJECTS_PER_OWNER": "2",
-            "PREPOMAX_WEB_MAX_RENDERERS": "1",
-            "PREPOMAX_WEB_HISTORY_LIMIT": "2",
-            "PREPOMAX_WEB_MAX_UPLOAD_BYTES": "16384",
-            "PREPOMAX_WEB_MAX_EXPANDED_BYTES": "32768",
-            "PREPOMAX_WEB_MAX_OWNER_DISK_BYTES": "65536",
+            "MUSTELEM_WEB_REQUIRE_AUTH": "1",
+            "MUSTELEM_WEB_ISOLATE_RESULT_CACHE": "1",
+            "MUSTELEM_WEB_MAX_WORKSPACES": "2",
+            "MUSTELEM_WEB_MAX_PROJECTS_PER_OWNER": "2",
+            "MUSTELEM_WEB_MAX_RENDERERS": "1",
+            "MUSTELEM_WEB_HISTORY_LIMIT": "2",
+            "MUSTELEM_WEB_MAX_UPLOAD_BYTES": "16384",
+            "MUSTELEM_WEB_MAX_EXPANDED_BYTES": "32768",
+            "MUSTELEM_WEB_MAX_OWNER_DISK_BYTES": "65536",
         }
         server = ServerHandle(port, work_root, env)
         try:
@@ -526,7 +526,7 @@ def test_m02_t03_admission_cancellation_and_cleanup():
             raw.sendall(
                 f"POST /api/workspace/import HTTP/1.1\r\n"
                 f"Host: localhost:{port}\r\n"
-                f"Cookie: PrePoMax.Workspace={cookie}\r\n"
+                f"Cookie: Mustelem.Workspace={cookie}\r\n"
                 f"X-Workspace-Request: 1\r\n"
                 f"If-Match: {u1.revision}\r\n"
                 f"X-File-Extension: .inp\r\n"
@@ -554,7 +554,7 @@ def test_m02_t03_admission_cancellation_and_cleanup():
             assert json.loads(u2.request("/api/auth/me"))["usage"]["activeRenderers"] <= 1
 
             # Verify no shared global web-results cache was created for authenticated isolated owners.
-            assert not (Path(xdg_cache) / "prepomax" / "web-results").exists(), "Shared cross-project web-results cache must not be used"
+            assert not (Path(xdg_cache) / "mustelem" / "web-results").exists(), "Shared cross-project web-results cache must not be used"
 
             # 6. Per-owner disk quota (64 KiB): attaching large FRD + multiple distinct projects eventually hits 413 cleanly.
             # Generate a 14 KiB valid-header-less-than-upload-limit? Even simpler: fill with 15 KiB FRD on u1 -> check disk quota.
@@ -577,9 +577,9 @@ def test_m02_t03_admission_cancellation_and_cleanup():
     with tempfile.TemporaryDirectory(prefix="m02-t03-disk-") as disk_root:
         port = free_port()
         env = {
-            "PREPOMAX_WEB_REQUIRE_AUTH": "1",
-            "PREPOMAX_WEB_MAX_OWNER_DISK_BYTES": "12000",
-            "PREPOMAX_WEB_MAX_UPLOAD_BYTES": "65536",
+            "MUSTELEM_WEB_REQUIRE_AUTH": "1",
+            "MUSTELEM_WEB_MAX_OWNER_DISK_BYTES": "12000",
+            "MUSTELEM_WEB_MAX_UPLOAD_BYTES": "65536",
         }
         server = ServerHandle(port, disk_root, env)
         try:

@@ -1,9 +1,9 @@
 name: Portable core
 on:
   push:
-    paths: ['STL/**', 'CaeGlobals/**', 'CaeMesh/**', 'CaeModel/**', 'CaeJob/**', 'CaeResults/**', 'portable/**', 'prototypes/VtkJsStreaming/src/PrePoMax.Render.Contracts/**', 'prototypes/VtkJsStreaming/src/PrePoMax.Render.SyntheticData/**', 'prototypes/VtkJsStreaming/src/PrePoMax.Render.Server/HostSceneUploadReader.cs', 'prototypes/VtkJsStreaming/Directory.Build.props', 'scripts/test-portable.sh', '.github/workflows/portable-core.yml']
+    paths: ['STL/**', 'CaeGlobals/**', 'CaeMesh/**', 'CaeModel/**', 'CaeJob/**', 'CaeResults/**', 'portable/**', 'prototypes/VtkJsStreaming/src/Mustelem.Render.Contracts/**', 'prototypes/VtkJsStreaming/src/Mustelem.Render.SyntheticData/**', 'prototypes/VtkJsStreaming/src/Mustelem.Render.Server/HostSceneUploadReader.cs', 'prototypes/VtkJsStreaming/Directory.Build.props', 'scripts/test-portable.sh', '.github/workflows/portable-core.yml']
   pull_request:
-    paths: ['STL/**', 'CaeGlobals/**', 'CaeMesh/**', 'CaeModel/**', 'CaeJob/**', 'CaeResults/**', 'portable/**', 'prototypes/VtkJsStreaming/src/PrePoMax.Render.Contracts/**', 'prototypes/VtkJsStreaming/src/PrePoMax.Render.SyntheticData/**', 'prototypes/VtkJsStreaming/src/PrePoMax.Render.Server/HostSceneUploadReader.cs', 'prototypes/VtkJsStreaming/Directory.Build.props', 'scripts/test-portable.sh', '.github/workflows/portable-core.yml']
+    paths: ['STL/**', 'CaeGlobals/**', 'CaeMesh/**', 'CaeModel/**', 'CaeJob/**', 'CaeResults/**', 'portable/**', 'prototypes/VtkJsStreaming/src/Mustelem.Render.Contracts/**', 'prototypes/VtkJsStreaming/src/Mustelem.Render.SyntheticData/**', 'prototypes/VtkJsStreaming/src/Mustelem.Render.Server/HostSceneUploadReader.cs', 'prototypes/VtkJsStreaming/Directory.Build.props', 'scripts/test-portable.sh', '.github/workflows/portable-core.yml']
   workflow_dispatch:
 jobs:
   core:

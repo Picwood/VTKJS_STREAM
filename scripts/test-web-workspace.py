@@ -538,7 +538,7 @@ def failed_pma_imports(browser):
     ]
     with zipfile.ZipFile(archive, mode="w", compression=zipfile.ZIP_DEFLATED) as zip:
         zip.writestr("manifest.json", json.dumps({
-            "Format": "prepomax-analysis-snapshot", "Version": 3,
+            "Format": "mustelem-analysis-snapshot", "Version": 3,
             "Name": "Rejected staged project", "Payloads": payloads,
         }))
         with zip.open("analysis.inp", "w") as deck:
@@ -555,8 +555,8 @@ def main():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    work_root = tempfile.mkdtemp(prefix="prepomax-web-acceptance-")
-    env = dict(os.environ, PREPOMAX_WEB_PORT=str(port), PREPOMAX_WEB_WORK_ROOT=work_root)
+    work_root = tempfile.mkdtemp(prefix="mustelem-web-acceptance-")
+    env = dict(os.environ, MUSTELEM_WEB_PORT=str(port), MUSTELEM_WEB_WORK_ROOT=work_root)
     with tempfile.TemporaryFile() as log:
         process = subprocess.Popen(["bash", "scripts/start-web-workspace.sh"], cwd=ROOT, env=env, stdout=log, stderr=log)
         base = f"http://localhost:{port}"

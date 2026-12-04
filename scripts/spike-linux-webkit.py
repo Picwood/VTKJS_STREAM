@@ -24,11 +24,11 @@ args = parser.parse_args()
 repo = Path(__file__).resolve().parent.parent
 host = subprocess.Popen([args.dotnet, str(repo / 'portable/tests/BrowserHost.Characterization/bin/Release/net10.0/BrowserHost.Characterization.dll'),
                          args.project, args.dotnet, args.server],
-                        env={**os.environ, 'PREPOMAX_RENDER_CLIENT_ROOT': str(Path(args.client_dist).resolve())},
+                        env={**os.environ, 'MUSTELEM_RENDER_CLIENT_ROOT': str(Path(args.client_dist).resolve())},
                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
 # Pipe responses contain credentials. Never log them or write them to disk.
 result = 1
-window = Gtk.Window(title='PrePoMax — WebKitGTK spike')
+window = Gtk.Window(title='Mustelem — WebKitGTK spike')
 window.set_default_size(1200, 800)
 manager = WebKit2.UserContentManager()
 manager.add_script(WebKit2.UserScript.new('''(() => {
@@ -38,7 +38,7 @@ manager.add_script(WebKit2.UserScript.new('''(() => {
   const callbacks = [];
   window.chrome = {webview: {
     addEventListener: (type, cb) => { if (type === 'message') callbacks.push(cb); },
-    postMessage: message => { try { if (JSON.parse(message).type === 'prepomax.client.ready-v1') window.__nativeReady = true; } catch {} }
+    postMessage: message => { try { if (JSON.parse(message).type === 'mustelem.client.ready-v1') window.__nativeReady = true; } catch {} }
   }};
   window.__prepomaxDeliver = value => callbacks.forEach(cb => cb({data: value}));
   window.__nativeListenerCount = () => callbacks.length;
@@ -83,7 +83,7 @@ def bootstrap(epoch):
     try:
         with pipe_lock:
             host.stdin.write(json.dumps({'source': address, 'topLevel': True,
-                                        'message': '{"type":"prepomax.client.ready-v1"}'}) + '\n')
+                                        'message': '{"type":"mustelem.client.ready-v1"}'}) + '\n')
             host.stdin.flush()
             response = json.loads(host.stdout.readline())['bootstrap']
         if response is not None:

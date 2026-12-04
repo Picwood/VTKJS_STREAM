@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeHostColorBar } from './hostColorBar';
 
 const valid = {
-  type: 'prepomax.color-bar.updated-v1', visible: true,
+  type: 'mustelem.color-bar.updated-v1', visible: true,
   drawBackground: true, drawBorder: false,
   colors: [[1, 0, 0], [0, 0.5, 1]], labels: ['Front face', 'Back face'],
 };

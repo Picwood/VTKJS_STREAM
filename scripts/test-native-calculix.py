@@ -11,19 +11,19 @@ import tempfile
 import zipfile
 
 repo = Path(__file__).resolve().parent.parent
-builder = Path(os.environ.get("PREPOMAX_CALCULIX_BUILDER", str(Path.home() / "CalculiX-Builder")))
+builder = Path((os.environ.get("MUSTELEM_CALCULIX_BUILDER") or os.environ.get("PREPOMAX_CALCULIX_BUILDER") or str(Path.home() / "CalculiX-Builder")))
 bundled = repo / "CalculiX/ccx_2.23/src/ccx_2.23"
-default_solver = builder / "src/ccx_2.21_MT" if os.environ.get("PREPOMAX_CALCULIX_BUILDER") or not bundled.is_file() else bundled
-solver = Path(os.environ.get("PREPOMAX_CCX", str(default_solver))).resolve()
-runtime = Path(os.environ.get("PREPOMAX_CCX_LIBRARY_PATH", str(
-    Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "prepomax/ccx-runtime/usr/lib/x86_64-linux-gnu")))
+default_solver = builder / "src/ccx_2.21_MT" if (os.environ.get("MUSTELEM_CALCULIX_BUILDER") or os.environ.get("PREPOMAX_CALCULIX_BUILDER")) or not bundled.is_file() else bundled
+solver = Path((os.environ.get("MUSTELEM_CCX") or os.environ.get("PREPOMAX_CCX") or str(default_solver))).resolve()
+runtime = Path((os.environ.get("MUSTELEM_CCX_LIBRARY_PATH") or os.environ.get("PREPOMAX_CCX_LIBRARY_PATH") or str(
+    Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "mustelem/ccx-runtime/usr/lib/x86_64-linux-gnu")))
 solver_environment = os.environ.copy()
 if runtime.is_dir():
     solver_environment["LD_LIBRARY_PATH"] = str(runtime) + (os.pathsep + solver_environment["LD_LIBRARY_PATH"] if solver_environment.get("LD_LIBRARY_PATH") else "")
 if not solver.is_file() or not os.access(solver, os.X_OK):
-    raise SystemExit(f"CalculiX build pending: no executable at {solver}. Set PREPOMAX_CCX to a completed build.")
-dotnet = os.environ.get("PREPOMAX_DOTNET") or shutil.which("dotnet") or str(
-    Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "prepomax/dotnet/dotnet")
+    raise SystemExit(f"CalculiX build pending: no executable at {solver}. Set MUSTELEM_CCX to a completed build.")
+dotnet = (os.environ.get("MUSTELEM_DOTNET") or os.environ.get("PREPOMAX_DOTNET")) or shutil.which("dotnet") or str(
+    Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "mustelem/dotnet/dotnet")
 work = Path(tempfile.mkdtemp(prefix="prepomax calculix job "))
 def generate_cube(path, steps, parameters=None, mechanical=False, multipart=False):
     # Compare complete generated inputs across locales before solving the Italian one.
@@ -149,10 +149,10 @@ for input_path in [work / "cube.inp", step_work / "cube-two-step.inp"] + [
                    cwd=repo / "portable", timeout=180, check=True)
 
 # Exercise the application executable independently of the characterization runner.
-cli_project = repo / "portable/PrePoMax.Cli"
+cli_project = repo / "portable/Mustelem.Cli"
 subprocess.run([dotnet, "build", str(cli_project), "-c", "Release"],
                cwd=repo / "portable", timeout=180, check=True, stdout=subprocess.DEVNULL)
-cli = [dotnet, str(cli_project / "bin/Release/net10.0/PrePoMax.Cli.dll")]
+cli = [dotnet, str(cli_project / "bin/Release/net10.0/Mustelem.Cli.dll")]
 source = multipart_work / "multipart.inp.pma"
 before = source.read_bytes()
 inspection = subprocess.run(cli + ["inspect", str(source)], capture_output=True, text=True, check=True)

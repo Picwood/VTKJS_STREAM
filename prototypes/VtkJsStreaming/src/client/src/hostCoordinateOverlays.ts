@@ -24,7 +24,7 @@ export function normalizeHostCoordinateOverlays(value: unknown): {
   axes: readonly HostCoordinateAxis[]; captions: readonly HostCaption[];
 } {
   const message = value as Partial<HostCoordinateOverlayStateMessage> | null;
-  if (!message || message.type !== 'prepomax.coordinate-overlays.updated-v1'
+  if (!message || (message.type !== 'mustelem.coordinate-overlays.updated-v1' && message.type !== 'prepomax.coordinate-overlays.updated-v1')
     || !Array.isArray(message.axes) || message.axes.length > maximumCoordinateAxes
     || !Array.isArray(message.captions) || message.captions.length > maximumCaptions)
     throw new Error('The embedded host sent an invalid coordinate-overlay update.');

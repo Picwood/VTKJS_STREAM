@@ -1,7 +1,7 @@
 using System.Net;
 using System.IO.Compression;
 using System.Text.Json;
-using PrePoMax.Application;
+using Mustelem.Application;
 
 void Check(bool value, string message) { if (!value) throw new Exception(message); }
 using var http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
@@ -13,7 +13,7 @@ await using (var host = await RendererHost.StartAsync(args[1], args[2]))
     Check(denied.StatusCode == HttpStatusCode.Unauthorized, "Production session requires host credential");
     using var deniedUpload = await http.PostAsync(new Uri(address, "api/v1/host/scene"), null);
     Check(deniedUpload.StatusCode == HttpStatusCode.Unauthorized, "Scene upload requires host credential");
-    const string ready = "{\"type\":\"prepomax.client.ready-v1\"}";
+    const string ready = "{\"type\":\"mustelem.client.ready-v1\"}";
     string? bootstrap = null;
     Check(!host.TryBootstrapBrowser(host.BrowserAddress, true, ready, json => bootstrap = json), "No credentials before publication");
     var first = await host.PublishAsync(args[0]);
@@ -30,10 +30,10 @@ await using (var host = await RendererHost.StartAsync(args[1], args[2]))
     Check(host.TryBootstrapBrowser(host.BrowserAddress, true, ready, json => bootstrap = json) && bootstrap == firstBootstrap,
         "Repeated ready reuses session");
     using var credentials = JsonDocument.Parse(bootstrap!);
-    Check(credentials.RootElement.GetProperty("type").GetString() == "prepomax.session.bootstrap-v1", "Browser message contract");
+    Check(credentials.RootElement.GetProperty("type").GetString() == "mustelem.session.bootstrap-v1", "Browser message contract");
     using var browser = new HttpClient(new HttpClientHandler { UseProxy = false });
     using var adopt = new HttpRequestMessage(HttpMethod.Post, new Uri(address, "api/v1/sessions/adopt"));
-    adopt.Headers.Add("X-PrePoMax-Session", credentials.RootElement.GetProperty("accessToken").GetString());
+    adopt.Headers.Add("X-Mustelem-Session", credentials.RootElement.GetProperty("accessToken").GetString());
     using var adopted = await browser.SendAsync(adopt);
     adopted.EnsureSuccessStatusCode();
     using var cookieManifest = await browser.GetAsync(new Uri(address, "api/v1/scenes/" + first.SceneId + "/manifest"));
@@ -53,11 +53,11 @@ await using (var host = await RendererHost.StartAsync(args[1], args[2]))
     if (OperatingSystem.IsLinux())
     {
         string? oldCache = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
-        string testCache = Directory.CreateTempSubdirectory("prepomax-surface-check-").FullName;
+        string testCache = Directory.CreateTempSubdirectory("mustelem-surface-check-").FullName;
         try
         {
             Environment.SetEnvironmentVariable("XDG_CACHE_HOME", testCache);
-            string cacheFile = Path.Combine(testCache, "prepomax", "viewer-surface", "surface.bin");
+            string cacheFile = Path.Combine(testCache, "mustelem", "viewer-surface", "surface.bin");
             var uncached = await host.PublishAsync(args[0], prepareSurface: true);
             Check(host.LastPublication is { UsedPreparedSurface: false } && File.Exists(cacheFile), "First open prepares a local surface");
             byte[] expected = File.ReadAllBytes(cacheFile);

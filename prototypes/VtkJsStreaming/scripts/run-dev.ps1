@@ -4,7 +4,7 @@ $serverJob = Start-Job -ScriptBlock {
     param($root)
     Set-Location $root
     $env:PREPOMAX_RENDER_PORT = '5174'
-    dotnet run --project .\src\PrePoMax.Render.Server
+    dotnet run --project .\src\Mustelem.Render.Server
 } -ArgumentList $prototypeRoot
 
 try {

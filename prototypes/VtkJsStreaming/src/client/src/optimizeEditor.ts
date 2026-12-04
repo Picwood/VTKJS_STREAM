@@ -611,6 +611,7 @@ export interface OptimizeControllerCallbacks {
     deltaT: number,
     deltaTVec?: number[],
   ) => Promise<void>;
+  onPromotedToModel?: (revision: number, jobName: string, iteration: number) => Promise<void>;
   onStatus: (message: string) => void;
   onError: (message: string) => void;
 }
@@ -1031,6 +1032,46 @@ export function createOptimizeWorkspaceController(
     }
   }
 
+  async function bindActiveModel(): Promise<void> {
+    try {
+      cb.onStatus('Binding active 1. Model deck to optimizer…');
+      const res = await cb.json('/api/workspace/optimize/bind-active', {}) as {
+        revision: number;
+        inspection: OptimizationInspectView;
+      };
+      inspect = res.inspection;
+      syncDefaultsFromInspect();
+      preview = null;
+      previewModes = [];
+      clearLiveMorphPreview();
+      render();
+      await cb.onUploadedInp(res.revision);
+      cb.onStatus(`Active model deck bound (revision ${res.revision}).`);
+    } catch (err) {
+      cb.onError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function promoteToModel(job: OptimizationJobView): Promise<void> {
+    try {
+      cb.onStatus(`Promoting optimal iteration #${job.bestIterationIndex} to 1. Model…`);
+      const res = await cb.json(
+        `/api/workspace/optimize/jobs/${encodeURIComponent(job.jobId)}/promote-to-model`,
+        { iteration: job.bestIterationIndex },
+      ) as { revision: number; iteration: number; job: OptimizationJobView };
+      if (inspect) {
+        const idx = inspect.jobs.findIndex(j => j.jobId === job.jobId);
+        if (idx >= 0) inspect.jobs[idx] = res.job;
+      }
+      clearLiveMorphPreview();
+      render();
+      if (cb.onPromotedToModel) await cb.onPromotedToModel(res.revision, res.job.name, res.iteration);
+      cb.onStatus(`Applied optimal morphed mesh (iter ${res.iteration}) as Model revision ${res.revision}. All BCs, materials & steps preserved.`);
+    } catch (err) {
+      cb.onError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   async function exportInp(job: OptimizationJobView, iteration?: number): Promise<void> {
     try {
       const qs = iteration !== undefined ? `?iteration=${iteration}` : '';
@@ -1112,6 +1153,13 @@ export function createOptimizeWorkspaceController(
     };
     uploadLabel.append(uploadTitle, uploadInput);
     srcCard.append(uploadLabel);
+
+    const bindActiveBtn = document.createElement('button');
+    bindActiveBtn.type = 'button';
+    bindActiveBtn.id = 'optimize-bind-active-btn';
+    bindActiveBtn.textContent = 'Use active 1. Model as optimization deck';
+    bindActiveBtn.onclick = () => void bindActiveModel();
+    srcCard.append(bindActiveBtn);
 
     if (inspect && !inspect.optimSolverAvailable && inspect.optimSolverError) {
       const errBox = document.createElement('div');
@@ -1917,7 +1965,14 @@ export function createOptimizeWorkspaceController(
         expBtn.textContent = 'Export Optimized .inp';
         expBtn.onclick = () => void exportInp(activeJob);
 
-        actRow.append(verifyBtn, expBtn);
+        const promoteBtn = document.createElement('button');
+        promoteBtn.type = 'button';
+        promoteBtn.id = 'optimize-promote-btn';
+        promoteBtn.className = 'primary';
+        promoteBtn.textContent = 'Apply Optimal Mesh to Model';
+        promoteBtn.onclick = () => void promoteToModel(activeJob);
+
+        actRow.append(verifyBtn, expBtn, promoteBtn);
         resCard.append(actRow);
       }
 

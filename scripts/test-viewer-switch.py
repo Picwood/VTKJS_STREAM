@@ -11,7 +11,7 @@ import sys
 dotnet, first, second, server = sys.argv[1:]
 repo = Path(__file__).resolve().parent.parent
 original = [Path(p).read_bytes() for p in (first, second)]
-process = subprocess.Popen([dotnet, str(repo / 'portable/PrePoMax.ViewerHost/bin/Release/net10.0/PrePoMax.ViewerHost.dll'),
+process = subprocess.Popen([dotnet, str(repo / 'portable/Mustelem.ViewerHost/bin/Release/net10.0/Mustelem.ViewerHost.dll'),
     first, dotnet, server], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
     text=True, start_new_session=True)
 def exchange(message=None):
@@ -24,7 +24,7 @@ def exchange(message=None):
     return json.loads(line)
 try:
     initial = exchange()
-    ready = {'source': initial['address'], 'topLevel': True, 'message': '{"type":"prepomax.client.ready-v1"}'}
+    ready = {'source': initial['address'], 'topLevel': True, 'message': '{"type":"mustelem.client.ready-v1"}'}
     before = json.loads(exchange(ready)['bootstrap'])
     rejected = exchange({'command': 'open', 'path': str(Path(second).parent / '__missing_project__.pma')})
     assert not rejected['ok']

@@ -122,7 +122,7 @@ export class RenderApi {
       signal: signal ?? null,
     });
     const contentType = response.headers.get('Content-Type')?.split(';', 1)[0];
-    if (contentType !== 'application/vnd.prepomax.section-geometry-v1')
+    if (contentType !== 'application/vnd.mustelem.section-geometry-v1' && contentType !== 'application/vnd.prepomax.section-geometry-v1')
       throw new Error('The section geometry response has an unexpected content type.');
     return decodeSectionGeometry(await response.arrayBuffer());
   }
@@ -160,7 +160,7 @@ export class RenderApi {
     }
     const response = await fetch(`${this.#baseUrl}${path}`, {
       ...init,
-      headers: { ...init.headers, 'X-PrePoMax-Session': this.#accessToken },
+      headers: { ...init.headers, 'X-Mustelem-Session': this.#accessToken },
     });
     this.#captureServerVersion(response);
     await ensureSuccess(response);
@@ -168,7 +168,8 @@ export class RenderApi {
   }
 
   #captureServerVersion(response: Response): void {
-    const value = response.headers.get('X-PrePoMax-Server-Version');
+    const value = response.headers.get('X-Mustelem-Server-Version')
+      ?? response.headers.get('X-PrePoMax-Server-Version');
     this.#serverVersion = value && /^[0-9A-Za-z.+-]{1,64}$/.test(value) ? value : this.#serverVersion;
   }
 }

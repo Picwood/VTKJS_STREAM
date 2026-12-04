@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { launchViewer } from './linux-viewer.mjs';
 const [dotnet, project, server, clientRoot] = process.argv.slice(2);
 const viewer = await launchViewer({ dotnet, project, server, clientRoot,
-  headless: process.env.PREPOMAX_VIEWER_HEADED !== '1', software: true });
+  headless: (process.env.MUSTELEM_VIEWER_HEADED ?? process.env.MUSTELEM_VIEWER_HEADED) !== '1', software: true });
 async function waitForScene(after = 0) {
   for (let i = 0; i < 450; i++) {
     if (viewer.applied.length > after && viewer.applied.at(-1).sceneId === viewer.scene.SceneId) return;
@@ -32,7 +32,7 @@ try {
     try { await fetch('https://example.com/'); return true; } catch { return false; }
   });
   assert.equal(external, false, 'Shell must block external requests');
-  if (process.env.PREPOMAX_BROWSER_SCREENSHOT) await viewer.page.screenshot({ path: process.env.PREPOMAX_BROWSER_SCREENSHOT });
+  if ((process.env.MUSTELEM_BROWSER_SCREENSHOT ?? process.env.MUSTELEM_BROWSER_SCREENSHOT)) await viewer.page.screenshot({ path: (process.env.MUSTELEM_BROWSER_SCREENSHOT ?? process.env.MUSTELEM_BROWSER_SCREENSHOT) });
   await viewer.page.close();
 } finally { await viewer.close(); }
 let stopped = false;

@@ -4,7 +4,7 @@ import path from 'node:path';
 import playwrightTest from '../../src/client/node_modules/@playwright/test/index.js';
 const { expect, test } = playwrightTest;
 
-const SHOT_DIR = process.env.PREPOMAX_M12_SHOT_DIR ?? '';
+const SHOT_DIR = (process.env.MUSTELEM_M12_SHOT_DIR ?? process.env.PREPOMAX_M12_SHOT_DIR) ?? '';
 
 async function saveShot(page: import('@playwright/test').Page, name: string): Promise<void> {
   if (!SHOT_DIR) return;
@@ -87,7 +87,7 @@ test.describe('M12 Fatigue Analysis WebGL2 workflow', () => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1440, height: 960 });
 
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prepomax-m12-pw-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mustelem-m12-pw-'));
     const inpPath = path.join(tmpDir, 'cantilever_2step.inp');
     fs.writeFileSync(inpPath, CANTILEVER_2STEP_INP, 'utf8');
 

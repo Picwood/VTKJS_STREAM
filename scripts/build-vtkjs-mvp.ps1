@@ -31,14 +31,14 @@ finally {
     Pop-Location
 }
 
-dotnet publish (Join-Path $prototypeRoot 'src\PrePoMax.Render.Server\PrePoMax.Render.Server.csproj') `
+dotnet publish (Join-Path $prototypeRoot 'src\Mustelem.Render.Server\Mustelem.Render.Server.csproj') `
     -c Release --no-restore -o $serverOutput
 if ($LASTEXITCODE -ne 0) { throw 'The renderer server publish failed.' }
 
 $resolvedPrePoMaxOutput = [System.IO.Path]::GetFullPath($prePoMaxOutput).TrimEnd('\') + '\'
 $resolvedClientOutput = [System.IO.Path]::GetFullPath($clientOutput)
 if (-not $resolvedClientOutput.StartsWith($resolvedPrePoMaxOutput, [StringComparison]::OrdinalIgnoreCase)) {
-    throw "Refusing to clean client output outside the PrePoMax build directory: $resolvedClientOutput"
+    throw "Refusing to clean client output outside the Mustelem build directory: $resolvedClientOutput"
 }
 if (Test-Path -LiteralPath $resolvedClientOutput) {
     Remove-Item -LiteralPath $resolvedClientOutput -Recurse -Force
@@ -46,8 +46,8 @@ if (Test-Path -LiteralPath $resolvedClientOutput) {
 New-Item -ItemType Directory -Force -Path $resolvedClientOutput | Out-Null
 Copy-Item -Path (Join-Path $clientRoot 'dist\*') -Destination $clientOutput -Recurse -Force
 
-& $msbuild (Join-Path $repositoryRoot 'PrePoMax.sln') /t:Restore,Build `
+& $msbuild (Join-Path $repositoryRoot 'Mustelem.sln') /t:Restore,Build `
     /p:Configuration=$Configuration /p:Platform=x64 /m /v:minimal
-if ($LASTEXITCODE -ne 0) { throw 'The PrePoMax solution build failed.' }
+if ($LASTEXITCODE -ne 0) { throw 'The Mustelem solution build failed.' }
 
 Write-Host "VTK.js MVP staged at $rendererOutput"

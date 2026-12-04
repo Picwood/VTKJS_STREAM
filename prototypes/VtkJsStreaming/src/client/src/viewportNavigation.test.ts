@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ViewportNavigationController } from './viewportNavigation';
 
-describe('ViewportNavigationController (PrePoMax/CATIA & Trackball)', () => {
-  function setup(mode: 'trackball' | 'prepomax' = 'prepomax') {
+describe('ViewportNavigationController (Mustelem/CATIA & Trackball)', () => {
+  function setup(mode: 'trackball' | 'mustelem' | 'prepomax' = 'mustelem') {
     const pan = vi.fn();
     const rotate = vi.fn();
     const zoom = vi.fn();
@@ -13,7 +13,7 @@ describe('ViewportNavigationController (PrePoMax/CATIA & Trackball)', () => {
   }
 
   it('pans on middle drag, rotates on middle+left, and zooms after releasing left', () => {
-    const { nav, pan, rotate, zoom, contextMenu } = setup('prepomax');
+    const { nav, pan, rotate, zoom, contextMenu } = setup('mustelem');
 
     expect(nav.onPointerDown({ pointerId: 1, button: 1, buttons: 4, clientX: 100, clientY: 100 })).toBe(true);
     expect(nav.action).toBe('pan');
@@ -41,7 +41,7 @@ describe('ViewportNavigationController (PrePoMax/CATIA & Trackball)', () => {
   });
 
   it('supports right-first chord without opening a context menu, and preserves ordinary right-click', () => {
-    const { nav, rotate, contextMenu } = setup('prepomax');
+    const { nav, rotate, contextMenu } = setup('mustelem');
 
     // Right down -> middle down -> rotate -> release both: zero context menu!
     expect(nav.onPointerDown({ pointerId: 2, button: 2, buttons: 2, clientX: 200, clientY: 200 })).toBe(true);
@@ -61,7 +61,7 @@ describe('ViewportNavigationController (PrePoMax/CATIA & Trackball)', () => {
   });
 
   it('resets cleanly on pointer cancellation or focus loss without stuck drags', () => {
-    const { nav } = setup('prepomax');
+    const { nav } = setup('mustelem');
     nav.onPointerDown({ pointerId: 7, button: 1, buttons: 4, clientX: 50, clientY: 50 });
     expect(nav.isInteracting).toBe(true);
     nav.reset();

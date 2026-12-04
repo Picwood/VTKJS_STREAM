@@ -33,7 +33,7 @@ describe('symbols', () => {
     }
   });
 
-  it('maps PrePoMax model tree branches and items to domain symbols', () => {
+  it('maps Mustelem model tree branches and items to domain symbols', () => {
     const cases: Array<[Parameters<typeof nodeSymbol>[0], SymbolId, string]> = [
       [{ key: 'model', kind: 'model', editor: null, creator: null }, 'model', 'Model'],
       [{ key: 'model/mesh', kind: 'collection', editor: null, creator: null }, 'mesh', 'Mesh'],

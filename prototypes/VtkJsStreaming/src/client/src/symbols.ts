@@ -57,7 +57,7 @@ export type SymbolId =
 
 export type SymbolTone = 'slate' | 'blue' | 'red' | 'teal' | 'violet';
 
-// PrePoMax-inspired engineering iconography tuned for the light slate & royal-blue workspace UI.
+// Mustelem-inspired engineering iconography tuned for the light slate & royal-blue workspace UI.
 // Strictly geometric SVG primitives (no <text> or <title> elements) so icons contribute zero characters
 // to textContent and remain crisp at every DPI under strict CSP.
 const SYMBOL_MARKUP: Record<SymbolId, string> = {
@@ -500,6 +500,7 @@ export function nodeSymbol(node: Pick<ActionTreeNode, 'key' | 'kind' | 'editor' 
     if (k.endsWith('/bcs') || node.creator === 'boundary') return 'boundary';
     if (k.endsWith('/loads') || node.creator === 'force') return 'load';
     if (k.endsWith('/defined-fields')) return 'defined-field';
+    if (k === 'model/keywords' || node.creator === 'keywords') return 'analysis';
     if (k === 'analyses') return 'analysis';
     return 'mesh';
   }
@@ -529,6 +530,7 @@ export function nodeSymbol(node: Pick<ActionTreeNode, 'key' | 'kind' | 'editor' 
     case 'boundary': return node.editor === 'temperature-bc' ? 'thermal' : 'boundary';
     case 'load': return node.editor === 'thermal-load' ? 'thermal' : 'load';
     case 'defined-field': return 'defined-field';
+    case 'keyword': return 'analysis';
     case 'analysis-job': return 'solver-run';
     default: return 'model';
   }
@@ -595,7 +597,10 @@ export function nodeCategory(node: Pick<ActionTreeNode, 'key' | 'kind' | 'editor
 }
 
 export function actionSymbol(action: string): SymbolId {
-  if (action === 'analysis-job-run' || action === 'analysis-job-inspect') return 'solver-run';
+  if (action === 'analysis-job-run' || action === 'analysis-job-inspect' || action.startsWith('custom-tool:')) return 'solver-run';
+  if (action === 'keywords-edit') return 'analysis';
+  if (action === 'unit-system-save') return 'model';
+  if (action === 'contact-auto-detect') return 'contact-pair';
   if (action === 'model-properties-save' || action === 'material-properties-save') return 'thermal';
   if (action.startsWith('analysis-step-')) return 'frequency';
   if (action.startsWith('initial-temp-')) return 'initial-condition';
@@ -639,7 +644,10 @@ export function actionMenuSymbol(action: string): SymbolId {
   if (action === 'section-assign') return 'section';
   if (action === 'material-density-save' || action === 'material-plastic-save') return 'material';
   if (action === 'material-properties-save' || action === 'model-properties-save') return 'thermal';
-  if (action === 'analysis-job-run' || action === 'analysis-job-inspect') return 'solver-run';
+  if (action === 'analysis-job-run' || action === 'analysis-job-inspect' || action.startsWith('custom-tool:')) return 'solver-run';
+  if (action === 'keywords-edit') return 'analysis';
+  if (action === 'unit-system-save') return 'model';
+  if (action === 'contact-auto-detect') return 'contact-pair';
   if (action.endsWith('-save')) return 'edit';
   if (action.endsWith('-rename')) return 'rename';
   if (action.endsWith('-duplicate')) return 'duplicate';

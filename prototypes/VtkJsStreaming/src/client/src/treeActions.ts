@@ -5,11 +5,22 @@ export interface ActionTreeNode {
   step: string | null;
   definitionType?: string;
   active?: boolean | null;
+  hasWarning?: boolean;
+  warningText?: string | null;
   details: string;
   editor: string | null;
   creator: string | null;
   regionKind: string | null;
   children: ActionTreeNode[];
+}
+
+export interface CustomToolSummary {
+  pluginId: string;
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+  enabled: boolean;
 }
 
 export interface ContextualAction {
@@ -156,6 +167,14 @@ export const ACTION_TITLES: Record<string, string> = {
   'thermal-load-remove': 'Remove thermal load',
   'analysis-job-run': 'Run controlled CalculiX analysis & solver status',
   'analysis-job-inspect': 'Inspect analysis job & logs',
+  'material-library-add': 'Add material from engineering library',
+  'unit-system-save': 'Change workspace unit system',
+  'keywords-edit': 'Edit CalculiX user keywords',
+  'contact-auto-detect': 'Auto-detect contact pairs from mesh clearances',
+  'part-isolate': 'Isolate part in viewport',
+  'part-hide-others': 'Hide all other parts',
+  'part-ghost-others': 'Ghost other parts (20% opacity)',
+  'part-show-all': 'Show all parts solid',
 };
 
 export function actionTitle(action: string, targetName?: string | null): string {
@@ -169,6 +188,8 @@ export function collectionActions(node: ActionTreeNode): ContextualAction[] {
   if (node.kind === 'model') {
     return [
       { action: 'model-properties-save', label: 'Physical constants (Absolute zero / Stefan-Boltzmann)…', shortLabel: 'Physical constants', primary: true },
+      { action: 'unit-system-save', label: 'Change workspace unit system…', shortLabel: 'Units' },
+      { action: 'keywords-edit', label: 'Edit CalculiX user keywords…', shortLabel: 'Keywords' },
       { action: 'analysis-job-run', label: 'Run hosted CalculiX analysis…', shortLabel: 'Run analysis' },
     ];
   }
@@ -211,7 +232,14 @@ export function collectionActions(node: ActionTreeNode): ContextualAction[] {
     case 'coordinate-system':
       return [{ action: 'cs-add', label: 'Create coordinate system', shortLabel: 'New coordinate system', primary: true }];
     case 'material':
-      return [{ action: 'material-add', label: 'Create elastic material', shortLabel: 'New material', primary: true }];
+      return [
+        { action: 'material-add', label: 'Create elastic material', shortLabel: 'New material', primary: true },
+        { action: 'material-library-add', label: 'Import from Engineering Library…', shortLabel: 'From library…' },
+      ];
+    case 'keywords':
+      return [
+        { action: 'keywords-edit', label: 'Edit CalculiX user keywords…', shortLabel: 'Edit keywords', primary: true },
+      ];
     case 'section':
       return [{ action: 'section-add', label: 'Create solid section', shortLabel: 'New section', primary: true }];
     case 'constraint':
@@ -223,7 +251,10 @@ export function collectionActions(node: ActionTreeNode): ContextualAction[] {
     case 'interaction':
       return [{ action: 'interaction-add', label: 'Create surface interaction', shortLabel: 'New interaction', primary: true }];
     case 'contact-pair':
-      return [{ action: 'contact-pair-add', label: 'Create contact pair', shortLabel: 'New contact pair', primary: true }];
+      return [
+        { action: 'contact-pair-add', label: 'Create contact pair', shortLabel: 'New contact pair', primary: true },
+        { action: 'contact-auto-detect', label: 'Auto-detect contact pairs…', shortLabel: 'Auto-detect…' },
+      ];
     case 'amplitude':
       return [
         { action: 'amplitude-add', label: 'Create tabular amplitude', shortLabel: 'New amplitude', primary: true },
@@ -332,9 +363,17 @@ export function itemActions(node: ActionTreeNode): ContextualAction[] {
   if (node.editor === 'part') {
     return [
       { action: 'mesh-transform', label: 'Transform / copy part', shortLabel: 'Transform', primary: true },
+      { action: 'part-isolate', label: 'Isolate this part', shortLabel: 'Isolate' },
+      { action: 'part-ghost-others', label: 'Ghost other parts (20%)', shortLabel: 'Ghost others' },
+      { action: 'part-show-all', label: 'Show all parts solid', shortLabel: 'Show all' },
       { action: 'part-rename', label: 'Rename part', shortLabel: 'Rename' },
       { action: 'part-active', label: `${toggleLabel} part`, shortLabel: toggleLabel },
       { action: 'mesh-quality', label: 'Inspect mesh quality', shortLabel: 'Quality' },
+    ];
+  }
+  if (node.editor === 'keywords') {
+    return [
+      { action: 'keywords-edit', label: 'Edit CalculiX user keywords', shortLabel: 'Edit keywords', primary: true },
     ];
   }
   if (node.editor === 'coordinate-system') {
@@ -524,4 +563,16 @@ export function itemActions(node: ActionTreeNode): ContextualAction[] {
 export function primaryItemAction(node: ActionTreeNode): ContextualAction | undefined {
   if (node.kind === 'collection' || node.kind === 'model') return undefined;
   return itemActions(node).find(item => item.primary) ?? itemActions(node)[0];
+}
+
+/** Builds contextual custom-tool entries from enabled user plugins. */
+export function customToolActions(plugins: readonly CustomToolSummary[]): ContextualAction[] {
+  return plugins
+    .filter(p => p.enabled)
+    .slice(0, 6)
+    .map(p => ({
+      action: `custom-tool:${p.slug}`,
+      label: `Custom Tool · ${p.name}`,
+      shortLabel: `⚡ ${p.name}`,
+    }));
 }

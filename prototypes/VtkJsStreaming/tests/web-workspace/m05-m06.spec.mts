@@ -52,7 +52,7 @@ async function expandBranch(page: import('@playwright/test').Page, key: string):
 }
 
 test('M05/M06: author density, plasticity, RP, constraint, contact, loads, outputs, then inspect FRD/DAT, probe & standalone FRD', async ({ page }) => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prepomax-pw-m05-m06-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mustelem-pw-m05-m06-'));
   const inpFile = path.join(tmpDir, 'cube-m05.inp');
   const datFile = path.join(tmpDir, 'cube.dat');
   fs.writeFileSync(inpFile, CUBE_WITH_SURFACES_INP);
@@ -68,7 +68,7 @@ test('M05/M06: author density, plasticity, RP, constraint, contact, loads, outpu
     await page.locator('#import-form button[type="submit"]').click();
     await expect(page.locator('#model-tree')).toContainText('ELASTIC', { timeout: 15000 });
 
-    // 2. Edit material density + plasticity via Inspector card actions & verify PrePoMax symbols on cards.
+    // 2. Edit material density + plasticity via Inspector card actions & verify Mustelem symbols on cards.
     await expandBranch(page, 'model/materials');
     await page.locator('#model-tree details[data-key="model/materials"] .tree-item-btn').first().click();
     await expect(page.locator('#object-info .symbol-badge')).toHaveAttribute('data-symbol', 'material');
@@ -110,6 +110,7 @@ test('M05/M06: author density, plasticity, RP, constraint, contact, loads, outpu
     await page.locator('#edit-form input[name="frictionCoefficient"]').fill('0.2');
     await page.locator('#apply-edit').click();
     await page.locator('#model-tree details[data-key="model/contacts/pairs"] > summary .tree-add-btn').click();
+    await page.locator('#tree-context-menu').getByRole('menuitem', { name: 'Create contact pair', exact: true }).click();
     await page.locator('#edit-form input[name="name"]').fill('Pair-Main');
     await page.locator('#apply-edit').click();
     await expect(page.locator('#model-tree')).toContainText('Pair-Main');

@@ -6,7 +6,7 @@ const { expect, test } = playwrightTest;
 const MODELS_DIR = '/home/flopipo/prepomac/APIs/Python/Test_Scripts/Models';
 const STEP_FIXTURE = path.join(MODELS_DIR, 'L_bracket_r.step');
 const GRID4_FIXTURE = path.join(MODELS_DIR, 'sweep_grid4.brep');
-const SHOT_DIR = process.env.PREPOMAX_M07_SHOT_DIR ?? '';
+const SHOT_DIR = (process.env.MUSTELEM_M07_SHOT_DIR ?? process.env.PREPOMAX_M07_SHOT_DIR) ?? '';
 
 async function expandBranch(page: import('@playwright/test').Page, key: string): Promise<void> {
   const details = page.locator(`#model-tree details[data-key="${key}"]`);

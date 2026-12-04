@@ -45,7 +45,7 @@ def main():
     if not dotnet:
         raise RuntimeError("The .NET SDK is required.")
     portable = TRIAL / "portable"
-    for project in ["tests/Parity.Probe/Parity.Probe.csproj", "PrePoMax.Web/PrePoMax.Web.csproj"]:
+    for project in ["tests/Parity.Probe/Parity.Probe.csproj", "Mustelem.Web/Mustelem.Web.csproj"]:
         RUN.execute([dotnet, "build", project, "-c", "Release", "--nologo", "-v:q"], portable, output / (Path(project).stem + "-build.log"))
     fixture = TRIAL / "tests/parity/fixtures/cube-mesh.inp"
     probe = portable / "tests/Parity.Probe/bin/Release/net10.0/Parity.Probe.dll"
@@ -58,13 +58,13 @@ def main():
     if shutil.which("xvfb-run"):
         command = ["xvfb-run", "-a", *command]
     implementation = [Path(__file__), adapter, TRIAL / "scripts/run-web-parity.py", TRIAL / "tests/parity/compare.py",
-                      portable / "tests/Parity.Probe/Program.cs", portable / "PrePoMax.Application/ProjectCommandSession.cs",
-                      portable / "PrePoMax.Application/ProjectMaterials.cs", portable / "PrePoMax.Web/Workspace.cs",
-                      portable / "PrePoMax.Web/Program.cs", TRIAL / "prototypes/VtkJsStreaming/src/client/src/workspace.ts"]
+                      portable / "tests/Parity.Probe/Program.cs", portable / "Mustelem.Application/ProjectCommandSession.cs",
+                      portable / "Mustelem.Application/ProjectMaterials.cs", portable / "Mustelem.Web/Workspace.cs",
+                      portable / "Mustelem.Web/Program.cs", TRIAL / "prototypes/VtkJsStreaming/src/client/src/workspace.ts"]
     RUN.write(output / "inputs.json", {"baselineSha256": RUN.digest(baseline_path), "fixtureSha256": RUN.digest(fixture),
                                       "referenceInvocation": command,
                                       "implementationSha256": {str(path.relative_to(REPO)): RUN.digest(path) for path in implementation}})
-    RUN.execute(command, REPO, output / "reference-process.log", dict(os.environ, PREPOMAX_PARITY_OUTPUT=str(reference), PREPOMAX_GPU="system"), timeout=110)
+    RUN.execute(command, REPO, output / "reference-process.log", dict(os.environ, MUSTELEM_PARITY_OUTPUT=str(reference), MUSTELEM_GPU="system"), timeout=110)
     run_report = json.loads(report.read_text())
     if run_report["exitCode"] != 0 or run_report["exitStatus"] != "Ok" or run_report["invocation"]["settingsSaved"]:
         raise RuntimeError("Reference process/report contract failed.")
@@ -76,7 +76,7 @@ def main():
     stages, receipts = [], []
     with (output / "web-host.log").open("wb") as log:
         process = subprocess.Popen(["bash", "scripts/start-web-workspace.sh"], cwd=TRIAL,
-                                   env=dict(os.environ, PREPOMAX_WEB_PORT=str(port)), stdout=log, stderr=subprocess.STDOUT)
+                                   env=dict(os.environ, MUSTELEM_WEB_PORT=str(port)), stdout=log, stderr=subprocess.STDOUT)
         try:
             web = RUN.Web(f"http://localhost:{port}")
             deadline = time.monotonic() + 30

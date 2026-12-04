@@ -19,7 +19,7 @@ repo = Path(__file__).resolve().parent.parent
 before = Path(project).read_bytes()
 with zipfile.ZipFile(project) as archive:
     binary = 'results.bin' in archive.namelist()
-process = subprocess.Popen([dotnet, str(repo / 'portable/PrePoMax.ViewerHost/bin/Release/net10.0/PrePoMax.ViewerHost.dll'),
+process = subprocess.Popen([dotnet, str(repo / 'portable/Mustelem.ViewerHost/bin/Release/net10.0/Mustelem.ViewerHost.dll'),
     project, dotnet, server, *options], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
     text=True, start_new_session=True)
 def exchange(value=None):
@@ -30,7 +30,7 @@ def exchange(value=None):
     return json.loads(process.stdout.readline(65536))
 try:
     initial = exchange()
-    ready = {'source': initial['address'], 'topLevel': True, 'message': '{"type":"prepomax.client.ready-v1"}'}
+    ready = {'source': initial['address'], 'topLevel': True, 'message': '{"type":"mustelem.client.ready-v1"}'}
     listed = exchange({'command': 'fields'})
     fields = listed['fields']
     assert listed['resultAccess']['Retained'] and not listed['resultAccess']['CacheHit']
@@ -58,7 +58,7 @@ try:
         session = json.loads(exchange(ready)['bootstrap'])
         base = initial['address'].split('?')[0].rstrip('/')
         def get(path):
-            request = urllib.request.Request(base + path, headers={'X-PrePoMax-Session': session['accessToken']})
+            request = urllib.request.Request(base + path, headers={'X-Mustelem-Session': session['accessToken']})
             with opener.open(request, timeout=10) as response:
                 return response.read()
         manifest = json.loads(get('/api/v1/scenes/' + session['sceneId'] + '/manifest'))

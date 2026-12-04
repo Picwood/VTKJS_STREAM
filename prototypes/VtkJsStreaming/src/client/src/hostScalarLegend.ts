@@ -14,7 +14,7 @@ export function normalizeHostScalarLegend(value: unknown): HostScalarLegendMessa
     && colors.every((color) => Array.isArray(color) && color.length === 3
       && color.every((channel) => typeof channel === 'number' && Number.isFinite(channel)
         && channel >= 0 && channel <= 1));
-  if (!message || message.type !== 'prepomax.scalar-legend.updated-v1'
+  if (!message || (message.type !== 'mustelem.scalar-legend.updated-v1' && message.type !== 'prepomax.scalar-legend.updated-v1')
     || typeof message.visible !== 'boolean' || !validTexts
     || !/^[GE][1-8]$/u.test(message.numberFormat ?? '')
     || typeof message.drawBackground !== 'boolean' || typeof message.drawBorder !== 'boolean'

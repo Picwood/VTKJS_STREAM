@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeHostResultWidgetLayout } from './hostResultWidgetLayout';
 
 const valid = {
-  type: 'prepomax.result-widget-layout.updated-v1',
+  type: 'mustelem.result-widget-layout.updated-v1',
   scalarLegend: { top: 20, left: 20 }, colorBar: { top: 20, left: 20 },
   statusBlock: { top: 20, right: 20 },
 } as const;

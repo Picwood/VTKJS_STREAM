@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeHostScalarLegend } from './hostScalarLegend';
 
 const valid = {
-  type: 'prepomax.scalar-legend.updated-v1', visible: true,
+  type: 'mustelem.scalar-legend.updated-v1', visible: true,
   fieldName: 'Displacements', componentName: 'Magnitude', unit: 'mm', complexComponent: '',
   minMaxType: 'Automatic', numberFormat: 'G4', drawBackground: true, drawBorder: true,
   minimum: 0, maximum: 10, colors: [[0, 0, 1], [1, 0, 0]],

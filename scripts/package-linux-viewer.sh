@@ -23,13 +23,13 @@ linux_viewer_dotnet
 linux_stage="$(mktemp -d)"
 linux_partial=''
 trap 'rm -rf -- "$linux_stage"; if [[ -n "$linux_partial" ]]; then rm -f -- "$linux_partial"; fi' EXIT
-linux_partial="$(mktemp "$(dirname -- "$linux_archive")/.prepomax-archive.XXXXXXXX")"
-linux_bundle="$linux_stage/prepomax-linux-viewer"
+linux_partial="$(mktemp "$(dirname -- "$linux_archive")/.mustelem-archive.XXXXXXXX")"
+linux_bundle="$linux_stage/mustelem-linux-viewer"
 mkdir -p "$linux_bundle/scripts" "$linux_bundle/share/client" "$linux_bundle/lib"
-(cd "$linux_viewer_root/portable" && "$linux_dotnet" publish PrePoMax.ViewerHost/PrePoMax.ViewerHost.csproj -c Release --no-build --no-restore --self-contained false -p:UseAppHost=false -o "$linux_bundle/lib/host")
-(cd "$linux_viewer_root/portable" && "$linux_dotnet" publish PrePoMax.PmxInspect/PrePoMax.PmxInspect.csproj -c Release --no-build --no-restore --self-contained false -p:UseAppHost=false -o "$linux_bundle/lib/converter")
-(cd "$linux_viewer_root/portable" && "$linux_dotnet" publish PrePoMax.Cli/PrePoMax.Cli.csproj -c Release --no-build --no-restore --self-contained false -p:UseAppHost=false -o "$linux_bundle/lib/cli")
-(cd "$linux_viewer_root/portable" && "$linux_dotnet" publish "$linux_viewer_root/prototypes/VtkJsStreaming/src/PrePoMax.Render.Server/PrePoMax.Render.Server.csproj" -c Release --no-build --no-restore --self-contained false -p:UseAppHost=false -o "$linux_bundle/lib/server")
+(cd "$linux_viewer_root/portable" && "$linux_dotnet" publish Mustelem.ViewerHost/Mustelem.ViewerHost.csproj -c Release --no-build --no-restore --self-contained false -p:UseAppHost=false -o "$linux_bundle/lib/host")
+(cd "$linux_viewer_root/portable" && "$linux_dotnet" publish Mustelem.PmxInspect/Mustelem.PmxInspect.csproj -c Release --no-build --no-restore --self-contained false -p:UseAppHost=false -o "$linux_bundle/lib/converter")
+(cd "$linux_viewer_root/portable" && "$linux_dotnet" publish Mustelem.Cli/Mustelem.Cli.csproj -c Release --no-build --no-restore --self-contained false -p:UseAppHost=false -o "$linux_bundle/lib/cli")
+(cd "$linux_viewer_root/portable" && "$linux_dotnet" publish "$linux_viewer_root/prototypes/VtkJsStreaming/src/Mustelem.Render.Server/Mustelem.Render.Server.csproj" -c Release --no-build --no-restore --self-contained false -p:UseAppHost=false -o "$linux_bundle/lib/server")
 cp "$linux_viewer_root/scripts/"{start-gtk-viewer.sh,start-gtk-viewer.py,linux_edit_session.py,linux_node_selection.py,linux-viewer-common.sh} "$linux_bundle/scripts/"
 mkdir -p "$linux_bundle/share/model-tree-icons"
 for linux_icon in Mesh Part Node_set Element_set Surface Reference_point Material Section Constraints Step Analysis Bc Load Field_output History_output; do
@@ -55,9 +55,9 @@ if [[ $linux_include_runtime == 1 ]]; then
     cp -a "$linux_dotnet_root/shared/Microsoft.NETCore.App/$linux_core_version" "$linux_bundle/runtime/shared/Microsoft.NETCore.App/"
     cp -a "$linux_dotnet_root/shared/Microsoft.AspNetCore.App/$linux_aspnet_version" "$linux_bundle/runtime/shared/Microsoft.AspNetCore.App/"
     DOTNET_ROOT="$linux_bundle/runtime" DOTNET_ROLL_FORWARD=Major "$linux_bundle/runtime/dotnet" \
-        "$linux_bundle/lib/host/PrePoMax.ViewerHost.dll" --check-runtime >/dev/null
+        "$linux_bundle/lib/host/Mustelem.ViewerHost.dll" --check-runtime >/dev/null
     DOTNET_ROOT="$linux_bundle/runtime" DOTNET_ROLL_FORWARD=Major "$linux_bundle/runtime/dotnet" \
-        "$linux_bundle/lib/server/PrePoMax.Render.Server.dll" --check-runtime >/dev/null
+        "$linux_bundle/lib/server/Mustelem.Render.Server.dll" --check-runtime >/dev/null
     touch "$linux_bundle/linux-viewer-bundle-v2"
     printf 'Private runtime: Microsoft.NETCore.App %s; Microsoft.AspNetCore.App %s\n' "$linux_core_version" "$linux_aspnet_version" >> "$linux_bundle/BUILD.txt"
 else
@@ -67,7 +67,7 @@ fi
 if [[ -n "$(git -C "$linux_viewer_root" status --porcelain)" ]]; then echo 'Source working tree: modified' >> "$linux_bundle/BUILD.txt"; fi
 (cd "$linux_bundle" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 # Normalize archive metadata; payload reproducibility also depends on the build inputs/toolchain.
-tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -C "$linux_stage" -cf - prepomax-linux-viewer | gzip -n > "$linux_partial"
+tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -C "$linux_stage" -cf - mustelem-linux-viewer | gzip -n > "$linux_partial"
 # Hard-link publication is atomic and fails if another writer created OUTPUT meanwhile.
 ln -- "$linux_partial" "$linux_archive"
 printf 'Preview bundle created: %s\n' "$linux_archive"

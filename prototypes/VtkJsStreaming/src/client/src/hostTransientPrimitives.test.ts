@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { maximumTransientPrimitivePoints, normalizeHostTransientPrimitives } from './hostTransientPrimitives';
 
-const valid = { type: 'prepomax.transient-primitives.updated-v1', primitives: [{
+const valid = { type: 'mustelem.transient-primitives.updated-v1', primitives: [{
   name: 'Highlight::edge', points: [[0, 0, 0], [1, 0, 0], [0.5, 0.25, 0]], lines: [[0, 2], [2, 1]],
   drawPoints: false, rgba: [1, 0.25, 0, 1], pointSize: 8, lineWidth: 3, visible: true,
 }] } as const;

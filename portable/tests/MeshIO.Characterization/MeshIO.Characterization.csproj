@@ -9,11 +9,11 @@
     <ProjectReference Include="../../CaeModel/CaeModel.csproj" />
     <ProjectReference Include="../../CaeJob/CaeJob.csproj" />
   </ItemGroup>
-  <ItemGroup><ProjectReference Include="../../PrePoMax.Persistence/PrePoMax.Persistence.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../Mustelem.Persistence/Mustelem.Persistence.csproj" /></ItemGroup>
   <ItemGroup><None Include="../fixtures/calculix/cube-two-step.frd" Link="fixtures/archive-cube.frd" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
-  <ItemGroup><ProjectReference Include="../../PrePoMax.Application/PrePoMax.Application.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../Mustelem.Application/Mustelem.Application.csproj" /></ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../prototypes/VtkJsStreaming/src/PrePoMax.Render.SyntheticData/PrePoMax.Render.SyntheticData.csproj" />
-    <Compile Include="../../../prototypes/VtkJsStreaming/src/PrePoMax.Render.Server/HostSceneUploadReader.cs" Link="Renderer/HostSceneUploadReader.cs" />
+    <ProjectReference Include="../../../prototypes/VtkJsStreaming/src/Mustelem.Render.SyntheticData/Mustelem.Render.SyntheticData.csproj" />
+    <Compile Include="../../../prototypes/VtkJsStreaming/src/Mustelem.Render.Server/HostSceneUploadReader.cs" Link="Renderer/HostSceneUploadReader.cs" />
   </ItemGroup>
 </Project>

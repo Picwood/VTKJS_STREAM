@@ -6,7 +6,7 @@ export const maximumTransientPrimitiveLines = 750_000;
 
 export function normalizeHostTransientPrimitives(value: unknown): readonly HostTransientPrimitive[] {
   const message = value as Partial<HostTransientPrimitiveStateMessage> | null;
-  if (!message || message.type !== 'prepomax.transient-primitives.updated-v1'
+  if (!message || (message.type !== 'mustelem.transient-primitives.updated-v1' && message.type !== 'prepomax.transient-primitives.updated-v1')
     || !Array.isArray(message.primitives)
     || message.primitives.length > maximumTransientPrimitiveActors)
     throw new Error('The embedded host sent an invalid transient-primitive update.');

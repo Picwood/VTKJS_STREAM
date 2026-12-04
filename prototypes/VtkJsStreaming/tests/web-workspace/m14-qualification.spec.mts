@@ -8,8 +8,8 @@ const { expect, test } = playwrightTest;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CUBE_INP = path.resolve(__dirname, '../../../../portable/tests/fixtures/calculix/cube.inp');
 const BRAKE_PMA = path.resolve(__dirname, '../../../../scripts/MAG120-BENDING-BRAKE-V2.pma');
-const SHOT_DIR = process.env.PREPOMAX_M14_SHOT_DIR ?? '';
-const REPORT_OUT = process.env.PREPOMAX_M14_T02_OUT ?? '';
+const SHOT_DIR = (process.env.MUSTELEM_M14_SHOT_DIR ?? process.env.PREPOMAX_M14_SHOT_DIR) ?? '';
+const REPORT_OUT = (process.env.MUSTELEM_M14_T02_OUT ?? process.env.PREPOMAX_M14_T02_OUT) ?? '';
 
 async function saveShot(page: import('@playwright/test').Page, name: string): Promise<void> {
   if (!SHOT_DIR) return;
@@ -108,6 +108,8 @@ test.describe('M14-T02 Browser, Layout Reachability, Context Recovery & Large-Mo
         await page.waitForTimeout(150);
         await saveShot(page, 'm14-01-narrow-1024x768-layout.png');
       }
+      await page.locator('#copilot-close').click();
+      await expect(page.locator('#plugins-panel')).toBeHidden();
     }
 
     // 3. Keyboard Tab navigation across top-bar controls

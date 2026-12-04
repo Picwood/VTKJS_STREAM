@@ -1,4 +1,4 @@
-export type NavigationMode = 'trackball' | 'prepomax';
+export type NavigationMode = 'trackball' | 'mustelem' | 'prepomax';
 export type NavigationAction = 'idle' | 'pan' | 'rotate' | 'zoom';
 
 export interface NavigationCallbacks {
@@ -20,7 +20,7 @@ const CLICK_SLOP_PX = 5;
 
 /**
  * Deterministic viewport pointer navigation controller.
- * Supports Standard Trackball and PrePoMax/CATIA mouse chords (middle pan, middle+left/right rotate,
+ * Supports Standard Trackball and Mustelem/CATIA mouse chords (middle pan, middle+left/right rotate,
  * release side button to drag-zoom, clean right-click context menu coexistence, and leak-free capture cleanup).
  */
 export class ViewportNavigationController {
@@ -86,7 +86,7 @@ export class ViewportNavigationController {
       return false;
     }
 
-    // PrePoMax / CATIA chord state machine:
+    // Mustelem / CATIA chord state machine:
     // - Middle alone: pan
     // - Middle + (Left or Right), in either press order: rotate
     if (this.#middleDown && (this.#leftDown || this.#rightDown)) {
@@ -219,7 +219,7 @@ export class ViewportNavigationController {
   }
 
   public onWheel(deltaY: number): boolean {
-    if (this.#mode !== 'prepomax' || !Number.isFinite(deltaY) || deltaY === 0) return false;
+    if ((this.#mode !== 'mustelem' && this.#mode !== 'prepomax') || !Number.isFinite(deltaY) || deltaY === 0) return false;
     const factor = deltaY < 0 ? 1.12 : 1 / 1.12;
     this.#callbacks.zoom(factor);
     return true;

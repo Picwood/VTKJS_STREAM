@@ -39,7 +39,7 @@ def main():
     dotnet = shutil.which("dotnet")
     if not dotnet:
         raise RuntimeError("The .NET SDK is required.")
-    for project in ["tests/Parity.Probe/Parity.Probe.csproj", "PrePoMax.Web/PrePoMax.Web.csproj"]:
+    for project in ["tests/Parity.Probe/Parity.Probe.csproj", "Mustelem.Web/Mustelem.Web.csproj"]:
         RUN.execute([dotnet, "build", project, "-c", "Release", "--nologo", "-v:q"], TRIAL / "portable", output / (Path(project).stem + "-build.log"))
     probe = TRIAL / "portable/tests/Parity.Probe/bin/Release/net10.0/Parity.Probe.dll"
     fixture = TRIAL / "tests/parity/fixtures/two-cubes.inp"
@@ -52,12 +52,12 @@ def main():
     files = [Path(__file__), adapter, TRIAL / "scripts/run-web-parity.py", TRIAL / "tests/parity/compare.py",
              TRIAL / "portable/tests/Parity.Probe/Program.cs", TRIAL / "prototypes/VtkJsStreaming/src/client/src/workspace.ts",
              TRIAL / "prototypes/VtkJsStreaming/src/client/workspace.html"]
-    for folder in ["PrePoMax.Application", "PrePoMax.Persistence", "PrePoMax.Web"]:
+    for folder in ["Mustelem.Application", "Mustelem.Persistence", "Mustelem.Web"]:
         files.extend((TRIAL / "portable" / folder).glob("*.cs"))
     RUN.write(output / "inputs.json", {"captureSha256": RUN.digest(baseline), "fixtureSha256": RUN.digest(fixture), "referenceInvocation": command,
                                       "implementationSha256": {str(path.relative_to(REPO)): RUN.digest(path) for path in sorted(set(files))},
-                                      "webAssemblies": {path.name: RUN.digest(path) for path in (TRIAL / "portable/PrePoMax.Web/bin/Release/net10.0").glob("*.dll")}})
-    RUN.execute(command, REPO, output / "reference-process.log", dict(os.environ, PREPOMAX_PARITY_OUTPUT=str(output / "reference.json"), PREPOMAX_GPU="system"), timeout=110)
+                                      "webAssemblies": {path.name: RUN.digest(path) for path in (TRIAL / "portable/Mustelem.Web/bin/Release/net10.0").glob("*.dll")}})
+    RUN.execute(command, REPO, output / "reference-process.log", dict(os.environ, MUSTELEM_PARITY_OUTPUT=str(output / "reference.json"), MUSTELEM_GPU="system"), timeout=110)
     report = json.loads((output / "reference-run.json").read_text())
     if report["exitCode"] != 0 or report["exitStatus"] != "Ok" or report["invocation"]["settingsSaved"]:
         raise RuntimeError("Reference report/settings-preservation contract failed.")
@@ -69,7 +69,7 @@ def main():
         port = port_probe.getsockname()[1]
     stages, receipts, refused = [], [], []
     with (output / "web-host.log").open("wb") as log:
-        process = subprocess.Popen(["bash", "scripts/start-web-workspace.sh"], cwd=TRIAL, env=dict(os.environ, PREPOMAX_WEB_PORT=str(port)), stdout=log, stderr=subprocess.STDOUT)
+        process = subprocess.Popen(["bash", "scripts/start-web-workspace.sh"], cwd=TRIAL, env=dict(os.environ, MUSTELEM_WEB_PORT=str(port)), stdout=log, stderr=subprocess.STDOUT)
         try:
             web = RUN.Web(f"http://localhost:{port}")
             deadline = time.monotonic() + 30

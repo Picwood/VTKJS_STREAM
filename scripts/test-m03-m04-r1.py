@@ -12,11 +12,11 @@ import urllib.parse
 import urllib.request
 
 REPO = Path(__file__).resolve().parent.parent
-PORT = int(os.environ.get("PREPOMAX_M03_M04_PORT", "5195"))
+PORT = int((os.environ.get("MUSTELEM_M03_M04_PORT") or os.environ.get("PREPOMAX_M03_M04_PORT") or "5195"))
 BASE = f"http://localhost:{PORT}"
-CCX = Path(os.environ.get("PREPOMAX_CCX") or shutil.which("ccx") or "/usr/bin/ccx")
+CCX = Path((os.environ.get("MUSTELEM_CCX") or os.environ.get("PREPOMAX_CCX")) or shutil.which("ccx") or "/usr/bin/ccx")
 if not CCX.is_file() or not os.access(CCX, os.X_OK):
-    raise SystemExit(f"CalculiX binary not found at {CCX}. Set PREPOMAX_CCX.")
+    raise SystemExit(f"CalculiX binary not found at {CCX}. Set MUSTELEM_CCX.")
 
 BASE_INP = """*NODE, NSET=ALLNODES
 1, 0, 0, 0
@@ -147,8 +147,8 @@ def check(cond: bool, msg: str):
 
 def start_server(work_root: Path):
     env = os.environ.copy()
-    env["PREPOMAX_WEB_PORT"] = str(PORT)
-    env["PREPOMAX_WEB_WORK_ROOT"] = str(work_root)
+    env["MUSTELEM_WEB_PORT"] = str(PORT)
+    env["MUSTELEM_WEB_WORK_ROOT"] = str(work_root)
     proc = subprocess.Popen(
         ["bash", str(REPO / "scripts/start-web-workspace.sh")],
         cwd=REPO,
@@ -161,18 +161,18 @@ def start_server(work_root: Path):
     while time.time() < deadline:
         if proc.poll() is not None:
             out = proc.stdout.read() if proc.stdout else ""
-            raise RuntimeError(f"PrePoMax.Web exited early ({proc.returncode}): {out}")
+            raise RuntimeError(f"Mustelem.Web exited early ({proc.returncode}): {out}")
         try:
             urllib.request.urlopen(BASE + "/workspace.html", timeout=2).read()
             return proc
         except Exception:
             time.sleep(0.2)
     proc.terminate()
-    raise RuntimeError("PrePoMax.Web did not become ready in time.")
+    raise RuntimeError("Mustelem.Web did not become ready in time.")
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix="prepomax-m03-m04-"))
+    tmp = Path(tempfile.mkdtemp(prefix="mustelem-m03-m04-"))
     server = None
     try:
         server = start_server(tmp / "storage")

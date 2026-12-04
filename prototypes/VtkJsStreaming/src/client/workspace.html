@@ -3,23 +3,43 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PrePoMax · Engineering workspace</title>
+  <title>Mustelem · Engineering workspace</title>
   <meta name="description" content="Prepare finite element models, export CalculiX input and explore externally computed results." />
 </head>
 <body>
   <div class="web-app">
     <header class="web-header">
-      <a class="web-brand" href="/">PrePoMax <span>WEB WORKSPACE</span></a>
-      <nav aria-label="Workflow"><button id="prepare-tab" class="active">01 Prepare</button><button id="results-tab">02 Results</button><button id="optimize-tab">03 Optimize</button><button id="plugins-tab">04 Agents &amp; Plugins</button></nav>
-      <button id="account-button" type="button" class="account-badge">Account</button>
-      <button id="open-project" class="primary">Open / import</button>
-      <button id="save-project" disabled>Download project</button>
+      <a class="web-brand" href="/">Mustelem</a>
+      <div class="header-project">
+        <strong id="project-name">Untitled workspace</strong>
+        <span id="project-summary" class="header-meta">Open a project or import a model.</span>
+        <span id="revision" class="header-pill">No project</span>
+        <button id="unit-system-badge" type="button" class="header-pill header-unit-btn" title="Workspace unit system" disabled>mm-kg-s-C</button>
+        <button id="projects-button" type="button">Projects</button>
+      </div>
+      <nav aria-label="Workflow">
+        <button id="prepare-tab" class="active">1. Model</button>
+        <button id="results-tab">2. Results</button>
+        <button id="optimize-tab">3. Optimize</button>
+      </nav>
+      <div class="header-actions">
+        <button id="undo" disabled title="Undo">Undo</button>
+        <button id="redo" disabled title="Redo">Redo</button>
+        <button id="refresh" title="Refresh">Refresh</button>
+        <button id="open-project" class="primary">Open / import</button>
+        <button id="save-project" disabled>Download</button>
+        <button id="account-button" type="button" class="account-badge">Account</button>
+        <button id="plugins-tab" type="button" class="copilot-toggle-btn" aria-pressed="false" title="Toggle AI & Plugins Co-Pilot dock">AI &amp; Plugins</button>
+      </div>
     </header>
-    <div class="project-bar"><strong id="project-name">Untitled workspace</strong><span id="project-summary">Open a project or import a volume mesh to begin.</span><span id="revision">No project</span><button id="projects-button" type="button">Projects</button><button id="refresh">Refresh</button><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
     <main class="web-workspace">
       <aside class="explorer-panel">
         <section id="prepare-panel">
-          <div class="panel-label">MODEL EXPLORER</div>
+          <div class="tree-toolbar">
+            <div class="panel-label">MODEL TREE</div>
+            <input id="tree-filter-input" type="search" placeholder="Filter tree…" aria-label="Filter model tree" />
+            <button id="tree-expand-toggle" type="button" class="tree-action-btn" title="Collapse / expand all branches" aria-label="Collapse or expand all branches">⊟</button>
+          </div>
           <details id="import-report" hidden><summary>INP import report</summary><p>Supported mesh, materials, solid sections and supported static-step histories were retained. Review skipped definitions and any generated defaults before solving.</p><ul id="import-warnings"></ul></details>
           <div id="model-tree" class="tree-scroll"><p class="muted">Your model hierarchy will appear here.</p></div>
           <div id="object-inspector" class="object-inspector">
@@ -29,8 +49,10 @@
           <div id="m10-composites-root" class="m10-composites" hidden></div>
           <div class="export-footer">
             <button id="run-analysis-btn" type="button" class="primary run-analysis-btn" disabled><span class="btn-symbol" data-static-symbol="solver-run" aria-hidden="true"></span>Run CalculiX analysis</button>
-            <button id="export-input" disabled><span class="btn-symbol" data-static-symbol="export" aria-hidden="true"></span>Export CalculiX input</button>
-            <button id="export-handoff" class="secondary-export-btn" disabled>Download handoff bundle (.zip)</button>
+            <div class="export-secondary-row">
+              <button id="export-input" disabled><span class="btn-symbol" data-static-symbol="export" aria-hidden="true"></span>Export INP</button>
+              <button id="export-handoff" class="secondary-export-btn" disabled>Bundle (.zip)</button>
+            </div>
           </div>
         </section>
         <section id="results-panel" hidden>
@@ -40,13 +62,7 @@
             <button id="results-mode-fatigue" type="button">Fatigue</button>
           </div>
           <div id="results-fields-view">
-          <div class="card-heading">
-            <span class="symbol-badge symbol-badge-md" data-static-symbol="results" aria-hidden="true"></span>
-            <div>
-              <span class="card-kicker">Post-processing</span>
-              <h2>Inspect your results</h2>
-            </div>
-          </div>
+          <div id="results-tree-root" class="results-tree"></div>
           <div id="attach-results">
             <p class="muted">Upload the FRD (and optional DAT history) from your external solver run.</p>
             <label class="upload-result"><span class="upload-result-title"><span class="btn-symbol" data-static-symbol="upload" aria-hidden="true"></span>Upload FRD results</span><input id="result-file" type="file" accept=".frd" disabled /></label>
@@ -84,13 +100,17 @@
           <div class="panel-label">OPTIMIZE · VERTEX MORPHING</div>
           <div id="optimize-root"></div>
         </section>
-        <section id="plugins-panel" hidden>
-          <div id="plugins-root" class="m11-host"></div>
-        </section>
-        <p class="pilot-note">Projects, revisions and managed artifacts are saved durably across server restarts.</p>
       </aside>
       <section class="view-panel" aria-label="Model viewport">
-        <div class="view-toolbar"><button id="fit" disabled>Fit model</button><label>View <select id="camera" disabled><option value="isometric">Isometric</option><option value="front">Front</option><option value="back">Back</option><option value="left">Left</option><option value="right">Right</option><option value="top">Top</option><option value="bottom">Bottom</option></select></label><button id="projection-toggle" type="button" class="toolbar-toggle active" aria-pressed="true" title="Toggle Orthographic / Perspective projection" disabled>Ortho</button><button id="box-zoom-toggle" type="button" class="toolbar-toggle" aria-pressed="false" title="Drag a box in the viewport to zoom" disabled>Box zoom</button><label>Nav <select id="nav-mode" title="Viewport mouse navigation mode"><option value="trackball">Standard</option><option value="prepomax">PrePoMax</option></select></label><label><input id="scalar-colors" type="checkbox" checked /> Scalar colors</label><label><input id="mesh-edges" type="checkbox" checked /> Mesh edges</label><span id="scene-counts"></span></div>
+        <div class="view-toolbar-stack">
+          <div class="view-toolbar"><button id="fit" disabled>Fit model</button><label>View <select id="camera" disabled><option value="isometric">Isometric</option><option value="front">Front</option><option value="back">Back</option><option value="left">Left</option><option value="right">Right</option><option value="top">Top</option><option value="bottom">Bottom</option></select></label><button id="projection-toggle" type="button" class="toolbar-toggle active" aria-pressed="true" title="Toggle Orthographic / Perspective projection" disabled>Ortho</button><button id="box-zoom-toggle" type="button" class="toolbar-toggle" aria-pressed="false" title="Drag a box in the viewport to zoom" disabled>Box zoom</button><button id="section-cut-toggle" type="button" class="toolbar-toggle" aria-pressed="false" title="Slice model with live section plane" disabled>Section cut</button><label>Nav <select id="nav-mode" title="Viewport mouse navigation mode"><option value="trackball">Standard</option><option value="mustelem">Mustelem</option></select></label><label><input id="scalar-colors" type="checkbox" checked /> Scalar colors</label><label><input id="mesh-edges" type="checkbox" checked /> Mesh edges</label><label><input id="setup-glyphs-toggle" type="checkbox" checked /> Loads &amp; BCs</label><span id="scene-counts"></span></div>
+          <div id="section-cut-bar" class="section-cut-bar" hidden>
+            <label>Axis <select id="model-section-axis"><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option></select></label>
+            <label class="section-slider-wrap">Plane <input id="model-section-pos" type="range" min="5" max="95" value="50" /></label>
+            <label><input id="model-section-invert" type="checkbox" /> Flip</label>
+            <button id="model-section-reset" type="button">Reset cut</button>
+          </div>
+        </div>
         <div id="web-viewport"><div id="empty-state"><div class="empty-card"><span class="empty-mark symbol-badge symbol-badge-lg" data-static-symbol="field-output" aria-hidden="true"></span><h1>A workspace for your analysis.</h1><p>Prepare your model here. Run your solver externally.<br />Bring the results back to inspect them in 3D.</p><button id="empty-open" class="primary">Open a project, CAD or mesh</button><small>PMA projects · CAD (STEP / IGES / BREP / STL) · CalculiX / Abaqus INP · FRD · Medit · Gmsh 2.2</small></div></div></div>
         <div id="webgl-recovery-banner" class="webgl-recovery-banner" role="status" hidden><span>WebGL context was lost — your model and results are preserved.</span><button id="webgl-recover-btn" type="button" class="primary">Restore 3D view</button></div>
         <aside id="editor-drawer" class="editor-drawer" hidden aria-label="Object editor">
@@ -128,6 +148,13 @@
           </div>
         </aside>
       </section>
+      <aside id="plugins-panel" class="copilot-dock" hidden aria-label="AI and Plugins Co-Pilot">
+        <div class="copilot-dock-head">
+          <span>AI &amp; PLUGINS CO-PILOT</span>
+          <button id="copilot-close" type="button" class="icon-close" title="Close Co-Pilot dock" aria-label="Close Co-Pilot dock">×</button>
+        </div>
+        <div id="plugins-root" class="m11-host"></div>
+      </aside>
     </main>
     <footer><span class="status-dot"></span><output id="web-status" aria-live="polite">Starting workspace…</output><progress id="web-progress" aria-label="Operation progress" value="0" max="1" hidden></progress><button id="stop-upload" type="button" hidden>Cancel import</button></footer>
     <div id="web-error" role="alert" hidden></div>

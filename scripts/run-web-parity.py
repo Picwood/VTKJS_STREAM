@@ -83,7 +83,7 @@ def desktop_snapshot(mode, source, directory, executable):
     directory.mkdir()
     output = directory / "snapshot.json"
     report = directory / "run.json"
-    env = dict(os.environ, PREPOMAX_PARITY_MODE=mode, PREPOMAX_PARITY_OUTPUT=str(output), PREPOMAX_GPU="system")
+    env = dict(os.environ, MUSTELEM_PARITY_MODE=mode, MUSTELEM_PARITY_OUTPUT=str(output), MUSTELEM_GPU="system")
     command = [str(executable), "--noSettingsSave", "-f", str(source), "-u", "M_KG_S_C",
                "--script", str(TRIAL / "tests/parity/reference_snapshot.py"), "-g", "No", "-x", "Yes",
                "-w", str(directory), "--report", str(report), "--timeout", "90"]
@@ -116,7 +116,7 @@ def main():
     dotnet = shutil.which("dotnet")
     if not dotnet:
         raise RuntimeError("The .NET SDK is required.")
-    for name in ["tests/Parity.Probe/Parity.Probe.csproj", "PrePoMax.Web/PrePoMax.Web.csproj"]:
+    for name in ["tests/Parity.Probe/Parity.Probe.csproj", "Mustelem.Web/Mustelem.Web.csproj"]:
         execute([dotnet, "build", name, "-c", "Release", "--nologo", "-v:q"], portable, output / (Path(name).stem + "-build.log"))
     fixtures = {
         "sparse": TRIAL / "tests/parity/fixtures/tetra-sparse.inp",
@@ -130,10 +130,10 @@ def main():
         "baselineManifestSha256": digest(baseline),
         "implementationSha256": {str(path.relative_to(REPO)): digest(path) for path in [
             Path(__file__).resolve(), TRIAL / "tests/parity/reference_snapshot.py", TRIAL / "tests/parity/compare.py",
-            portable / "PrePoMax.Application/ProjectParitySnapshot.cs", portable / "PrePoMax.Web/ParityEndpoints.cs",
-            portable / "PrePoMax.Web/Program.cs", portable / "tests/Parity.Probe/Program.cs",
+            portable / "Mustelem.Application/ProjectParitySnapshot.cs", portable / "Mustelem.Web/ParityEndpoints.cs",
+            portable / "Mustelem.Web/Program.cs", portable / "tests/Parity.Probe/Program.cs",
         ]},
-        "webAssemblies": {path.name: digest(path) for path in sorted((portable / "PrePoMax.Web/bin/Release/net10.0").glob("*.dll"))},
+        "webAssemblies": {path.name: digest(path) for path in sorted((portable / "Mustelem.Web/bin/Release/net10.0").glob("*.dll"))},
         "fixtures": {name: {"path": str(path.relative_to(REPO)), "sha256": digest(path)} for name, path in fixtures.items()},
         "scope": "Bounded document/elastic-material readback, sparse node-set membership and complete immutable DISP.U1 field values; not complete source scripts.",
         "unitSetup": "Both adapters receive M_KG_S_C. Web PMAs are prepared fixtures; the current mesh-import UI's default Undefined unit state is not claimed equivalent.",
@@ -143,7 +143,7 @@ def main():
     with socket.socket() as socket_probe:
         socket_probe.bind(("127.0.0.1", 0))
         port = socket_probe.getsockname()[1]
-    env = dict(os.environ, PREPOMAX_WEB_PORT=str(port), PREPOMAX_WEB_PARITY="1")
+    env = dict(os.environ, MUSTELEM_WEB_PORT=str(port), MUSTELEM_WEB_PARITY="1")
     with (output / "web-host.log").open("wb") as log:
         process = subprocess.Popen(["bash", "scripts/start-web-workspace.sh"], cwd=TRIAL, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:

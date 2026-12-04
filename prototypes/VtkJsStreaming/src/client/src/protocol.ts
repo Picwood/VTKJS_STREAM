@@ -136,7 +136,7 @@ export interface HostActorContour {
 }
 
 export interface HostActorContourStateMessage {
-  readonly type: 'prepomax.actor-contours.updated-v1';
+  readonly type: 'mustelem.actor-contours.updated-v1' | 'prepomax.actor-contours.updated-v1';
   readonly actors: readonly HostActorContour[];
 }
 
@@ -245,7 +245,7 @@ export interface FrustumCompletedPayload {
 export type HostSelectionOperation = 'replace' | 'add' | 'subtract' | 'intersect';
 
 export interface HostValidatedPickMessage {
-  readonly type: 'prepomax.pick.validated-v1';
+  readonly type: 'mustelem.pick.validated-v1' | 'prepomax.pick.validated-v1';
   readonly validated: true;
   readonly sourceElementId: number;
   readonly sourceNodeId: number;
@@ -259,7 +259,7 @@ export interface HostValidatedPickMessage {
 }
 
 export interface HostValidatedAreaMessage {
-  readonly type: 'prepomax.area.validated-v1';
+  readonly type: 'mustelem.area.validated-v1' | 'prepomax.area.validated-v1';
   readonly validated: true;
   readonly triangles: readonly ResolvedAreaTriangle[];
   readonly cameraDirection: readonly [number, number, number];
@@ -272,7 +272,7 @@ export interface HostValidatedAreaMessage {
 }
 
 export interface HostSelectionStateMessage {
-  readonly type: 'prepomax.selection.updated-v1';
+  readonly type: 'mustelem.selection.updated-v1' | 'prepomax.selection.updated-v1';
   readonly item: 'none' | 'node' | 'element' | 'surface' | 'geometry-edge' | 'geometry' | 'part' | 'unsupported';
   readonly ids: readonly number[];
   readonly actorNames: readonly string[];
@@ -281,7 +281,7 @@ export interface HostSelectionStateMessage {
 }
 
 export interface HostActorHighlightStateMessage {
-  readonly type: 'prepomax.actor-highlights.updated-v1';
+  readonly type: 'mustelem.actor-highlights.updated-v1' | 'prepomax.actor-highlights.updated-v1';
   readonly actorNames: readonly string[];
 }
 
@@ -296,7 +296,7 @@ export interface HostAnnotation {
 }
 
 export interface HostAnnotationStateMessage {
-  readonly type: 'prepomax.annotations.updated-v1';
+  readonly type: 'mustelem.annotations.updated-v1' | 'prepomax.annotations.updated-v1';
   readonly annotations: readonly HostAnnotation[];
 }
 
@@ -308,7 +308,7 @@ export interface HostSphereSymbol {
 }
 
 export interface HostSphereSymbolStateMessage {
-  readonly type: 'prepomax.sphere-symbols.updated-v1';
+  readonly type: 'mustelem.sphere-symbols.updated-v1' | 'prepomax.sphere-symbols.updated-v1';
   readonly symbols: readonly HostSphereSymbol[];
 }
 
@@ -324,7 +324,7 @@ export interface HostTransientPrimitive {
 }
 
 export interface HostTransientPrimitiveStateMessage {
-  readonly type: 'prepomax.transient-primitives.updated-v1';
+  readonly type: 'mustelem.transient-primitives.updated-v1' | 'prepomax.transient-primitives.updated-v1';
   readonly primitives: readonly HostTransientPrimitive[];
 }
 
@@ -346,7 +346,7 @@ export interface HostCaption {
 }
 
 export interface HostCoordinateOverlayStateMessage {
-  readonly type: 'prepomax.coordinate-overlays.updated-v1';
+  readonly type: 'mustelem.coordinate-overlays.updated-v1' | 'prepomax.coordinate-overlays.updated-v1';
   readonly axes: readonly HostCoordinateAxis[];
   readonly captions: readonly HostCaption[];
 }
@@ -364,12 +364,12 @@ export interface HostDirectionalGlyph {
 }
 
 export interface HostDirectionalGlyphStateMessage {
-  readonly type: 'prepomax.directional-glyphs.updated-v1';
+  readonly type: 'mustelem.directional-glyphs.updated-v1' | 'prepomax.directional-glyphs.updated-v1';
   readonly glyphs: readonly HostDirectionalGlyph[];
 }
 
 export interface HostViewportAppearanceMessage {
-  readonly type: 'prepomax.viewport-appearance.updated-v1';
+  readonly type: 'mustelem.viewport-appearance.updated-v1' | 'prepomax.viewport-appearance.updated-v1';
   readonly gradient: boolean;
   readonly topRgb: readonly [number, number, number];
   readonly bottomRgb: readonly [number, number, number];
@@ -379,18 +379,18 @@ export interface HostViewportAppearanceMessage {
 }
 
 export interface HostOrientationMarkerMessage {
-  readonly type: 'prepomax.orientation-marker.updated-v1';
+  readonly type: 'mustelem.orientation-marker.updated-v1' | 'prepomax.orientation-marker.updated-v1';
   readonly visible: boolean;
 }
 
 export interface HostScaleWidgetMessage {
-  readonly type: 'prepomax.scale-widget.updated-v1';
+  readonly type: 'mustelem.scale-widget.updated-v1' | 'prepomax.scale-widget.updated-v1';
   readonly visible: boolean;
   readonly unit: string;
 }
 
 export interface HostScalarLegendMessage {
-  readonly type: 'prepomax.scalar-legend.updated-v1';
+  readonly type: 'mustelem.scalar-legend.updated-v1' | 'prepomax.scalar-legend.updated-v1';
   readonly visible: boolean;
   readonly fieldName: string;
   readonly componentName: string;
@@ -406,7 +406,7 @@ export interface HostScalarLegendMessage {
 }
 
 export interface HostColorBarMessage {
-  readonly type: 'prepomax.color-bar.updated-v1';
+  readonly type: 'mustelem.color-bar.updated-v1' | 'prepomax.color-bar.updated-v1';
   readonly visible: boolean;
   readonly drawBackground: boolean;
   readonly drawBorder: boolean;
@@ -415,7 +415,7 @@ export interface HostColorBarMessage {
 }
 
 export interface HostStatusBlockMessage {
-  readonly type: 'prepomax.status-block.updated-v1';
+  readonly type: 'mustelem.status-block.updated-v1' | 'prepomax.status-block.updated-v1';
   readonly visible: boolean;
   readonly drawBackground: boolean;
   readonly drawBorder: boolean;
@@ -423,14 +423,14 @@ export interface HostStatusBlockMessage {
 }
 
 export interface HostResultWidgetLayoutMessage {
-  readonly type: 'prepomax.result-widget-layout.updated-v1';
+  readonly type: 'mustelem.result-widget-layout.updated-v1' | 'prepomax.result-widget-layout.updated-v1';
   readonly scalarLegend: Readonly<{ top: number; left: number }>;
   readonly colorBar: Readonly<{ top: number; left: number }>;
   readonly statusBlock: Readonly<{ top: number; right: number }>;
 }
 
 export interface HostGraphicsInteractionMessage {
-  readonly type: 'prepomax.graphics-interaction.updated-v1';
+  readonly type: 'mustelem.graphics-interaction.updated-v1' | 'prepomax.graphics-interaction.updated-v1';
   readonly pointSmoothing: boolean;
   readonly lineSmoothing: boolean;
   readonly primaryHighlightRgb: readonly [number, number, number];
@@ -439,7 +439,7 @@ export interface HostGraphicsInteractionMessage {
 }
 
 export interface HostTransformationStateMessage {
-  readonly type: 'prepomax.transformations.updated-v1';
+  readonly type: 'mustelem.transformations.updated-v1' | 'prepomax.transformations.updated-v1';
   readonly visible: boolean;
   readonly matrices: readonly (readonly number[])[];
 }
@@ -447,7 +447,7 @@ export interface HostTransformationStateMessage {
 export type HostAnnotationAction = 'reset' | 'delete' | 'settings';
 
 export interface HostAnnotationActionMessage {
-  readonly type: 'prepomax.annotation.action-v1';
+  readonly type: 'mustelem.annotation.action-v1' | 'prepomax.annotation.action-v1';
   readonly name: string;
   readonly action: HostAnnotationAction;
 }

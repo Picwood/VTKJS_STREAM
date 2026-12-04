@@ -18,7 +18,7 @@ function node(partial: Partial<ActionTreeNode>): ActionTreeNode {
 
 describe('treeActions', () => {
   it('maps creatable collections to contextual create actions', () => {
-    expect(collectionActions(node({ kind: 'collection', creator: 'material' })).map(a => a.action)).toEqual(['material-add']);
+    expect(collectionActions(node({ kind: 'collection', creator: 'material' })).map(a => a.action)).toEqual(['material-add', 'material-library-add']);
     expect(collectionActions(node({ kind: 'collection', creator: 'boundary' })).map(a => a.action)).toEqual(['boundary-add', 'support-add', 'temp-bc-add']);
     expect(collectionActions(node({ kind: 'collection', creator: 'temperature-bc' })).map(a => a.action)).toEqual(['temp-bc-add']);
     expect(collectionActions(node({ kind: 'collection', creator: 'amplitude' })).map(a => a.action)).toEqual(['amplitude-add', 'amplitude-assign']);
@@ -33,7 +33,7 @@ describe('treeActions', () => {
     expect(collectionActions(node({ kind: 'collection', creator: 'analysis-job' })).map(a => a.action)).toEqual(['analysis-job-run']);
     expect(collectionActions(node({ kind: 'collection', creator: 'reference-point' })).map(a => a.action)).toEqual(['rp-add']);
     expect(collectionActions(node({ kind: 'collection', creator: 'interaction' })).map(a => a.action)).toEqual(['interaction-add']);
-    expect(collectionActions(node({ kind: 'collection', creator: 'contact-pair' })).map(a => a.action)).toEqual(['contact-pair-add']);
+    expect(collectionActions(node({ kind: 'collection', creator: 'contact-pair' })).map(a => a.action)).toEqual(['contact-pair-add', 'contact-auto-detect']);
     expect(collectionActions(node({ kind: 'collection', creator: 'field-output' })).map(a => a.action)).toEqual(['field-output-add']);
     expect(collectionActions(node({ kind: 'collection', creator: 'history-output' })).map(a => a.action)).toEqual(['history-output-add']);
     expect(collectionActions(node({ kind: 'collection', creator: null }))).toEqual([]);

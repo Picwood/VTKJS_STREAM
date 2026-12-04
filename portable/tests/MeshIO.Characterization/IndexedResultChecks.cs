@@ -1,14 +1,14 @@
 using System.IO.Compression;
 using CaeResults;
-using PrePoMax.Application;
-using PrePoMax.Persistence;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 internal static class IndexedResultChecks
 {
     public static void Run(Action<bool, string> check, string project)
     {
         string root = Directory.CreateTempSubdirectory("indexed-result-checks-").FullName;
-        string[] Temps() => Directory.GetDirectories(Path.GetTempPath(), "prepomax-result-index-*").Order().ToArray();
+        string[] Temps() => Directory.GetDirectories(Path.GetTempPath(), "mustelem-result-index-*").Order().ToArray();
         var before = Temps();
         byte[] original = File.ReadAllBytes(project);
         var saved = StaticProjectArchive.Open(project);

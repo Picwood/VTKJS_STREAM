@@ -44,7 +44,7 @@ export function decodeHostSelection(buffer: ArrayBuffer): HostSelectionStateMess
   const faceNodeIds = readCells(faceCount, faceNodeCount, 3, 32, readUint32, readInt32);
   const edgeNodeIds = readCells(edgeCount, edgeNodeCount, 2, 3, readUint32, readInt32);
   if (offset !== buffer.byteLength) throw new Error('The shared host selection has trailing bytes.');
-  return { type: 'prepomax.selection.updated-v1', item, ids, actorNames, faceNodeIds, edgeNodeIds };
+  return { type: 'mustelem.selection.updated-v1', item, ids, actorNames, faceNodeIds, edgeNodeIds };
 }
 
 function readCells(count: number, expectedReferences: number, minimum: number, maximum: number,

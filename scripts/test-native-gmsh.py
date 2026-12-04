@@ -24,9 +24,9 @@ def executable(variable, default, fallback=None):
         return str(fallback)
     raise RuntimeError(f"Missing {default}; install it or set {variable}.")
 
-local_sdk = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "prepomax/dotnet/dotnet"
-dotnet = executable("PREPOMAX_DOTNET", "dotnet", local_sdk)
-gmsh_command = executable("PREPOMAX_GMSH", "gmsh")
+local_sdk = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "mustelem/dotnet/dotnet"
+dotnet = executable("MUSTELEM_DOTNET", "dotnet", local_sdk)
+gmsh_command = executable("MUSTELEM_GMSH", "gmsh")
 
 def run(arguments, timeout=120):
     result = subprocess.run(arguments, cwd=repo / "portable", text=True,
@@ -35,7 +35,7 @@ def run(arguments, timeout=120):
         raise RuntimeError(f"Command failed ({result.returncode}): {arguments[0]}\n{result.stdout}")
     return result.stdout
 
-with tempfile.TemporaryDirectory(prefix="prepomax native géométrie ") as directory:
+with tempfile.TemporaryDirectory(prefix="mustelem native géométrie ") as directory:
     work = Path(directory)
     geometry = work / "unit cube.geo"
     mesh = work / "volume.msh"
@@ -60,10 +60,10 @@ with tempfile.TemporaryDirectory(prefix="prepomax native géométrie ") as direc
                               'Mesh.MeshSizeMin = 0.4; Mesh.MeshSizeFactor = 2;\n')
     print("CLI Gmsh:", run([gmsh_command, "-version"]).strip(), flush=True)
     run([gmsh_command, str(geometry), "-0", "-format", "step", "-o", str(step), "-v", "1"])
-    print(run([dotnet, "run", "--project", str(repo / "portable/PrePoMax.Cli"),
+    print(run([dotnet, "run", "--project", str(repo / "portable/Mustelem.Cli"),
                "--configuration", "Release", "--", "mesh-cad", str(step), str(application_project),
                "1000", "0.25", "0.3", gmsh_command], 180), end="", flush=True)
-    application = json.loads(run([dotnet, "run", "--project", str(repo / "portable/PrePoMax.Cli"),
+    application = json.loads(run([dotnet, "run", "--project", str(repo / "portable/Mustelem.Cli"),
                                   "--configuration", "Release", "--", "inspect", str(application_project)], 180))
     if (application["Nodes"] <= 0 or application["Elements"] <= 0 or application["Materials"] != ["ELASTIC"] or
             application["Parts"] != ["CAD_VOLUME_1"] or "CAD_VOLUME_1" not in application["ElementSets"] or
@@ -74,23 +74,23 @@ with tempfile.TemporaryDirectory(prefix="prepomax native géométrie ") as direc
             application["MeshingSetup"] != {"MaximumElementSize": 0.3, "MinimumElementSize": None,
                                              "Algorithm": "Delaunay", "Optimize": False, "SecondOrder": False}):
         raise RuntimeError("Application Gmsh project did not preserve the volume mesh, material, CAD regions and source geometry.")
-    topology_cli = [dotnet, str(repo / "portable/PrePoMax.Cli/bin/Release/net10.0/PrePoMax.Cli.dll")]
+    topology_cli = [dotnet, str(repo / "portable/Mustelem.Cli/bin/Release/net10.0/Mustelem.Cli.dll")]
     topology = json.loads(run(topology_cli + ["cad-topology", str(application_project)]))
     if ([sum(entity["Dimension"] == dim for entity in topology["Entities"]) for dim in range(4)] != [8, 12, 6, 1] or
             topology["SourceSha256"].lower() != application["GeometrySource"]["Sha256"] or
             application["CadTopology"] != {"Points": 8, "Curves": 12, "Surfaces": 6, "Volumes": 1, "PhysicalGroups": 0}):
         raise RuntimeError("STEP CAD boundary graph or source binding was not retained.")
-    run([dotnet, "run", "--project", str(repo / "portable/PrePoMax.Cli"),
+    run([dotnet, "run", "--project", str(repo / "portable/Mustelem.Cli"),
          "--configuration", "Release", "--", "extract-geometry", str(application_project), str(extracted_step)], 180)
     if extracted_step.read_bytes() != step.read_bytes():
         raise RuntimeError("Application did not extract the retained STEP source exactly.")
     print(f"PASS: application STEP -> Gmsh -> PMA: {application['Nodes']} nodes, {application['Elements']} elements, "
           f"{len(application['Surfaces'])} CAD faces and exact source geometry", flush=True)
-    print(run([dotnet, "run", "--project", str(repo / "portable/PrePoMax.Cli"),
+    print(run([dotnet, "run", "--project", str(repo / "portable/Mustelem.Cli"),
                "--configuration", "Release", "--", "remesh-cad", str(application_project),
                str(remeshed_project), "0.45", gmsh_command, "--min", "0.12",
                "--algorithm", "delaunay", "--optimize", "--second-order"], 180), end="", flush=True)
-    remeshed = json.loads(run([dotnet, "run", "--project", str(repo / "portable/PrePoMax.Cli"),
+    remeshed = json.loads(run([dotnet, "run", "--project", str(repo / "portable/Mustelem.Cli"),
                                "--configuration", "Release", "--", "inspect", str(remeshed_project)], 180))
     if (remeshed["Nodes"] <= 0 or remeshed["Elements"] <= 0 or remeshed["Materials"] != ["ELASTIC"] or
             remeshed["Parts"] != ["CAD_VOLUME_1"] or len(remeshed["Surfaces"]) != 6 or
@@ -100,10 +100,10 @@ with tempfile.TemporaryDirectory(prefix="prepomax native géométrie ") as direc
         raise RuntimeError("Retained-CAD remesh did not publish a valid fresh project with exact source identity.")
     print(f"PASS: retained STEP remesh with min/max, Delaunay, optimization and quadratic controls: "
           f"{remeshed['Nodes']} nodes, {remeshed['Elements']} elements and exact source geometry", flush=True)
-    print(run([dotnet, "run", "--project", str(repo / "portable/PrePoMax.Cli"),
+    print(run([dotnet, "run", "--project", str(repo / "portable/Mustelem.Cli"),
                "--configuration", "Release", "--", "remesh-cad", str(remeshed_project),
                str(stored_remesh_project)], 180), end="", flush=True)
-    stored_remesh = json.loads(run([dotnet, "run", "--project", str(repo / "portable/PrePoMax.Cli"),
+    stored_remesh = json.loads(run([dotnet, "run", "--project", str(repo / "portable/Mustelem.Cli"),
                                     "--configuration", "Release", "--", "inspect", str(stored_remesh_project)], 180))
     if stored_remesh["MeshingSetup"] != remeshed["MeshingSetup"] or stored_remesh["GeometrySource"] != remeshed["GeometrySource"]:
         raise RuntimeError("Stored Gmsh controls were not reused by the CLI remesh path.")
@@ -114,14 +114,14 @@ with tempfile.TemporaryDirectory(prefix="prepomax native géométrie ") as direc
     print("PASS: retained STEP boundary graph: 8 points, 12 curves, 6 faces, 1 volume; identical across remeshing", flush=True)
 
     quadratic_input = work / "quadratic.inp"
-    run([dotnet, "run", "--project", str(repo / "portable/PrePoMax.Cli"),
+    run([dotnet, "run", "--project", str(repo / "portable/Mustelem.Cli"),
          "--configuration", "Release", "--", "export", str(stored_remesh_project), str(quadratic_input)], 180)
     if "C3D10" not in quadratic_input.read_text():
         raise RuntimeError("Quadratic remesh did not export C3D10 solver elements.")
     print("PASS: quadratic stored-control remesh exports production C3D10 solver input", flush=True)
 
     # Validate spatial refinement independently from the saved control values.
-    cli = [dotnet, str(repo / "portable/PrePoMax.Cli/bin/Release/net10.0/PrePoMax.Cli.dll")]
+    cli = [dotnet, str(repo / "portable/Mustelem.Cli/bin/Release/net10.0/Mustelem.Cli.dll")]
     box_project = work / "local sizing.pma"
     box_copy = work / "stored local sizing.pma"
     box_input = work / "local sizing.inp"
@@ -215,11 +215,11 @@ with tempfile.TemporaryDirectory(prefix="prepomax native géométrie ") as direc
     if refused.returncode != 1 or "CAD topology changed" not in refused.stderr or refused_project.exists():
         raise RuntimeError("Changed CAD topology did not fail closed for stored face sizing: " + refused.stdout + refused.stderr)
     print("PASS: native face refinement rejects changed CAD topology without publishing a project", flush=True)
-    print(run([dotnet, "run", "--project", str(repo / "portable/PrePoMax.Cli"),
+    print(run([dotnet, "run", "--project", str(repo / "portable/Mustelem.Cli"),
                "--configuration", "Release", "--", "mesh-cad", str(named_geometry), str(named_project),
                "1000", "0.25", "0.3", gmsh_command, "--second-order",
                "--size-box", ".12", "-.01", "-.01", "-.01", ".35", "1.01", "1.01"], 180), end="", flush=True)
-    named = json.loads(run([dotnet, "run", "--project", str(repo / "portable/PrePoMax.Cli"),
+    named = json.loads(run([dotnet, "run", "--project", str(repo / "portable/Mustelem.Cli"),
                             "--configuration", "Release", "--", "inspect", str(named_project)], 180))
     expected_surfaces = {"XMIN", "XMAX", "YMIN", "YMAX", "ZMIN", "ZMAX"}
     if (named["Parts"] != ["BODY"] or "BODY" not in named["ElementSets"] or set(named["Surfaces"]) != expected_surfaces or
@@ -285,14 +285,14 @@ with tempfile.TemporaryDirectory(prefix="prepomax native géométrie ") as direc
         fake.chmod(0o755)
         refused = subprocess.run(topology_cli + ["mesh-cad", str(step), str(bad_output), "1000", "0", ".4", str(fake)],
                                  cwd=repo / "portable", capture_output=True, text=True, timeout=30)
-        if refused.returncode != 1 or bad_output.exists() or list(work.glob("*.prepomax-*.pma")):
+        if refused.returncode != 1 or bad_output.exists() or list(work.glob("*.mustelem-*.pma")):
             raise RuntimeError("Invalid native topology output published a project or left a staging archive.")
     print("PASS: native topology/mesh mismatches and dangling CAD references publish no project or staging archive", flush=True)
     slow_gmsh = work / "slow gmsh"
     slow_pid = work / "slow-gmsh.pid"
     slow_gmsh.write_text(f"#!/usr/bin/env python3\nimport os, time\nopen({str(slow_pid)!r}, 'w').write(str(os.getpid()))\ntime.sleep(30)\n")
     slow_gmsh.chmod(0o755)
-    cli = repo / "portable/PrePoMax.Cli/bin/Release/net10.0/PrePoMax.Cli.dll"
+    cli = repo / "portable/Mustelem.Cli/bin/Release/net10.0/Mustelem.Cli.dll"
     started = time.monotonic()
     cancelled = subprocess.Popen([dotnet, str(cli), "mesh-cad", str(step), str(cancelled_project),
                                   "1000", "0.25", "0.3", str(slow_gmsh)], cwd=repo / "portable",

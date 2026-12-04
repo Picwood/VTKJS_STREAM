@@ -28,8 +28,8 @@ GOLDEN_ARTIFACTS = [
     "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/tests/fixtures/calculix/cube-two-step.inp",
     "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/fixtures/composite_shells.inp",
     "PERSONAL/Linux_Port_trial/VTKJS_STREAM/scripts/MAG120-BENDING-BRAKE-V2.pma",
-    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/ExternalTools/PythonApi/prepomax_pmx_sdk.py",
-    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/PrePoMax.Web/ExternalTools/Fatigue/prepomax_fatigue_cuda_runner.py",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/Mustelem.Web/ExternalTools/PythonApi/mustelem_pmx_sdk.py",
+    "PERSONAL/Linux_Port_trial/VTKJS_STREAM/portable/Mustelem.Web/ExternalTools/Fatigue/mustelem_fatigue_cuda_runner.py",
 ]
 
 
@@ -163,7 +163,7 @@ def main():
                 "Large read-only indexed model viewing up to 4.59M nodes (MAG120-BENDING-BRAKE-V2.pma) and 3M-node / 5.99M-triangle progressive VTK.js WebGL2 streaming",
             ],
             "explicitUnresolvedGaps": [
-                "M01-T02: Native PrePoMax .pmx BinaryFormatter/protected archive write interoperability (web uses portable .pma archives + read-only .pmx inspection)",
+                "M01-T02: Native Mustelem .pmx BinaryFormatter/protected archive write interoperability (web uses portable .pma archives + read-only .pmx inspection)",
                 "M11-T01..T06: SRSuntour proprietary cylinder/sweep/bearing-contact/steerer-preload/virtual-friction/pressure-spring features (intentionally deprioritized by project owner)",
                 "Cross-host desktop oracle: Live side-by-side Windows/macOS Prepomac desktop comparison runs for in_progress cases (M00, M01, M03-M13)",
                 "Hardware/licensed optional backends: Real CuPy/CUDA GPU fatigue execution (unqualified; honest CPU fallback verified) and licensed MATLAB FATLAB host",

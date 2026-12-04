@@ -1,5 +1,5 @@
-using PrePoMax.Application;
-using PrePoMax.Persistence;
+using Mustelem.Application;
+using Mustelem.Persistence;
 using CaeModel;
 
 internal static class ProjectServiceChecks

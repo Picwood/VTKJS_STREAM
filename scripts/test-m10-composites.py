@@ -28,9 +28,9 @@ import urllib.request
 import zipfile
 
 REPO = Path(__file__).resolve().parent.parent
-PORT = int(os.environ.get("PREPOMAX_M10_PORT", "5201"))
+PORT = int((os.environ.get("MUSTELEM_M10_PORT") or os.environ.get("PREPOMAX_M10_PORT") or "5201"))
 BASE = f"http://localhost:{PORT}"
-CCX = Path(os.environ.get("PREPOMAX_CCX") or shutil.which("ccx") or "/usr/bin/ccx")
+CCX = Path((os.environ.get("MUSTELEM_CCX") or os.environ.get("PREPOMAX_CCX")) or shutil.which("ccx") or "/usr/bin/ccx")
 FIXTURE = REPO / "scripts" / "fixtures" / "composite_shells.inp"
 
 if not CCX.is_file() or not os.access(CCX, os.X_OK):
@@ -88,22 +88,22 @@ class Client:
 
 
 def start_server(data_root: Path):
-    renderer_dll = REPO / "prototypes" / "VtkJsStreaming" / "src" / "PrePoMax.Render.Server" / "bin" / "Release" / "net8.0" / "PrePoMax.Render.Server.dll"
-    web_dll = REPO / "portable" / "PrePoMax.Web" / "bin" / "Release" / "net10.0" / "PrePoMax.Web.dll"
+    renderer_dll = REPO / "prototypes" / "VtkJsStreaming" / "src" / "Mustelem.Render.Server" / "bin" / "Release" / "net8.0" / "Mustelem.Render.Server.dll"
+    web_dll = REPO / "portable" / "Mustelem.Web" / "bin" / "Release" / "net10.0" / "Mustelem.Web.dll"
     dotnet_bin = shutil.which("dotnet") or "/usr/bin/dotnet"
     log_path = data_root / "server.log"
     env = os.environ.copy()
     env.update({
         "DOTNET_ROLL_FORWARD": "Major",
-        "PREPOMAX_WEB_PORT": str(PORT),
-        "PREPOMAX_WEB_DOTNET": dotnet_bin,
-        "PREPOMAX_WEB_RENDER_SERVER": str(renderer_dll),
-        "PREPOMAX_WEB_CLIENT_ROOT": str(REPO / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"),
-        "PREPOMAX_WEB_WORK_ROOT": str(data_root),
-        "PREPOMAX_WEB_REQUIRE_AUTH": "1",
-        "PREPOMAX_WEB_OPERATION_TIMEOUT_SECONDS": "180",
-        "PREPOMAX_WEB_CCX": str(CCX),
-        "PREPOMAX_CCX": str(CCX),
+        "MUSTELEM_WEB_PORT": str(PORT),
+        "MUSTELEM_WEB_DOTNET": dotnet_bin,
+        "MUSTELEM_WEB_RENDER_SERVER": str(renderer_dll),
+        "MUSTELEM_WEB_CLIENT_ROOT": str(REPO / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"),
+        "MUSTELEM_WEB_WORK_ROOT": str(data_root),
+        "MUSTELEM_WEB_REQUIRE_AUTH": "1",
+        "MUSTELEM_WEB_OPERATION_TIMEOUT_SECONDS": "180",
+        "MUSTELEM_WEB_CCX": str(CCX),
+        "MUSTELEM_CCX": str(CCX),
     })
     log_f = open(log_path, "ab")
     proc = subprocess.Popen(
@@ -152,7 +152,7 @@ def main():
         check(cond, msg)
         checks += 1
 
-    data_root = Path(tempfile.mkdtemp(prefix="prepomax-m10-http-"))
+    data_root = Path(tempfile.mkdtemp(prefix="mustelem-m10-http-"))
     proc = None
     try:
         proc = start_server(data_root)

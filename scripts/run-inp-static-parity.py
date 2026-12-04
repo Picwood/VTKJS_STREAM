@@ -66,13 +66,13 @@ def main():
                 raise RuntimeError('Reference source/runtime drift: ' + item['path'])
     verify()
     dotnet = shutil.which('dotnet')
-    for project in ['tests/Parity.Probe/Parity.Probe.csproj', 'PrePoMax.Web/PrePoMax.Web.csproj']:
+    for project in ['tests/Parity.Probe/Parity.Probe.csproj', 'Mustelem.Web/Mustelem.Web.csproj']:
         RUN.execute([dotnet, 'build', project, '-c', 'Release', '--nologo', '-v:q'], TRIAL / 'portable', output / (Path(project).stem + '-build.log'))
     probe = TRIAL / 'portable/tests/Parity.Probe/bin/Release/net10.0/Parity.Probe.dll'
     fixtures = [TRIAL / ('tests/parity/fixtures/static-step-' + name + '.inp') for name in ['calculix', 'abaqus']]
     adapter = TRIAL / 'tests/parity/reference_inp_static.py'
     files = [Path(__file__), adapter, TRIAL / 'portable/tests/Parity.Probe/Program.cs', TRIAL / 'scripts/run-web-parity.py', TRIAL / 'tests/parity/compare.py', *fixtures]
-    for folder in ['PrePoMax.Application', 'PrePoMax.Persistence', 'PrePoMax.Web']:
+    for folder in ['Mustelem.Application', 'Mustelem.Persistence', 'Mustelem.Web']:
         files.extend((TRIAL / 'portable' / folder).glob('*.cs'))
     RUN.write(output / 'inputs.json', {'captureSha256': RUN.digest(args.baseline), 'implementationSha256': {str(path.relative_to(REPO)): RUN.digest(path) for path in sorted(set(files))}})
     with socket.socket() as probe_port:
@@ -81,7 +81,7 @@ def main():
     comparisons, negative = [], []
     solver_checked = False
     with (output / 'web-host.log').open('wb') as log:
-        process = subprocess.Popen(['bash', 'scripts/start-web-workspace.sh'], cwd=TRIAL, env=dict(os.environ, PREPOMAX_WEB_PORT=str(port)), stdout=log, stderr=subprocess.STDOUT)
+        process = subprocess.Popen(['bash', 'scripts/start-web-workspace.sh'], cwd=TRIAL, env=dict(os.environ, MUSTELEM_WEB_PORT=str(port)), stdout=log, stderr=subprocess.STDOUT)
         try:
             web = RUN.Web(f'http://localhost:{port}')
             deadline = time.monotonic() + 30
@@ -102,7 +102,7 @@ def main():
                 if shutil.which('xvfb-run'):
                     command = ['xvfb-run', '-a', *command]
                 RUN.write(case / 'invocation.json', command)
-                RUN.execute(command, REPO, case / 'reference-process.log', dict(os.environ, PREPOMAX_PARITY_OUTPUT=str(case / 'reference.json'), PREPOMAX_GPU='system'), timeout=110)
+                RUN.execute(command, REPO, case / 'reference-process.log', dict(os.environ, MUSTELEM_PARITY_OUTPUT=str(case / 'reference.json'), MUSTELEM_GPU='system'), timeout=110)
                 report = json.loads((case / 'reference-run.json').read_text())
                 if report['exitCode'] != 0 or report['exitStatus'] != 'Ok' or report['invocation']['settingsSaved']:
                     raise RuntimeError('Reference run/settings-preservation contract failed.')

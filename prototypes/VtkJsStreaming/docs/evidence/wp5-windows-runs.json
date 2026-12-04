@@ -1,5 +1,5 @@
 {
-  "schema": "prepomax-wp5-run-summary-v1",
+  "schema": "mustelem-wp5-run-summary-v1",
   "capturedUtc": "2026-08-05T21:05:30Z",
   "environment": {
     "os": "Windows 10 x64",

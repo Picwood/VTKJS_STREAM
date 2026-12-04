@@ -2,7 +2,7 @@ import type { HostViewportAppearanceMessage } from './protocol';
 
 export function normalizeHostViewportAppearance(value: unknown): HostViewportAppearanceMessage {
   const message = value as Partial<HostViewportAppearanceMessage> | null;
-  if (!message || message.type !== 'prepomax.viewport-appearance.updated-v1'
+  if (!message || (message.type !== 'mustelem.viewport-appearance.updated-v1' && message.type !== 'prepomax.viewport-appearance.updated-v1')
     || typeof message.gradient !== 'boolean' || typeof message.redraw !== 'boolean'
     || !isRgb(message.topRgb) || !isRgb(message.bottomRgb)
     || !isUnitValue(message.ambient) || !isUnitValue(message.diffuse))

@@ -2,7 +2,7 @@ import type { HostActorContour, HostActorContourStateMessage } from './protocol'
 
 export function normalizeHostActorContours(value: unknown): readonly HostActorContour[] {
   const message = value as Partial<HostActorContourStateMessage> | null;
-  if (!message || message.type !== 'prepomax.actor-contours.updated-v1'
+  if (!message || (message.type !== 'mustelem.actor-contours.updated-v1' && message.type !== 'prepomax.actor-contours.updated-v1')
     || !Array.isArray(message.actors) || message.actors.length > 4096) {
     throw new Error('The embedded host sent an invalid actor-contour state.');
   }

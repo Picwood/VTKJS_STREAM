@@ -133,7 +133,7 @@ test('prepare a model, download input and inspect external results in the browse
   expect(fieldResources).toHaveLength(1);
   await expect(canvas).toHaveAttribute('data-reuse-check', 'original');
   await page.getByRole('button', { name: 'Fit model', exact: true }).click();
-  await page.screenshot({ path: '/tmp/prepomax-web-workspace.png' });
+  await page.screenshot({ path: '/tmp/mustelem-web-workspace.png' });
   await testInfo.attach('web-results-workspace', { body: await page.screenshot(), contentType: 'image/png' });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

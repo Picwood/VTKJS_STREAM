@@ -32,7 +32,7 @@ function idFixture(count: number): ArrayBuffer {
 describe('shared host selection decoder', () => {
   it('decodes ids, names, faces, and edges', () => {
     expect(decodeHostSelection(fixture())).toEqual({
-      type: 'prepomax.selection.updated-v1', item: 'geometry', ids: [11, 12], actorNames: ['Part 1'],
+      type: 'mustelem.selection.updated-v1', item: 'geometry', ids: [11, 12], actorNames: ['Part 1'],
       faceNodeIds: [[11, 12, 13]], edgeNodeIds: [[12, 13]],
     });
   });

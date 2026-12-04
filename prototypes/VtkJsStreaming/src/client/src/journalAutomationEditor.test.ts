@@ -7,7 +7,7 @@ import {
 } from './journalAutomationEditor';
 
 describe('journalAutomationEditor pure utilities (M13)', () => {
-  it('maps PrePoMax unattended exit codes to badge styles and labels', () => {
+  it('maps Mustelem unattended exit codes to badge styles and labels', () => {
     expect(exitStatusBadgeClass(0)).toBe('m11-pill green');
     expect(exitStatusBadgeClass(5)).toBe('m11-pill warn');
     expect(exitStatusBadgeClass(4)).toBe('m11-pill warn');

@@ -59,7 +59,7 @@ class SessionChecks(unittest.TestCase):
             source.write_bytes(b'external-change')
             with self.assertRaises(OSError): session.save()
             self.assertTrue(session.dirty)
-            self.assertFalse(list(Path(root).glob('.prepomax-save-*')))
+            self.assertFalse(list(Path(root).glob('.mustelem-save-*')))
             session.close()
             self.assertTrue((session.directory / 'session.json').exists())
             self.assertEqual(session.current.read_bytes(), b'edited')

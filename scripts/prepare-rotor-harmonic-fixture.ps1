@@ -1,6 +1,6 @@
 param(
     [string]$SourcePath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'examples\rotor.inp'),
-    [string]$OutputDirectory = (Join-Path ([System.IO.Path]::GetTempPath()) ('prepomax-rotor-harmonic-' + [Guid]::NewGuid().ToString('N'))),
+    [string]$OutputDirectory = (Join-Path ([System.IO.Path]::GetTempPath()) ('mustelem-rotor-harmonic-' + [Guid]::NewGuid().ToString('N'))),
     [string]$SolverPath
 )
 
@@ -17,7 +17,7 @@ if ($sourceText -notmatch '(?im)^\*complex frequency[^\r\n]*coriolis') {
 if ([string]::IsNullOrWhiteSpace($SolverPath)) {
     $solver = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'PrePoMax*') -Recurse -Filter 'ccx_dynamic.exe' `
         -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-    if ($null -eq $solver) { throw 'An installed PrePoMax ccx_dynamic.exe was not found.' }
+    if ($null -eq $solver) { throw 'An installed Mustelem ccx_dynamic.exe was not found.' }
     $SolverPath = $solver.FullName
 }
 else { $SolverPath = (Resolve-Path $SolverPath).Path }

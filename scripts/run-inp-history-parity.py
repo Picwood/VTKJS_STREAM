@@ -58,13 +58,13 @@ def main():
             if RUN.digest(REPO / item['path']) != item['sha256']:
                 raise RuntimeError('Reference source/runtime drift: ' + item['path'])
     verify()
-    for project in ['tests/Parity.Probe', 'PrePoMax.Web']:
+    for project in ['tests/Parity.Probe', 'Mustelem.Web']:
         RUN.execute(['dotnet', 'build', project, '-c', 'Release', '-v:q'], TRIAL / 'portable', output / (Path(project).name + '-build.log'))
     probe = TRIAL / 'portable/tests/Parity.Probe/bin/Release/net10.0/Parity.Probe.dll'
     adapter = TRIAL / 'tests/parity/reference_inp_history.py'
     fixture_root = TRIAL / 'tests/parity/fixtures'
     tracked = [Path(__file__), adapter, TRIAL / 'portable/tests/Parity.Probe/Program.cs', TRIAL / 'scripts/run-web-parity.py', TRIAL / 'tests/parity/compare.py', *fixture_root.glob('static-history-*.inp')]
-    for folder in ['PrePoMax.Application', 'PrePoMax.Persistence', 'PrePoMax.Web']:
+    for folder in ['Mustelem.Application', 'Mustelem.Persistence', 'Mustelem.Web']:
         tracked.extend((TRIAL / 'portable' / folder).glob('*.cs'))
     RUN.write(output / 'inputs.json', {'captureSha256': RUN.digest(args.baseline), 'implementationSha256': {str(p.relative_to(REPO)): RUN.digest(p) for p in sorted(set(tracked))}})
 
@@ -72,7 +72,7 @@ def main():
         folder.mkdir()
         command = ['xvfb-run', '-a', str(REPO / 'macOS/PrePoMax/bin/Release/net10.0/PrePoMax.com'), '--noSettingsSave', '-f', str(fixture), '-u', 'M_KG_S_C', '--script', str(adapter), '-g', 'No', '-x', 'Yes', '-w', str(folder), '--report', str(folder / 'run.json'), '--timeout', '90']
         RUN.write(folder / 'invocation.json', command)
-        RUN.execute(command, REPO, folder / 'process.log', dict(os.environ, PREPOMAX_PARITY_OUTPUT=str(folder / 'model.json'), PREPOMAX_HISTORY_ORACLE=mode, PREPOMAX_GPU='system'), timeout=110)
+        RUN.execute(command, REPO, folder / 'process.log', dict(os.environ, MUSTELEM_PARITY_OUTPUT=str(folder / 'model.json'), MUSTELEM_HISTORY_ORACLE=mode, MUSTELEM_GPU='system'), timeout=110)
         report = json.loads((folder / 'run.json').read_text())
         if report['exitCode'] or report['exitStatus'] != 'Ok' or report['invocation']['settingsSaved'] or 'TEST PASSED: bounded INP static import reference' not in (folder / 'process.log').read_text():
             raise RuntimeError('Desktop reference contract failed.')
@@ -85,7 +85,7 @@ def main():
         port = sock.getsockname()[1]
     comparisons, negative, raw_results, solver_results = [], [], [], []
     with (output / 'host.log').open('wb') as log:
-        process = subprocess.Popen(['bash', 'scripts/start-web-workspace.sh'], cwd=TRIAL, env=dict(os.environ, PREPOMAX_WEB_PORT=str(port)), stdout=log, stderr=subprocess.STDOUT)
+        process = subprocess.Popen(['bash', 'scripts/start-web-workspace.sh'], cwd=TRIAL, env=dict(os.environ, MUSTELEM_WEB_PORT=str(port)), stdout=log, stderr=subprocess.STDOUT)
         try:
             web = RUN.Web(f'http://127.0.0.1:{port}')
             deadline = time.monotonic() + 35

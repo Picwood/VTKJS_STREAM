@@ -3,7 +3,7 @@ import playwrightTest from '../../src/client/node_modules/@playwright/test/index
 
 const { expect, test } = playwrightTest;
 const serverUrl = 'http://127.0.0.1:5194';
-const headedRequested = process.env.PREPOMAX_BENCHMARK_HEADLESS !== '1';
+const headedRequested = (process.env.MUSTELEM_BENCHMARK_HEADLESS ?? process.env.MUSTELEM_BENCHMARK_HEADLESS) !== '1';
 
 test('canonical 3M-node functional and quantitative benchmark', async ({ page }, testInfo) => {
   const cdp = await page.context().newCDPSession(page);
@@ -99,8 +99,8 @@ test('canonical 3M-node functional and quantitative benchmark', async ({ page },
   expect(pick.candidateSourceNodeId).toBeGreaterThan(0);
 
   const orbitSamples = await page.evaluate(async () =>
-    await (window as unknown as { __prepomaxBenchmark: { measureOrbit(count: number): Promise<number[]> } })
-      .__prepomaxBenchmark.measureOrbit(60));
+    await (window as unknown as { __mustelemBenchmark: { measureOrbit(count: number): Promise<number[]> } })
+      .__mustelemBenchmark.measureOrbit(60));
 
   const requestsBeforeScalar = resourceRequests.length;
   const fieldBefore = await page.locator('#legend strong').textContent();
@@ -116,9 +116,9 @@ test('canonical 3M-node functional and quantitative benchmark', async ({ page },
   serverPeak = maxServer(serverPeak, await serverDiagnostics(page, accessToken!));
 
   const selectionActivationMs = await page.evaluate(async () =>
-    await (window as unknown as { __prepomaxBenchmark: {
+    await (window as unknown as { __mustelemBenchmark: {
       selectCanonicalNodes(count: number): Promise<number> } })
-      .__prepomaxBenchmark.selectCanonicalNodes(3_000_000));
+      .__mustelemBenchmark.selectCanonicalNodes(3_000_000));
   await page.waitForFunction(() => {
     const value = JSON.parse(document.querySelector('#diagnostics')?.textContent ?? '{}') as Diagnostics;
     return value.renderer?.selection?.item === 'node'
@@ -132,16 +132,16 @@ test('canonical 3M-node functional and quantitative benchmark', async ({ page },
   expect(selected.renderer.selection.overlayPointTuples).toBeLessThanOrEqual(500_000);
   expect(selected.renderer.selection.overflow).toBe(true);
   const selectionOrbitSamples = await page.evaluate(async () =>
-    await (window as unknown as { __prepomaxBenchmark: { measureOrbit(count: number): Promise<number[]> } })
-      .__prepomaxBenchmark.measureOrbit(20));
+    await (window as unknown as { __mustelemBenchmark: { measureOrbit(count: number): Promise<number[]> } })
+      .__mustelemBenchmark.measureOrbit(20));
   expect(selectionOrbitSamples).toHaveLength(20);
   expect(selectionOrbitSamples.every((sample) => Number.isFinite(sample) && sample > 0)).toBe(true);
   const selectionOrbitMedianMs = percentile(selectionOrbitSamples, 0.5);
   if (qualifyingHardwareRun) expect(1000 / selectionOrbitMedianMs).toBeGreaterThanOrEqual(20);
   expect(selectionActivationMs).toBeLessThanOrEqual(2_000);
   await page.evaluate(() =>
-    (window as unknown as { __prepomaxBenchmark: { clearSelection(): void } })
-      .__prepomaxBenchmark.clearSelection());
+    (window as unknown as { __mustelemBenchmark: { clearSelection(): void } })
+      .__mustelemBenchmark.clearSelection());
   await page.waitForFunction(() => {
     const value = JSON.parse(document.querySelector('#diagnostics')?.textContent ?? '{}') as Diagnostics;
     return value.renderer?.selection?.item === 'none'
@@ -189,7 +189,7 @@ test('canonical 3M-node functional and quantitative benchmark', async ({ page },
     capturedUtc: new Date().toISOString(),
     userAgent: await page.evaluate(() => navigator.userAgent),
     viewport: { width: 1920, height: 1080, deviceScaleFactor: 1 },
-    configuration: { chunkCellRows: Number(process.env.PREPOMAX_RENDER_CHUNK_CELL_ROWS ?? 50), resourceConcurrency: 3, resourceCapBytes: 8 * 1024 * 1024 },
+    configuration: { chunkCellRows: Number((process.env.MUSTELEM_RENDER_CHUNK_CELL_ROWS ?? process.env.MUSTELEM_RENDER_CHUNK_CELL_ROWS) ?? 50), resourceConcurrency: 3, resourceCapBytes: 8 * 1024 * 1024 },
     canonical: { uniqueNodes: 3_000_000, logicalQuads: 2_996_501, triangles: 5_993_002, chunkPointTuples },
     network: { manifestBytes: manifestBody!.byteLength, initialResourceRequests: manifest!.resources.length, initialBytes: descriptorBytes, scalarRequests: chunkCount, scalarBytes: chunkPointTuples * 4 },
     timing: loaded.timing,
@@ -226,7 +226,7 @@ test('canonical 3M-node functional and quantitative benchmark', async ({ page },
   const output = JSON.stringify(measurements, null, 2);
   console.log(`WP5_RESULT_BEGIN\n${output}\nWP5_RESULT_END`);
   await testInfo.attach('wp5-measurements.json', { body: Buffer.from(output), contentType: 'application/json' });
-  const evidencePath = process.env.PREPOMAX_BENCHMARK_EVIDENCE_PATH;
+  const evidencePath = (process.env.MUSTELEM_BENCHMARK_EVIDENCE_PATH ?? process.env.MUSTELEM_BENCHMARK_EVIDENCE_PATH);
   if (evidencePath) {
     await writeFile(evidencePath, `${output}\n`, 'utf8');
   }
@@ -315,7 +315,7 @@ async function serverDiagnostics(
   page: import('../../src/client/node_modules/@playwright/test/index.js').Page,
   token: string,
 ): Promise<ServerDiagnostics> {
-  const response = await page.request.get(`${serverUrl}/api/v1/diagnostics`, { headers: { 'X-PrePoMax-Session': token } });
+  const response = await page.request.get(`${serverUrl}/api/v1/diagnostics`, { headers: { 'X-Mustelem-Session': token } });
   expect(response.ok()).toBe(true);
   return await response.json() as ServerDiagnostics;
 }

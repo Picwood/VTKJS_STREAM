@@ -335,7 +335,7 @@ export function buildScalarLegendState(
   const safeMin = Number.isFinite(minVal) ? minVal : 0;
   const safeMax = Number.isFinite(maxVal) && maxVal > safeMin ? maxVal : safeMin + 1;
   return {
-    type: 'prepomax.scalar-legend.updated-v1',
+    type: 'mustelem.scalar-legend.updated-v1',
     visible: settings.plotMode === 'ColorContours',
     fieldName: summary.field.name,
     componentName: summary.field.component,

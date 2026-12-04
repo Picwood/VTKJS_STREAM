@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PrePoMax Linux GTK/WebKitGTK host with serialized asynchronous companion IPC."""
+"""Mustelem Linux GTK/WebKitGTK host with serialized asynchronous companion IPC."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -23,13 +23,13 @@ gi.require_version('WebKit2', '4.1')
 gi.require_foreign('cairo')
 from gi.repository import Gtk, WebKit2, GLib, GLibUnix, Gdk, Gio, GdkPixbuf
 
-APPLICATION_ID = 'si.um.fs.prepomax.LinuxViewer'
+APPLICATION_ID = 'org.mustelem.LinuxViewer'
 
 parser = argparse.ArgumentParser(description=__doc__)
 for name in ('dotnet', 'project', 'server', 'client_root'):
     parser.add_argument(name)
 parser.add_argument('--companion', help='Published viewer companion DLL (defaults to the checkout build)')
-parser.add_argument('--converter', help='Published PrePoMax.PmxInspect DLL (defaults to the checkout build)')
+parser.add_argument('--converter', help='Published Mustelem.PmxInspect DLL (defaults to the checkout build)')
 parser.add_argument('--smoke', action='store_true')
 parser.add_argument('--smoke-empty', action='store_true', help='Check empty startup and guarded model actions')
 parser.add_argument('--smoke-model-tree', action='store_true', help='Navigate real model objects, preview a region and open its selected-object editor')
@@ -98,8 +98,8 @@ parser.add_argument('--smoke-recovery', action='store_true', help='Terminate Web
 parser.add_argument('--smoke-gpu', action='store_true', help='Require WebGL 2 on a hardware renderer during the normal render/reload smoke')
 parser.add_argument('--deformation-scale', type=float, default=0, help='Initial result displacement scale (-1000000 to 1000000)')
 parser.add_argument('--solver', help='CalculiX executable; otherwise resolve ccx on PATH')
-parser.add_argument('--gmsh', default=os.environ.get('PREPOMAX_GMSH'), help='Gmsh executable; otherwise resolve gmsh on PATH')
-parser.add_argument('--job-root', default=str(Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'prepomax/jobs'))
+parser.add_argument('--gmsh', default=os.environ.get('MUSTELEM_GMSH'), help='Gmsh executable; otherwise resolve gmsh on PATH')
+parser.add_argument('--job-root', default=str(Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'mustelem/jobs'))
 parser.add_argument('--smoke-field', help='Select FIELD/COMPONENT after initial render')
 parser.add_argument('--smoke-solve', action='store_true', help='Solve after rendering and require a successful result archive')
 parser.add_argument('--smoke-cancel', action='store_true', help='Cancel after solver starts and require cancellation')
@@ -136,14 +136,14 @@ if args.smoke_clipboard and (Gdk.Display.get_default() is None or Gdk.Display.ge
 if not math.isfinite(args.deformation_scale) or abs(args.deformation_scale) > 1000000:
     parser.error('displacement scale must be finite and between -1000000 and 1000000')
 repo = Path(__file__).resolve().parent.parent
-converter = Path(args.converter).resolve() if args.converter else repo / 'portable/PrePoMax.PmxInspect/bin/Release/net10.0/PrePoMax.PmxInspect.dll'
+converter = Path(args.converter).resolve() if args.converter else repo / 'portable/Mustelem.PmxInspect/bin/Release/net10.0/Mustelem.PmxInspect.dll'
 if not converter.is_file():
     parser.error('PMX converter not found: ' + str(converter))
 process = subprocess.Popen([str(Path(args.dotnet).resolve()),
-    str(Path(args.companion).resolve() if args.companion else repo / 'portable/PrePoMax.ViewerHost/bin/Release/net10.0/PrePoMax.ViewerHost.dll'),
+    str(Path(args.companion).resolve() if args.companion else repo / 'portable/Mustelem.ViewerHost/bin/Release/net10.0/Mustelem.ViewerHost.dll'),
     ("-" if args.project == "-" else str(Path(args.project).resolve())), str(Path(args.dotnet).resolve()), str(Path(args.server).resolve())],
     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True,
-    env={**os.environ, 'PREPOMAX_RENDER_CLIENT_ROOT': str(Path(args.client_root).resolve())})
+    env={**os.environ, 'MUSTELEM_RENDER_CLIENT_ROOT': str(Path(args.client_root).resolve())})
 
 # Exactly one worker owns stdin/stdout: responses cannot be paired with the wrong request.
 worker = ThreadPoolExecutor(max_workers=1)
@@ -343,7 +343,7 @@ class Viewer:
         self.region_smoke_stage = 0
         self.session = None
         self.session_tree_changes = {}
-        self.session_root = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'prepomax/edit-sessions'
+        self.session_root = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'mustelem/edit-sessions'
         self.session_smoke_stage = 0
         self.busy = False
         self.opening = True
@@ -428,26 +428,26 @@ class Viewer:
           window.addEventListener('unhandledrejection', () => { errors++; });
           requestAnimationFrame(() => { frame = true; });
           let pressured = false;
-          const accepted = new Set(['prepomax.client.ready-v1', 'prepomax.scene.applied-v1',
-                                    'prepomax.clipboard.copy-summary-v1', 'prepomax.pick.validated-v1',
-                                    'prepomax.area.validated-v1', 'prepomax.node-selection.frustum-v1']);
+          const accepted = new Set(['mustelem.client.ready-v1', 'mustelem.scene.applied-v1',
+                                    'mustelem.clipboard.copy-summary-v1', 'mustelem.pick.validated-v1',
+                                    'mustelem.area.validated-v1', 'mustelem.node-selection.frustum-v1']);
           const enqueue = text => {
             if (typeof text !== 'string' || text.length > 4 * 1024 * 1024) { dropped = true; return; }
             let type;
             try { type = JSON.parse(text)?.type; } catch { dropped = true; return; }
             if (!accepted.has(type)) return;
-            if (!['prepomax.area.validated-v1', 'prepomax.node-selection.frustum-v1'].includes(type) && text.length > 1024) { dropped = true; return; }
-            if (['prepomax.pick.validated-v1', 'prepomax.area.validated-v1', 'prepomax.node-selection.frustum-v1'].includes(type)) {
+            if (!['mustelem.area.validated-v1', 'mustelem.node-selection.frustum-v1'].includes(type) && text.length > 1024) { dropped = true; return; }
+            if (['mustelem.pick.validated-v1', 'mustelem.area.validated-v1', 'mustelem.node-selection.frustum-v1'].includes(type)) {
               const handler = window.webkit?.messageHandlers?.prepomaxSelection;
               if (handler) { handler.postMessage(text); return; }
             }
-            if (type === 'prepomax.node-selection.frustum-v1') {
+            if (type === 'mustelem.node-selection.frustum-v1') {
               if (messages.length >= 100) { dropped = true; return; }
               messages.push(text); return;
             }
-            if (type === 'prepomax.scene.applied-v1') sceneApplied = true;
-            if (type === 'prepomax.pick.validated-v1' || type === 'prepomax.area.validated-v1') {
-              if (messages.filter(item => ['prepomax.pick.validated-v1', 'prepomax.area.validated-v1'].includes(JSON.parse(item).type)).length >= 100) { dropped = true; return; }
+            if (type === 'mustelem.scene.applied-v1') sceneApplied = true;
+            if (type === 'mustelem.pick.validated-v1' || type === 'mustelem.area.validated-v1') {
+              if (messages.filter(item => ['mustelem.pick.validated-v1', 'mustelem.area.validated-v1'].includes(JSON.parse(item).type)).length >= 100) { dropped = true; return; }
               messages.push(text);
               return;
             }
@@ -461,7 +461,7 @@ class Viewer:
             postMessage: text => {
               if (__PRESSURE_TEST__) {
                 for (let i = 0; i < 64; i++) {
-                  enqueue(JSON.stringify({type: 'prepomax.camera.changed-v1', sequence: i}));
+                  enqueue(JSON.stringify({type: 'mustelem.camera.changed-v1', sequence: i}));
                   enqueue(text);
                 }
                 pressured = true;
@@ -473,7 +473,7 @@ class Viewer:
           document.addEventListener('click', event => {
             if (event.target instanceof Element && event.target.closest('#copy-diagnostics')) {
               event.preventDefault(); event.stopImmediatePropagation();
-              window.chrome.webview.postMessage(JSON.stringify({type: 'prepomax.clipboard.copy-summary-v1'}));
+              window.chrome.webview.postMessage(JSON.stringify({type: 'mustelem.clipboard.copy-summary-v1'}));
             }
           }, true);
           window.__gtkDrain = () => JSON.stringify({messages: messages.splice(0),
@@ -487,7 +487,7 @@ class Viewer:
           window.__gtkDeliver = data => { listeners.forEach(cb => cb({data})); return listeners.length; };
           window.__gtkClearSelectionMessages = () => {
             for (let i = messages.length - 1; i >= 0; i--) {
-              if (['prepomax.pick.validated-v1', 'prepomax.area.validated-v1', 'prepomax.node-selection.frustum-v1']
+              if (['mustelem.pick.validated-v1', 'mustelem.area.validated-v1', 'mustelem.node-selection.frustum-v1']
                 .includes(JSON.parse(messages[i]).type)) messages.splice(i, 1);
             }
           };
@@ -495,7 +495,7 @@ class Viewer:
         self.view = WebKit2.WebView(web_context=WebKit2.WebContext.new_ephemeral(), user_content_manager=manager)
         self.view.get_settings().set_enable_webgl(True)
         self.native_visibility = 'unknown'
-        self.window = Gtk.ApplicationWindow(application=application, title='PrePoMax')
+        self.window = Gtk.ApplicationWindow(application=application, title='Mustelem')
         self.window.add_events(Gdk.EventMask.VISIBILITY_NOTIFY_MASK)
         self.window.connect('visibility-notify-event', self.visibility_changed)
         self.window.set_default_size(1200, 800)
@@ -753,7 +753,7 @@ class Viewer:
         self.model_tree = Gtk.TreeView(model=self.tree_store)
         self.model_tree.set_headers_visible(False)
         self.model_tree.set_enable_tree_lines(True)
-        self.model_tree.get_accessible().set_name('PrePoMax model tree')
+        self.model_tree.get_accessible().set_name('Mustelem model tree')
         self.model_tree.set_tooltip_column(3)
         cell = Gtk.CellRendererText()
         cell.set_property('ypad', 1)
@@ -826,7 +826,7 @@ class Viewer:
 
     def session_title(self):
         if self.session:
-            self.window.set_title(('*' if self.session.dirty else '') + self.session.source.name + ' — PrePoMax')
+            self.window.set_title(('*' if self.session.dirty else '') + self.session.source.name + ' — Mustelem')
 
     def session_work(self, operation, completed):
         self.opening = True
@@ -861,7 +861,7 @@ class Viewer:
         self.dialog = chooser
         chooser.set_modal(True)
         file_filter = Gtk.FileFilter()
-        file_filter.set_name('PrePoMax Linux project (*.pma)')
+        file_filter.set_name('Mustelem Linux project (*.pma)')
         file_filter.add_pattern('*.pma'); file_filter.add_pattern('*.PMA')
         chooser.add_filter(file_filter)
         chooser.set_current_name(self.session.source.stem + '-edited.pma')
@@ -1071,7 +1071,7 @@ class Viewer:
         self.submit({'command':'tree-highlight','key':key},received)
 
     def send_tree_highlight(self, nodes, callback=None):
-        message = {'type':'prepomax.selection.updated-v1','item':'node' if nodes else 'none',
+        message = {'type':'mustelem.selection.updated-v1','item':'node' if nodes else 'none',
             'ids':nodes,'actorNames':[],'faceNodeIds':[],'edgeNodeIds':[]}
         self.view.evaluate_javascript('window.__gtkDeliver(' + json.dumps(message) + ');',-1,None,None,None,callback,None)
 
@@ -1092,7 +1092,7 @@ class Viewer:
         setup = ''
         if self.tree_highlight_smoke_stage == 0:
             setup = "const c=document.querySelector('#camera-view'); c.value='left'; c.dispatchEvent(new Event('change',{bubbles:true})); "
-            setup += 'window.__gtkDeliver('+json.dumps({'type':'prepomax.selection.updated-v1','item':'none','ids':[],
+            setup += 'window.__gtkDeliver('+json.dumps({'type':'mustelem.selection.updated-v1','item':'none','ids':[],
                 'actorNames':[],'faceNodeIds':[],'edgeNodeIds':[]})+'); '
         script = '(() => {'+setup+"return document.querySelector('#diagnostics').textContent; })()"
         generation = self.generation
@@ -1422,10 +1422,10 @@ class Viewer:
 
     def node_selection_highlight(self, nodes):
         # Existing embedded renderer API updates highlights without replacing the scene or resetting the camera.
-        message = {'type':'prepomax.selection.updated-v1', 'item':'node' if nodes else 'none',
+        message = {'type':'mustelem.selection.updated-v1', 'item':'node' if nodes else 'none',
                    'ids':nodes, 'actorNames':[], 'faceNodeIds':[], 'edgeNodeIds':[]}
         script = ('' if self.node_selection else 'window.__gtkClearSelectionMessages?.(); ') + 'window.__gtkDeliver(' + json.dumps(message) + '); window.__gtkDeliver(' + json.dumps({
-            'type':'prepomax.node-selection.mode-v1', 'active':self.node_selection is not None,
+            'type':'mustelem.node-selection.mode-v1', 'active':self.node_selection is not None,
             'rectangle':bool(self.node_selection and self.node_selection['rectangle'].get_active())}) + ');'
         self.view.evaluate_javascript(script, -1, None, None, None, None, None)
 
@@ -1474,9 +1474,9 @@ class Viewer:
             if len(text) > 4 * 1024 * 1024: return
             item = json.loads(text)
             kind = item.get('type')
-            if kind == 'prepomax.pick.validated-v1' and len(text) <= 1024: self.accept_face_pick(item)
-            elif kind == 'prepomax.area.validated-v1': self.accept_area_pick(item)
-            elif kind == 'prepomax.node-selection.frustum-v1': self.accept_node_frustum(item)
+            if kind == 'mustelem.pick.validated-v1' and len(text) <= 1024: self.accept_face_pick(item)
+            elif kind == 'mustelem.area.validated-v1': self.accept_area_pick(item)
+            elif kind == 'mustelem.node-selection.frustum-v1': self.accept_node_frustum(item)
         except (ValueError, TypeError, AttributeError): return
 
     def accept_node_pick(self, item):
@@ -2250,7 +2250,7 @@ class Viewer:
 
     def visibility_script(self):
         visible = self.native_visibility != 'fully-obscured'
-        return 'window.__gtkDeliver(' + json.dumps({'type': 'prepomax.host.visibility-v1', 'visible': visible}) + '); '
+        return 'window.__gtkDeliver(' + json.dumps({'type': 'mustelem.host.visibility-v1', 'visible': visible}) + '); '
 
     def visibility_changed(self, window, event):
         if self.closed:
@@ -2403,7 +2403,7 @@ class Viewer:
         self.start_session(args.project)
         self.refresh_model_tree()
         if args.smoke_occlusion:
-            self.occlusion_cover = Gtk.Window(title='PrePoMax temporary occlusion test', transient_for=self.window)
+            self.occlusion_cover = Gtk.Window(title='Mustelem temporary occlusion test', transient_for=self.window)
             self.occlusion_cover.add(Gtk.Label(label='Testing covered-window frame suspension; this closes automatically.'))
             display = self.window.get_display()
             monitor = display.get_monitor_at_window(self.window.get_window())
@@ -4840,7 +4840,7 @@ class Viewer:
             Gtk.FileChooserAction.OPEN, '_Open', '_Cancel')
         self.dialog.set_modal(True)
         file_filter = Gtk.FileFilter()
-        file_filter.set_name('PrePoMax projects (*.pma, *.pmx)')
+        file_filter.set_name('Mustelem projects (*.pma, *.pmx)')
         file_filter.add_pattern('*.pma')
         file_filter.add_pattern('*.PMA')
         file_filter.add_pattern('*.pmx')
@@ -5288,18 +5288,18 @@ class Viewer:
                 pass
             for message in payload['messages']:
                 item = json.loads(message)
-                if item.get('type') == 'prepomax.clipboard.copy-summary-v1':
+                if item.get('type') == 'mustelem.clipboard.copy-summary-v1':
                     self.copy_summary()
-                elif item.get('type') == 'prepomax.pick.validated-v1':
+                elif item.get('type') == 'mustelem.pick.validated-v1':
                     self.accept_face_pick(item)
-                elif item.get('type') == 'prepomax.area.validated-v1':
+                elif item.get('type') == 'mustelem.area.validated-v1':
                     self.accept_area_pick(item)
-                elif item.get('type') == 'prepomax.node-selection.frustum-v1':
+                elif item.get('type') == 'mustelem.node-selection.frustum-v1':
                     self.accept_node_frustum(item)
-                elif item.get('type') == 'prepomax.client.ready-v1':
+                elif item.get('type') == 'mustelem.client.ready-v1':
                     self.ready_count += 1
                     self.bootstrap(message)
-                elif item.get('type') == 'prepomax.scene.applied-v1' and item.get('sceneId') == self.scene['SceneId']:
+                elif item.get('type') == 'mustelem.scene.applied-v1' and item.get('sceneId') == self.scene['SceneId']:
                     renderer = json.loads(payload['diagnostics'])['renderer']
                     self.validate_gpu(renderer)
                     if (item.get('actorCount'), renderer['pipelinePoints'], renderer['pipelinePolys']) != (
@@ -5340,12 +5340,12 @@ class Viewer:
         if self.closed or self.opening or self.view_failed or not self.scene or self.view.get_uri() != self.address:
             return
         # Construct from native state; never copy arbitrary page payloads, paths or credentials.
-        summary = {'schema': 'prepomax.scene-summary-v1', 'sceneId': self.scene['SceneId'],
+        summary = {'schema': 'mustelem.scene-summary-v1', 'sceneId': self.scene['SceneId'],
                    'actors': self.scene['Actors'], 'points': self.scene['Points'],
                    'triangles': self.scene['Triangles'], 'field': self.displayed_field,
                    'displacementScale': self.displayed_scale}
         text = json.dumps(summary, indent=2, ensure_ascii=False)
-        selection = Gdk.Atom.intern('PREPOMAX_TEST_CLIPBOARD_' + str(os.getpid()), False) if args.smoke_clipboard else Gdk.SELECTION_CLIPBOARD
+        selection = Gdk.Atom.intern('MUSTELEM_TEST_CLIPBOARD_' + str(os.getpid()), False) if args.smoke_clipboard else Gdk.SELECTION_CLIPBOARD
         clipboard = Gtk.Clipboard.get(selection)
         clipboard.set_text(text, -1)
         self.view_error.set_text('Scene summary copied.')
@@ -5924,7 +5924,7 @@ class Viewer:
             return
         if args.smoke_field:
             if self.field_smoke_selected:
-                if os.environ.get('PREPOMAX_BROWSER_SCREENSHOT'):
+                if os.environ.get('MUSTELEM_BROWSER_SCREENSHOT'):
                     self.view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, self.captured, None)
                 else:
                     self.finish(True, 'PASS: GTK field/frame selection and contour scene acknowledgement')
@@ -5974,14 +5974,14 @@ class Viewer:
             self.open_project(str(Path(args.smoke_switch).parent / '__missing_project__.pma'), rejected)
         elif self.stage in (1, 2):
             self.stage = 3
-            if os.environ.get('PREPOMAX_BROWSER_SCREENSHOT'):
+            if os.environ.get('MUSTELEM_BROWSER_SCREENSHOT'):
                 self.view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, self.captured, None)
             else:
                 self.finish(True, 'PASS: GTK asynchronous bootstrap, reload and project workflow')
 
     def captured(self, view, result, _data):
         try:
-            view.get_snapshot_finish(result).write_to_png(os.environ['PREPOMAX_BROWSER_SCREENSHOT'])
+            view.get_snapshot_finish(result).write_to_png(os.environ['MUSTELEM_BROWSER_SCREENSHOT'])
             self.finish(True, 'PASS: GTK asynchronous bootstrap, reload and project workflow')
         except Exception:
             self.finish(False, 'GTK snapshot failed')
@@ -6064,7 +6064,7 @@ class Viewer:
 
     def finish(self, ok, message):
         if not self.closed:
-            capture = os.environ.get('PREPOMAX_WORKSPACE_SCREENSHOT')
+            capture = os.environ.get('MUSTELEM_WORKSPACE_SCREENSHOT')
             if ok and args.smoke and capture:
                 picture = Gdk.pixbuf_get_from_window(self.window.get_window(), 0, 0,
                     self.window.get_allocated_width(), self.window.get_allocated_height())

@@ -1,6 +1,6 @@
 param(
     [string]$ActiVizBin = 'C:\Program Files\ActiViz.NET 5.8.0 OpenSource Edition\bin',
-    [string]$CorpusPath = (Join-Path $PSScriptRoot '..\tests\PrePoMax.Render.Server.Tests\Fixtures\frustum-parity-corpus.json')
+    [string]$CorpusPath = (Join-Path $PSScriptRoot '..\tests\Mustelem.Render.Server.Tests\Fixtures\frustum-parity-corpus.json')
 )
 
 $ErrorActionPreference = 'Stop'

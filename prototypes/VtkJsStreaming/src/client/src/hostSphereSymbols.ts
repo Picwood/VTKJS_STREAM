@@ -5,7 +5,7 @@ export const maximumSphereSymbolPoints = 100_000;
 
 export function normalizeHostSphereSymbols(value: unknown): readonly HostSphereSymbol[] {
   const message = value as Partial<HostSphereSymbolStateMessage> | null;
-  if (!message || message.type !== 'prepomax.sphere-symbols.updated-v1'
+  if (!message || (message.type !== 'mustelem.sphere-symbols.updated-v1' && message.type !== 'prepomax.sphere-symbols.updated-v1')
     || !Array.isArray(message.symbols) || message.symbols.length > maximumSphereSymbolActors)
     throw new Error('The embedded host sent an invalid sphere-symbol update.');
   const names = new Set<string>();

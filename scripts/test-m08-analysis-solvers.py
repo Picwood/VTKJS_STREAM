@@ -25,9 +25,9 @@ import urllib.request
 import zipfile
 
 REPO = Path(__file__).resolve().parent.parent
-PORT = int(os.environ.get("PREPOMAX_M08_PORT", "5198"))
+PORT = int((os.environ.get("MUSTELEM_M08_PORT") or os.environ.get("PREPOMAX_M08_PORT") or "5198"))
 BASE = f"http://localhost:{PORT}"
-CCX = Path(os.environ.get("PREPOMAX_CCX") or shutil.which("ccx") or "/usr/bin/ccx")
+CCX = Path((os.environ.get("MUSTELEM_CCX") or os.environ.get("PREPOMAX_CCX")) or shutil.which("ccx") or "/usr/bin/ccx")
 
 if not CCX.is_file() or not os.access(CCX, os.X_OK):
     raise SystemExit(f"CalculiX binary not found at {CCX}.")
@@ -140,10 +140,10 @@ class Client:
 
 def start_server(data_root: Path):
     env = os.environ.copy()
-    env["PREPOMAX_WEB_PORT"] = str(PORT)
-    env["PREPOMAX_WEB_WORK_ROOT"] = str(data_root)
-    env["PREPOMAX_WEB_REQUIRE_AUTH"] = "1"
-    env["PREPOMAX_WEB_OPERATION_TIMEOUT_SECONDS"] = "180"
+    env["MUSTELEM_WEB_PORT"] = str(PORT)
+    env["MUSTELEM_WEB_WORK_ROOT"] = str(data_root)
+    env["MUSTELEM_WEB_REQUIRE_AUTH"] = "1"
+    env["MUSTELEM_WEB_OPERATION_TIMEOUT_SECONDS"] = "180"
     proc = subprocess.Popen(
         ["bash", str(REPO / "scripts" / "start-web-workspace.sh")],
         cwd=str(REPO),
@@ -197,7 +197,7 @@ def main():
         checks += 1
         print(f"  ok {checks:02d}: {msg}")
 
-    with tempfile.TemporaryDirectory(prefix="prepomax-m08-web-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="mustelem-m08-web-") as tmp:
         data_root = Path(tmp) / "data"
         proc = start_server(data_root)
         try:

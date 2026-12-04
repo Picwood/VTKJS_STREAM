@@ -5,8 +5,8 @@ using CaeGlobals;
 using CaeMesh;
 using CaeModel;
 using CaeResults;
-using PrePoMax.Application;
-using PrePoMax.Persistence;
+using Mustelem.Application;
+using Mustelem.Persistence;
 
 internal static class M12FatigueChecks
 {
@@ -122,7 +122,7 @@ internal static class M12FatigueChecks
         check(Math.Abs(freqs[peakIdx] - 4.0) < 0.3, $"M12 FFT detects dominant 4 Hz sine peak (got {freqs[peakIdx]:F2} Hz)");
 
         // 6. Durable owner-scoped S-N curve store (presets, CRUD, isolation, restart)
-        string root = Path.Combine(Path.GetTempPath(), "prepomax-m12-check-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "mustelem-m12-check-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {
@@ -203,7 +203,7 @@ internal static class M12FatigueChecks
             check(exported.ExportedSteps.SequenceEqual([1, 2]), "M12 exported both result steps 1 and 2");
             check(File.Exists(exported.HandoffFileName) && File.Exists(exported.PackageManifestFileName) && File.Exists(exported.RunScriptFileName),
                 "M12 package contains handoff JSON, manifest, and shell runner script");
-            check(File.Exists(Path.Combine(pkgDir, "prepomax_fatigue_cuda_runner.py")),
+            check(File.Exists(Path.Combine(pkgDir, "mustelem_fatigue_cuda_runner.py")),
                 "M12 package bundles upstream Python fatigue runner");
             check(File.Exists(Path.Combine(pkgDir, "model", "node_sn_ids.bin")),
                 "M12 package writes binary node_sn_ids.bin for per-part S-N override");
@@ -237,10 +237,10 @@ internal static class M12FatigueChecks
             using (var zip = new ZipArchive(new MemoryStream(zipBytes), ZipArchiveMode.Read))
             {
                 var names = zip.Entries.Select(e => e.FullName).ToHashSet(StringComparer.Ordinal);
-                check(names.Contains("prepomax_fatigue_handoff.json") &&
+                check(names.Contains("mustelem_fatigue_handoff.json") &&
                       names.Contains("package_manifest.json") &&
-                      names.Contains("prepomax_fatigue_cuda_runner.py") &&
-                      names.Contains("run_prepomax_fatigue_package.sh") &&
+                      names.Contains("mustelem_fatigue_cuda_runner.py") &&
+                      names.Contains("run_mustelem_fatigue_package.sh") &&
                       names.Contains("model/node_sn_ids.bin"),
                     "M12 ZIP archive contains full relocatable fatigue package");
             }

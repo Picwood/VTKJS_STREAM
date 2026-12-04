@@ -1,7 +1,7 @@
-using PrePoMax.Application;
-using PrePoMax.Persistence;
-using PrePoMax.Render.Contracts;
-using PrePoMax.Render.Server;
+using Mustelem.Application;
+using Mustelem.Persistence;
+using Mustelem.Render.Contracts;
+using Mustelem.Render.Server;
 
 internal static class ProjectSceneChecks
 {

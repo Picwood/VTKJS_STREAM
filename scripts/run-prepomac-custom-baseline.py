@@ -77,7 +77,7 @@ def main():
             command.append(str(args.real_model.resolve()))
         if shutil.which("xvfb-run"):
             command = ["xvfb-run", "-a", *command]
-        env = dict(os.environ, PREPOMAX_GPU="system")
+        env = dict(os.environ, MUSTELEM_GPU="system")
         log = work / "process.log"
         started = time.monotonic()
         with log.open("wb") as stream:

@@ -2,11 +2,11 @@
 
 The project is pivoting to a [browser pre/post workspace](../../docs/ONLINE_PRE_POST.md).
 Its new `workspace.html` entry shares the existing rendering modules and is
-served by `portable/PrePoMax.Web`. The local pilot supports model edits, external
+served by `portable/Mustelem.Web`. The local pilot supports model edits, external
 solver-input export and validated FRD attachment. The embedded renderer and
 protocol evidence below remain the rendering baseline.
 
-This prototype implements the vertical slice described in the repository-level `VTKJS_STREAMING_RENDERER_SPEC.md`. The protocol projects remain isolated from ActiViz; the copied PrePoMax application now contains an opt-in integration adapter that publishes real part surfaces to the renderer.
+This prototype implements the vertical slice described in the repository-level `VTKJS_STREAMING_RENDERER_SPEC.md`. The protocol projects remain isolated from ActiViz; the copied Mustelem application now contains an opt-in integration adapter that publishes real part surfaces to the renderer.
 
 ## Current status
 
@@ -57,11 +57,11 @@ dotnet test ./VtkJsStreaming.sln -c Release --no-build
 
 ## Development startup
 
-From this directory, run `./scripts/run-dev.ps1` on PowerShell or `./scripts/run-dev.sh` on Bash. In this explicit development mode, the backend listens on `127.0.0.1:5174` and permits the Vite origin at `127.0.0.1:5173`. Without `PREPOMAX_RENDER_PORT`, the backend selects an ephemeral IPv4 loopback port.
+From this directory, run `./scripts/run-dev.ps1` on PowerShell or `./scripts/run-dev.sh` on Bash. In this explicit development mode, the backend listens on `127.0.0.1:5174` and permits the Vite origin at `127.0.0.1:5173`. Without `MUSTELEM_RENDER_PORT`, the backend selects an ephemeral IPv4 loopback port.
 
 The development session endpoint returns its token for manual protocol testing. This is an explicit development convenience and must not be the production bootstrap mechanism. Vite development mode receives a style-only CSP allowance for its injected stylesheet; production builds retain the stricter external-style policy.
 
-Lifecycle limits default to an eight-hour session lifetime, 64 concurrent sessions, and 30 commands per session per one-second fixed window. They can be tightened with `PREPOMAX_RENDER_SESSION_MINUTES` (1–1440), `PREPOMAX_RENDER_MAX_SESSIONS` (1–1024), and `PREPOMAX_RENDER_COMMANDS_PER_SECOND` (1–1000). Capacity exhaustion returns retryable HTTP 503; command throttling returns retryable HTTP 429 with `Retry-After`.
+Lifecycle limits default to an eight-hour session lifetime, 64 concurrent sessions, and 30 commands per session per one-second fixed window. They can be tightened with `MUSTELEM_RENDER_SESSION_MINUTES` (1–1440), `MUSTELEM_RENDER_MAX_SESSIONS` (1–1024), and `MUSTELEM_RENDER_COMMANDS_PER_SECOND` (1–1000). Capacity exhaustion returns retryable HTTP 503; command throttling returns retryable HTTP 429 with `Retry-After`.
 
 ## Protocol smoke test
 

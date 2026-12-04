@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix='viewer jobs ') as directory:
     slow = root / 'slow-solver'
     slow.write_text('#!/usr/bin/python3\nimport os,time\nopen("solver.pid","w").write(str(os.getpid()))\ntime.sleep(60)\n')
     slow.chmod(0o700)
-    process = subprocess.Popen([dotnet, str(repo / 'portable/PrePoMax.ViewerHost/bin/Release/net10.0/PrePoMax.ViewerHost.dll'),
+    process = subprocess.Popen([dotnet, str(repo / 'portable/Mustelem.ViewerHost/bin/Release/net10.0/Mustelem.ViewerHost.dll'),
         project, dotnet, server], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         text=True, start_new_session=True)
     def request(command=None, **kwargs):

@@ -642,15 +642,13 @@ export function createCompositeWorkspaceController(
   }
 
   function render(): void {
-    if (!overview || !host.hasActiveProject() || host.isReadOnly()) {
+    if (!overview || !host.hasActiveProject() || host.isReadOnly() || !overview.hasShellMesh) {
       container.hidden = true;
       return;
     }
     container.hidden = false;
-    rootBadge.textContent = overview.hasShellMesh
-      ? `${overview.shellParts.length} shell · ${overview.compositeSections.length} layup`
-      : 'Solid';
-    if (overview.hasShellMesh && !rootCard.dataset.userToggled) {
+    rootBadge.textContent = `${overview.shellParts.length} shell · ${overview.compositeSections.length} layup`;
+    if (!rootCard.dataset.userToggled) {
       rootCard.open = true;
     }
 

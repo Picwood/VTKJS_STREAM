@@ -17,7 +17,7 @@ test('camera adjustment keeps a large negative-coordinate model visible through 
   vertices.forEach((p,i) => { int(i+1); p.forEach((v,k) => double(center[k]!+(v-.5)*side)); float(0); });
   triangles.forEach(t => { int(1); t.forEach(int); });
   const uploaded=await request.post('http://127.0.0.1:5174/api/v1/host/scene',{
-    headers:{'X-PrePoMax-Host-Token':'playwright-host-token','Content-Type':'application/vnd.prepomax.render-scene-v1'},
+    headers:{'X-Mustelem-Host-Token':'playwright-host-token','Content-Type':'application/vnd.mustelem.render-scene-v1'},
     data:Buffer.concat(fields),
   });
   expect(uploaded.ok()).toBe(true);
@@ -28,12 +28,12 @@ test('camera adjustment keeps a large negative-coordinate model visible through 
   [...[center[0]!,center[1]!,center[2]!+side*3],...center,0,1,0,side*.85]
     .forEach((value,i) => camera.writeDoubleLE(value,12+i*8));
   expect((await request.post('http://127.0.0.1:5174/api/v1/host/camera/custom',{
-    headers:{'X-PrePoMax-Host-Token':'playwright-host-token','Content-Type':'application/vnd.prepomax.camera-v1'},data:camera,
+    headers:{'X-Mustelem-Host-Token':'playwright-host-token','Content-Type':'application/vnd.mustelem.camera-v1'},data:camera,
   })).ok()).toBe(true);
   const diagnostics=async () => JSON.parse(await page.locator('#diagnostics').textContent() ?? '{}').renderer;
   await expect.poll(async () => (await diagnostics()).cameraPosition[2]).toBeLessThan(side);
   await page.evaluate(async () => {
-    await (window as unknown as {__prepomaxBenchmark:{measureOrbit(n:number):Promise<number[]>}}).__prepomaxBenchmark.measureOrbit(180);
+    await (window as unknown as {__mustelemBenchmark:{measureOrbit(n:number):Promise<number[]>}}).__mustelemBenchmark.measureOrbit(180);
   });
   const state=await diagnostics();
   expect(state.sectionView.active).toBe(false);
@@ -50,7 +50,7 @@ test('camera adjustment keeps a large negative-coordinate model visible through 
   await page.mouse.move(viewport.x+viewport.width*.7,viewport.y+viewport.height*.7,{steps:12});
   await page.mouse.up();
   await page.evaluate(async () => {
-    await (window as unknown as {__prepomaxBenchmark:{measureOrbit(n:number):Promise<number[]>}}).__prepomaxBenchmark.measureOrbit(0);
+    await (window as unknown as {__mustelemBenchmark:{measureOrbit(n:number):Promise<number[]>}}).__mustelemBenchmark.measureOrbit(0);
   });
   const dragged=await diagnostics();
   expect(dragged.cameraDirection).not.toEqual(state.cameraDirection);
@@ -61,11 +61,11 @@ test('camera adjustment keeps a large negative-coordinate model visible through 
   }
   await page.getByLabel('Orthographic').uncheck();
   expect((await request.post('http://127.0.0.1:5174/api/v1/host/camera/custom',{
-    headers:{'X-PrePoMax-Host-Token':'playwright-host-token','Content-Type':'application/vnd.prepomax.camera-v1'},data:camera,
+    headers:{'X-Mustelem-Host-Token':'playwright-host-token','Content-Type':'application/vnd.mustelem.camera-v1'},data:camera,
   })).ok()).toBe(true);
   await expect.poll(async () => (await diagnostics()).cameraPosition[2]).toBeGreaterThan(side*2);
   await page.evaluate(async () => {
-    await (window as unknown as {__prepomaxBenchmark:{measureOrbit(n:number):Promise<number[]>}}).__prepomaxBenchmark.measureOrbit(180);
+    await (window as unknown as {__mustelemBenchmark:{measureOrbit(n:number):Promise<number[]>}}).__mustelemBenchmark.measureOrbit(180);
   });
   const perspective=await diagnostics();
   for (const vertex of vertices) {

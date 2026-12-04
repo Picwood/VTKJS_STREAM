@@ -224,7 +224,7 @@ export interface CalculixCardRefView {
   summary: string;
   syntax: string;
   commonPitfalls: string[];
-  prePoMaxToolMapping?: string | null;
+  mustelemToolMapping?: string | null;
 }
 
 export interface PluginAiWorkspaceHost {
@@ -239,6 +239,8 @@ export interface PluginAiWorkspaceHost {
 export interface PluginAiWorkspaceController {
   refresh: () => Promise<void>;
   selectSubTab: (tab: MainTabId) => void;
+  getPlugins: () => WorkspacePluginView[];
+  openPluginForRun: (slug: string) => void;
   getDiagnostics: () => {
     activeSubTab: MainTabId;
     threadCount: number;
@@ -346,7 +348,7 @@ export function getAiProviderDefaults(provider: string): { model: string; baseUr
     case 'gemini_cli':
       return { model: 'default', baseUrl: 'local-cli://gemini_cli', keyRequired: false };
     case 'mock_test':
-      return { model: 'prepomax-offline-test-harness', baseUrl: 'http://localhost/mock-ai', keyRequired: false };
+      return { model: 'mustelem-offline-test-harness', baseUrl: 'http://localhost/mock-ai', keyRequired: false };
     default:
       return { model: 'gpt-4.1', baseUrl: 'https://api.openai.com/v1', keyRequired: true };
   }
@@ -760,7 +762,7 @@ export function createPluginAiWorkspaceController(
         const providerId = tab === 'codex' ? 'codex_cli' : 'claude_code_cli';
         livePendingUserPrompt = prompt;
         liveStreamMsg = { role: 'assistant', content: '', traces: [] };
-        liveStreamStatus = `Connecting ${tab === 'codex' ? 'Codex' : 'Claude Code'} to PrePoMax MCP…`;
+        liveStreamStatus = `Connecting ${tab === 'codex' ? 'Codex' : 'Claude Code'} to Mustelem MCP…`;
         renderAgentWorkspace();
         scrollFeedToBottom();
 
@@ -1017,10 +1019,10 @@ export function createPluginAiWorkspaceController(
   const stPyWrap = el('div'); stPyWrap.id = 'm11-st-py-wrap'; stPyWrap.hidden = true;
   const stPy = el('textarea'); stPy.id = 'm11-st-python'; stPy.rows = 6;
   stPy.value = [
-    '# Sandboxed Python plugin using the built-in `prepomax` bridge',
-    'lint = prepomax.lint_inp()',
-    'prepomax.log(f"Nodes={lint[\'nodeCount\']}, EstDOFs={lint[\'estimatedDofs\']}, Valid={lint[\'valid\']}")',
-    'prepomax.set_output("valid", lint["valid"])',
+    '# Sandboxed Python plugin using the built-in `mustelem` bridge',
+    'lint = mustelem.lint_inp()',
+    'mustelem.log(f"Nodes={lint[\'nodeCount\']}, EstDOFs={lint[\'estimatedDofs\']}, Valid={lint[\'valid\']}")',
+    'mustelem.set_output("valid", lint["valid"])',
   ].join('\n');
   stPyWrap.append(mkField('Python SDK script (sandboxed)', stPy));
 
@@ -1477,7 +1479,7 @@ export function createPluginAiWorkspaceController(
       box.append(
         el('h3', undefined, `${agentName} not detected`),
         el('p', undefined, localAgent?.status === 'disabled_by_policy'
-          ? 'Local agent execution is disabled by server policy. Enable PREPOMAX_WEB_ENABLE_LOCAL_AGENT_CLI=1 or use AI API / MCP.'
+          ? 'Local agent execution is disabled by server policy. Enable MUSTELEM_WEB_ENABLE_LOCAL_AGENT_CLI=1 or use AI API / MCP.'
           : `Install ${agentName} on this host to run directly with your local subscription login, or connect via API key.`),
       );
       if (localAgent?.installHint) {
@@ -1514,7 +1516,7 @@ export function createPluginAiWorkspaceController(
       head.append(
         statusRow,
         el('h3', undefined, tab === 'codex' ? 'Codex workspace thread' : tab === 'claude' ? 'Claude Code thread' : 'AI engineering thread'),
-        el('p', undefined, 'Inspect your PrePoMax model, lint or debug CalculiX decks, accept changes, then save successful threads as reusable plugins.'),
+        el('p', undefined, 'Inspect your Mustelem model, lint or debug CalculiX decks, accept changes, then save successful threads as reusable plugins.'),
       );
 
       const starters = el('div', 'm11-starter-list');
@@ -1896,7 +1898,7 @@ export function createPluginAiWorkspaceController(
   function renderConnectors(): void {
     mcpBanner.replaceChildren(
       el('strong', undefined, 'External IDEs & Agents (Streamable HTTP MCP)'),
-      el('div', 'muted', `${mcpMeta.mcpUrl || '/api/mcp'} · ${mcpMeta.toolCount} specialized PrePoMax & CalculiX tools`),
+      el('div', 'muted', `${mcpMeta.mcpUrl || '/api/mcp'} · ${mcpMeta.toolCount} specialized Mustelem & CalculiX tools`),
     );
     connectorsList.replaceChildren();
     for (const c of connectors) {
@@ -1911,7 +1913,7 @@ export function createPluginAiWorkspaceController(
       dlBtn.onclick = () => void host.run(async () => {
         const resp = await host.api(c.bundleDownloadPath);
         const url = URL.createObjectURL(await resp.blob());
-        const a = document.createElement('a'); a.href = url; a.download = `prepomax-${c.clientId}-plugin.zip`;
+        const a = document.createElement('a'); a.href = url; a.download = `mustelem-${c.clientId}-plugin.zip`;
         document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         host.setStatus(`Downloaded ${c.name} bundle (.zip).`);
@@ -2025,6 +2027,16 @@ export function createPluginAiWorkspaceController(
   return {
     refresh,
     selectSubTab,
+    getPlugins: () => plugins,
+    openPluginForRun: (slug: string) => {
+      const target = plugins.find(p => p.slug === slug);
+      if (target) {
+        activePluginForRun = target;
+        selectSubTab('plugins');
+        renderPlugins();
+        renderRunner();
+      }
+    },
     getDiagnostics: () => ({
       activeSubTab: activeTab,
       threadCount: threads.length,

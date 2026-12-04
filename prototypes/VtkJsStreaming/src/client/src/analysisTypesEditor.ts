@@ -152,6 +152,8 @@ export interface AnalysisJobView {
   openedRevision: number | null;
   error: string | null;
   logTail: string;
+  progressFraction?: number | null;
+  convergenceSummary?: string | null;
 }
 
 export interface AnalysisTypesStateView {
@@ -181,6 +183,7 @@ export interface AnalysisRunnerHooks {
   readonly cancelJob: (jobId: string) => Promise<AnalysisJobView>;
   readonly openJobResults: (jobId: string) => Promise<void>;
   readonly downloadCodeAster: () => Promise<void>;
+  readonly preflightLint?: () => Promise<{ valid: boolean; errors: { code: string; message: string }[]; warnings: { code: string; message: string }[]; estimatedDofs: number }>;
   readonly registerCleanup: (fn: () => void) => void;
 }
 
@@ -887,17 +890,39 @@ function renderSolverRunnerCard(
   runBtn.className = 'primary';
   runBtn.textContent = 'Run CalculiX Solve';
   runBtn.disabled = !state.hasProject || Boolean(state.readOnly);
+  const lintBtn = document.createElement('button');
+  lintBtn.type = 'button';
+  lintBtn.id = 'preflight-lint-btn';
+  lintBtn.textContent = 'Pre-flight check';
+  lintBtn.disabled = !state.hasProject || Boolean(state.readOnly) || !hooks.preflightLint;
   const asterBtn = document.createElement('button');
   asterBtn.type = 'button';
   asterBtn.id = 'download-code-aster-handoff';
   asterBtn.textContent = 'Code_Aster handoff (.zip)';
   asterBtn.disabled = !state.hasProject || Boolean(state.readOnly);
-  btnRow.append(runBtn, asterBtn);
+  btnRow.append(runBtn, lintBtn, asterBtn);
   launchBox.append(btnRow);
 
   const launchMsg = document.createElement('div');
   launchMsg.className = 'hint';
   launchBox.append(launchMsg);
+  if (hooks.preflightLint) {
+    lintBtn.onclick = async () => {
+      lintBtn.disabled = true;
+      launchMsg.textContent = 'Checking active CalculiX deck…';
+      try {
+        const rep = await hooks.preflightLint!();
+        const firstErr = rep.errors[0]?.message ? ` (${rep.errors[0].message})` : '';
+        launchMsg.textContent = rep.valid
+          ? `Pre-flight OK (~${rep.estimatedDofs.toLocaleString()} DOFs, ${rep.warnings.length} warning(s)).`
+          : `Pre-flight found ${rep.errors.length} error(s)${firstErr}.`;
+      } catch (err) {
+        launchMsg.textContent = err instanceof Error ? err.message : String(err);
+      } finally {
+        lintBtn.disabled = !state.hasProject || Boolean(state.readOnly);
+      }
+    };
+  }
   parent.append(launchBox);
 
   // 3. Jobs list & active job detail / logs
@@ -956,7 +981,11 @@ function renderSolverRunnerCard(
     detail.className = 'solver-job-detail';
     const meta = document.createElement('div');
     meta.className = 'solver-job-meta';
+    const progText = activeJob.convergenceSummary
+      ? ` · ${activeJob.convergenceSummary}${typeof activeJob.progressFraction === 'number' ? ` (${Math.round(activeJob.progressFraction * 100)}%)` : ''}`
+      : '';
     meta.textContent = `${activeJob.solverId} ${activeJob.solverVersion ?? ''} · Steps: ${activeJob.stepKinds.join(', ')} · Threads: ${activeJob.threads} · Elapsed: ${activeJob.elapsedSeconds.toFixed(2)}s` +
+      progText +
       (activeJob.canOpenResults ? ` · ${activeJob.resultFieldCount} field components` : '');
     detail.append(meta);
 

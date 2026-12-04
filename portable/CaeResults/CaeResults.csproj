@@ -48,7 +48,7 @@
 <Compile Include="../../CaeResults/Interpolator/MeshBasedInterpolator/ResultsInterpolator.cs" />
 <Compile Include="../../CaeResults/FeResults.cs" />
 <Compile Include="FeResults.IndexedFields.cs" />
-<InternalsVisibleTo Include="PrePoMax.Application" />
+<InternalsVisibleTo Include="Mustelem.Application" />
 <Compile Include="../../CaeResults/ResultsCollection.cs" />
 <Compile Include="../../CaeResults/Enums/DeformationScaleFactorTypeEnum.cs" />
 <Compile Include="../../CaeResults/Enums/ComplexResultTypeEnum.cs" />

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const [dotnet, project, server, clientRoot] = process.argv.slice(2);
 if (!clientRoot) throw new Error('Usage: node scripts/test-browser-host.mjs DOTNET PROJECT.pma SERVER.dll CLIENT_DIST');
 const host = spawn(dotnet, ['portable/tests/BrowserHost.Characterization/bin/Release/net10.0/BrowserHost.Characterization.dll', project, dotnet, server],
-  { detached: true, env: { ...process.env, PREPOMAX_RENDER_CLIENT_ROOT: clientRoot }, stdio: ['pipe', 'pipe', 'pipe'] });
+  { detached: true, env: { ...process.env, MUSTELEM_RENDER_CLIENT_ROOT: clientRoot }, stdio: ['pipe', 'pipe', 'pipe'] });
 const lines = createInterface({ input: host.stdout })[Symbol.asyncIterator]();
 // Drain diagnostics without exposing arbitrary child output to test logs.
 host.stderr.on('data', () => {});
@@ -31,8 +31,8 @@ try {
   await page.exposeBinding('__nativePost', (source, message) => {
     serial = serial.then(async () => {
       const value = JSON.parse(message);
-      if (value.type === 'prepomax.scene.applied-v1') { applied.push(value); return; }
-      if (value.type !== 'prepomax.client.ready-v1') return;
+      if (value.type === 'mustelem.scene.applied-v1') { applied.push(value); return; }
+      if (value.type !== 'mustelem.client.ready-v1') return;
       const url = source.frame.url();
       const bootstrap = await ask(url, source.frame === page.mainFrame(), message);
       if (bootstrap && source.frame === page.mainFrame() && source.frame.url() === url)
@@ -48,7 +48,7 @@ try {
     }};
     window.__deliver = data => listeners.forEach(callback => callback({ data }));
   });
-  assert.equal(await ask('http://example.com/?embedded=1', true, '{"type":"prepomax.client.ready-v1"}'), null);
+  assert.equal(await ask('http://example.com/?embedded=1', true, '{"type":"mustelem.client.ready-v1"}'), null);
   await page.goto(address);
   await page.waitForFunction(() => {
     try { const d = JSON.parse(document.querySelector('#diagnostics').textContent); return d.renderer.pipelineChunks === 2; }
@@ -70,7 +70,7 @@ try {
   await page.locator('#camera-view').selectOption('isometric');
   await page.locator('#reset-camera').click();
   await page.waitForTimeout(500);
-  if (process.env.PREPOMAX_BROWSER_SCREENSHOT) await page.screenshot({ path: process.env.PREPOMAX_BROWSER_SCREENSHOT });
+  if ((process.env.MUSTELEM_BROWSER_SCREENSHOT ?? process.env.MUSTELEM_BROWSER_SCREENSHOT)) await page.screenshot({ path: (process.env.MUSTELEM_BROWSER_SCREENSHOT ?? process.env.MUSTELEM_BROWSER_SCREENSHOT) });
   assert(!page.url().includes('token'));
   console.log('PASS: portable project → private renderer → browser bootstrap → two rendered actors and stable-frame acknowledgement; resize and reload retained scene');
 } finally {

@@ -6,7 +6,7 @@ using QuantumConcepts.Formats.StereoLithography;
 
 if (args.Length == 2 && args[0] == "--write-node-selection-fixture")
 {
-    PrePoMax.Persistence.StaticProjectArchive.Save(args[1], new StaticModelWorkflow(1).Model);
+    Mustelem.Persistence.StaticProjectArchive.Save(args[1], new StaticModelWorkflow(1).Model);
     return;
 }
 if (args.Length == 2 && args[0] == "--write-large-node-selection-fixture")
@@ -18,20 +18,20 @@ if (args.Length == 2 && args[0] == "--write-large-node-selection-fixture")
         node.X += 123456789.123; node.Y -= 234567890.456; node.Z += 345678901.789;
         model.Mesh.Nodes[entry.Key] = node;
     }
-    PrePoMax.Persistence.StaticProjectArchive.Save(args[1], model);
+    Mustelem.Persistence.StaticProjectArchive.Save(args[1], model);
     return;
 }
 
 void WriteReopenedModel(string path, CaeModel.FeModel model)
 {
-    PrePoMax.Persistence.StaticProjectArchive.Save(path + ".pma", model);
-    var reopened = PrePoMax.Persistence.StaticProjectArchive.Open(path + ".pma");
+    Mustelem.Persistence.StaticProjectArchive.Save(path + ".pma", model);
+    var reopened = Mustelem.Persistence.StaticProjectArchive.Open(path + ".pma");
     CalculixFileWriter.WriteActiveModel(path, reopened.Model, FileInOut.Output.Calculix.ConvertPyramidsToEnum.Wedges);
 }
 
 if (args.Length == 5 && args[0] == "--edit-step-force")
 {
-    PrePoMax.Application.ProjectLoads.SaveForceCopy(args[1], args[2], args[3], "force",
+    Mustelem.Application.ProjectLoads.SaveForceCopy(args[1], args[2], args[3], "force",
         double.Parse(args[4], CultureInfo.InvariantCulture), 0, 0);
     return;
 }
@@ -42,22 +42,22 @@ if (args.Length == 3 && args[0] == "--prepare-cad-cube")
     Directory.CreateDirectory(root);
     try
     {
-        var mesh = PrePoMax.Persistence.StaticProjectArchive.Open(args[1]).Model.Mesh;
+        var mesh = Mustelem.Persistence.StaticProjectArchive.Open(args[1]).Model.Mesh;
         string stage = args[1];
         for (int axis = 0; axis < 3; axis++)
         {
             string set = "ZERO_" + axis;
             string next = Path.Combine(root, "set-" + axis + ".pma");
-            PrePoMax.Application.ProjectNodeSets.AddCopy(stage, next, set,
+            Mustelem.Application.ProjectNodeSets.AddCopy(stage, next, set,
                 mesh.Nodes.Values.Where(n => Math.Abs(n.Coor[axis]) < 1e-10).Select(n => n.Id).ToArray());
             stage = Path.Combine(root, "boundary-" + axis + ".pma");
-            PrePoMax.Application.ProjectBoundaries.AddCopy(next, stage, "load-1", "support-" + axis, set, axis + 1, 0);
+            Mustelem.Application.ProjectBoundaries.AddCopy(next, stage, "load-1", "support-" + axis, set, axis + 1, 0);
         }
-        var geometry = PrePoMax.Persistence.StaticProjectArchive.Open(args[1]).GeometrySource;
+        var geometry = Mustelem.Persistence.StaticProjectArchive.Open(args[1]).GeometrySource;
         string pressureSurface = mesh.Surfaces.ContainsKey("XMAX") ? "XMAX" : "CAD_FACE_" +
             geometry!.Topology!.Entities.Single(entity => entity.Dimension == 2 &&
                 Math.Abs(entity.Bounds[0] - 1) < 1e-6 && Math.Abs(entity.Bounds[3] - 1) < 1e-6).Tag;
-        PrePoMax.Application.ProjectPressures.AddCopy(stage, args[2], "load-1", "traction", pressureSurface, -1);
+        Mustelem.Application.ProjectPressures.AddCopy(stage, args[2], "load-1", "traction", pressureSurface, -1);
     }
     finally { Directory.Delete(root, true); }
     return;
@@ -70,10 +70,10 @@ if (args.Length == 3 && args[0] == "--prepare-imported-inp")
     try
     {
         string first = Path.Combine(root, "1.pma"), second = Path.Combine(root, "2.pma"), third = Path.Combine(root, "3.pma");
-        PrePoMax.Application.ProjectBoundaries.AddCopy(args[1], first, "load-1", "left", "LEFT", 1, 0);
-        PrePoMax.Application.ProjectBoundaries.AddCopy(first, second, "load-1", "transverse", "ALLNODES", 2, 0);
-        PrePoMax.Application.ProjectBoundaries.SaveDirectionCopy(second, third, "load-1", "transverse", 3, 0);
-        PrePoMax.Application.ProjectLoads.AddCopy(third, args[2], "load-1", "force", "RIGHT", 1, 0, 0);
+        Mustelem.Application.ProjectBoundaries.AddCopy(args[1], first, "load-1", "left", "LEFT", 1, 0);
+        Mustelem.Application.ProjectBoundaries.AddCopy(first, second, "load-1", "transverse", "ALLNODES", 2, 0);
+        Mustelem.Application.ProjectBoundaries.SaveDirectionCopy(second, third, "load-1", "transverse", 3, 0);
+        Mustelem.Application.ProjectLoads.AddCopy(third, args[2], "load-1", "force", "RIGHT", 1, 0, 0);
     }
     finally { Directory.Delete(root, true); }
     return;
@@ -86,16 +86,16 @@ if (args.Length == 3 && args[0] == "--prepare-imported-tetra")
     try
     {
         string stage = Path.Combine(root, "1.pma");
-        PrePoMax.Application.ProjectNodeSets.AddCopy(args[1], stage, "LEFT", new[] { 1, 3, 4 });
+        Mustelem.Application.ProjectNodeSets.AddCopy(args[1], stage, "LEFT", new[] { 1, 3, 4 });
         string next = Path.Combine(root, "2.pma");
-        PrePoMax.Application.ProjectNodeSets.AddCopy(stage, next, "RIGHT", new[] { 2 });
+        Mustelem.Application.ProjectNodeSets.AddCopy(stage, next, "RIGHT", new[] { 2 });
         stage = Path.Combine(root, "3.pma");
-        PrePoMax.Application.ProjectBoundaries.AddCopy(next, stage, "load-1", "left", "LEFT", 1, 0);
+        Mustelem.Application.ProjectBoundaries.AddCopy(next, stage, "load-1", "left", "LEFT", 1, 0);
         next = Path.Combine(root, "4.pma");
-        PrePoMax.Application.ProjectBoundaries.AddCopy(stage, next, "load-1", "transverse", "ALLNODES", 2, 0);
+        Mustelem.Application.ProjectBoundaries.AddCopy(stage, next, "load-1", "transverse", "ALLNODES", 2, 0);
         stage = Path.Combine(root, "5.pma");
-        PrePoMax.Application.ProjectBoundaries.SaveDirectionCopy(next, stage, "load-1", "transverse", 3, 0);
-        PrePoMax.Application.ProjectLoads.AddCopy(stage, args[2], "load-1", "force", "RIGHT", 1, 0, 0);
+        Mustelem.Application.ProjectBoundaries.SaveDirectionCopy(next, stage, "load-1", "transverse", 3, 0);
+        Mustelem.Application.ProjectLoads.AddCopy(stage, args[2], "load-1", "force", "RIGHT", 1, 0, 0);
     }
     finally { Directory.Delete(root, true); }
     return;
@@ -103,19 +103,19 @@ if (args.Length == 3 && args[0] == "--prepare-imported-tetra")
 
 if (args is ["--stage-result-pilot", var pilotArchive, var pilotDirectory, var pilotStep, var pilotIncrement])
 {
-    PrePoMax.Application.BinaryResultIndex.StagePilot(pilotArchive, pilotDirectory, int.Parse(pilotStep), int.Parse(pilotIncrement));
+    Mustelem.Application.BinaryResultIndex.StagePilot(pilotArchive, pilotDirectory, int.Parse(pilotStep), int.Parse(pilotIncrement));
     return;
 }
 if (args is ["--result-pilot", var staged])
 {
-    PrePoMax.Application.BinaryResultIndex.RunPilot(staged);
+    Mustelem.Application.BinaryResultIndex.RunPilot(staged);
     return;
 }
 
 if (args.Length is 2 or 3 && args[0] == "--profile-result-session")
 {
     long budget = args.Length == 3 ? checked(long.Parse(args[2], CultureInfo.InvariantCulture) * 1024 * 1024)
-        : PrePoMax.Application.ProjectResultSession.DefaultRetentionBudgetBytes;
+        : Mustelem.Application.ProjectResultSession.DefaultRetentionBudgetBytes;
     ResultSessionProfile.Run(args[1], budget);
     return;
 }
@@ -125,7 +125,7 @@ if (args.Length == 2 && args[0] is "--write-result-project" or "--write-binary-r
     var model = new StaticModelWorkflow(2).Model;
     var path = Path.Combine(AppContext.BaseDirectory, "fixtures/archive-cube.frd");
     if (args[0] == "--write-result-project")
-        PrePoMax.Persistence.StaticProjectArchive.Save(args[1], model, File.ReadAllBytes(path));
+        Mustelem.Persistence.StaticProjectArchive.Save(args[1], model, File.ReadAllBytes(path));
     else
     {
         var collection = new CaeResults.ResultsCollection();
@@ -135,8 +135,8 @@ if (args.Length == 2 && args[0] is "--write-result-project" or "--write-binary-r
         {
             using (var stream = File.Create(temporary))
                 CaeResults.ResultsCollection.WriteToFileStream(collection, stream, System.IO.Compression.CompressionLevel.Optimal);
-            var payload = PrePoMax.Persistence.ResultPayload.Create(2_005_001, ["Fixture results"], File.ReadAllBytes(temporary));
-            PrePoMax.Persistence.StaticProjectArchive.Save(args[1], model, binaryResults: payload);
+            var payload = Mustelem.Persistence.ResultPayload.Create(2_005_001, ["Fixture results"], File.ReadAllBytes(temporary));
+            Mustelem.Persistence.StaticProjectArchive.Save(args[1], model, binaryResults: payload);
         }
         finally { File.Delete(temporary); }
     }
@@ -156,11 +156,11 @@ if (args.SequenceEqual(new[] { "-i", "analysis" }))
 }
 if (args.Length == 4 && args[0] == "--attach-project-results")
 {
-    var model = PrePoMax.Persistence.StaticProjectArchive.Open(args[1]).Model;
+    var model = Mustelem.Persistence.StaticProjectArchive.Open(args[1]).Model;
     byte[] frd = File.ReadAllBytes(args[2]);
     byte[] dat = File.ReadAllBytes(args[3]);
-    PrePoMax.Persistence.StaticProjectArchive.Save(args[1], model, frd, dat);
-    var reopened = PrePoMax.Persistence.StaticProjectArchive.Open(args[1]);
+    Mustelem.Persistence.StaticProjectArchive.Save(args[1], model, frd, dat);
+    var reopened = Mustelem.Persistence.StaticProjectArchive.Open(args[1]);
     if (!reopened.Frd.SequenceEqual(frd) || !reopened.Dat.SequenceEqual(dat))
         throw new InvalidDataException("Project result round trip failed.");
     Console.WriteLine("PASS: editable project and native result payloads reopened: " + args[1]);

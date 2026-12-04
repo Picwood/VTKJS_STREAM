@@ -2,7 +2,7 @@
 """
 M14-T01 Integrated Whole-Project Cross-Host Qualification & Restore Suite:
   Exercises representative multi-subsystem golden projects end-to-end through the
-  authenticated hosted PrePoMax Web server, verifying:
+  authenticated hosted Mustelem Web server, verifying:
     1. Golden Project A (Solid 3D Full-Lifecycle + Analytical CalculiX + Derived History + Journal Round-Trip + Backup/Restore):
        - Import cube.inp -> author materials/parameters/amplitudes/static step/BC/load via HTTP & external Python pmx SDK (Bearer PAT)
        - Export CalculiX .inp -> solve with native CalculiX 2.21 -> verify analytical displacement U1 = 0.001 (rel_tol=1e-5, abs_tol=1e-10)
@@ -21,8 +21,8 @@ M14-T01 Integrated Whole-Project Cross-Host Qualification & Restore Suite:
        - Negative protection: truncated/corrupt .pma, invalid metadata, and cross-owner Bob->Alice probes all cleanly rejected (HTTP 400/404) without harming Alice's state
        - Open 120 MB MAG120-BENDING-BRAKE-V2.pma -> confirm 4,592,568 nodes, read-only edit lock (HTTP 409), indexed STRESS/MISES fields & scene publication
     5. Full Service Upgrade / Restart Durability + Separate Server Memory Accounting:
-       - Stop & restart PrePoMax.Web on the same durable data root -> confirm all golden projects, .pma backup restore, journals, automation runs, fatigue setups/jobs, plugins, and PATs survive intact
-       - Record server RSS & working-set metrics separately into JSON evidence output if PREPOMAX_M14_T01_OUT is set.
+       - Stop & restart Mustelem.Web on the same durable data root -> confirm all golden projects, .pma backup restore, journals, automation runs, fatigue setups/jobs, plugins, and PATs survive intact
+       - Record server RSS & working-set metrics separately into JSON evidence output if MUSTELEM_M14_T01_OUT is set.
 """
 import hashlib
 import importlib.util
@@ -47,7 +47,7 @@ CUBE_INP = REPO / "portable" / "tests" / "fixtures" / "calculix" / "cube.inp"
 CUBE_TWO_STEP_INP = REPO / "portable" / "tests" / "fixtures" / "calculix" / "cube-two-step.inp"
 COMPOSITE_INP = REPO / "scripts" / "fixtures" / "composite_shells.inp"
 BRAKE_PMA = REPO / "scripts" / "MAG120-BENDING-BRAKE-V2.pma"
-SDK_PATH = REPO / "portable" / "PrePoMax.Web" / "ExternalTools" / "PythonApi" / "prepomax_pmx_sdk.py"
+SDK_PATH = REPO / "portable" / "Mustelem.Web" / "ExternalTools" / "PythonApi" / "mustelem_pmx_sdk.py"
 CCX = Path("/usr/bin/ccx")
 PORT = 5255
 BASE = f"http://127.0.0.1:{PORT}"
@@ -150,26 +150,26 @@ class Client:
 
 
 def start_server(data_root: Path):
-    renderer_dll = REPO / "prototypes" / "VtkJsStreaming" / "src" / "PrePoMax.Render.Server" / "bin" / "Release" / "net8.0" / "PrePoMax.Render.Server.dll"
-    web_dll = REPO / "portable" / "PrePoMax.Web" / "bin" / "Release" / "net10.0" / "PrePoMax.Web.dll"
+    renderer_dll = REPO / "prototypes" / "VtkJsStreaming" / "src" / "Mustelem.Render.Server" / "bin" / "Release" / "net8.0" / "Mustelem.Render.Server.dll"
+    web_dll = REPO / "portable" / "Mustelem.Web" / "bin" / "Release" / "net10.0" / "Mustelem.Web.dll"
     dotnet_bin = shutil.which("dotnet") or "/usr/bin/dotnet"
     log_path = data_root / "server.log"
     env = os.environ.copy()
     env.update({
         "DOTNET_ROLL_FORWARD": "Major",
-        "PREPOMAX_WEB_PORT": str(PORT),
-        "PREPOMAX_WEB_DOTNET": dotnet_bin,
-        "PREPOMAX_WEB_RENDER_SERVER": str(renderer_dll),
-        "PREPOMAX_WEB_CLIENT_ROOT": str(REPO / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"),
-        "PREPOMAX_WEB_WORK_ROOT": str(data_root),
-        "PREPOMAX_WEB_REQUIRE_AUTH": "1",
-        "PREPOMAX_WEB_OPERATION_TIMEOUT_SECONDS": "180",
-        "PREPOMAX_WEB_CCX": str(CCX),
-        "PREPOMAX_CCX": str(CCX),
+        "MUSTELEM_WEB_PORT": str(PORT),
+        "MUSTELEM_WEB_DOTNET": dotnet_bin,
+        "MUSTELEM_WEB_RENDER_SERVER": str(renderer_dll),
+        "MUSTELEM_WEB_CLIENT_ROOT": str(REPO / "prototypes" / "VtkJsStreaming" / "src" / "client" / "dist"),
+        "MUSTELEM_WEB_WORK_ROOT": str(data_root),
+        "MUSTELEM_WEB_REQUIRE_AUTH": "1",
+        "MUSTELEM_WEB_OPERATION_TIMEOUT_SECONDS": "180",
+        "MUSTELEM_WEB_CCX": str(CCX),
+        "MUSTELEM_CCX": str(CCX),
     })
     fatlab_dir = REPO.parents[2] / "FATLAB"
     if (fatlab_dir / "fatigue_calc.m").exists():
-        env["PREPOMAX_FATLAB_DIR"] = str(fatlab_dir)
+        env["MUSTELEM_FATLAB_DIR"] = str(fatlab_dir)
     log_f = open(log_path, "ab")
     proc = subprocess.Popen([dotnet_bin, str(web_dll)], cwd=str(REPO), env=env, stdout=log_f, stderr=subprocess.STDOUT)
     deadline = time.time() + 30
@@ -225,7 +225,7 @@ def main():
         print(f"  [PASS] {msg}")
         checks += 1
 
-    data_root = Path(tempfile.mkdtemp(prefix="prepomax-m14-t01-"))
+    data_root = Path(tempfile.mkdtemp(prefix="mustelem-m14-t01-"))
     proc = None
     try:
         proc = start_server(data_root)
@@ -245,7 +245,7 @@ def main():
         bob.json("POST", "/api/auth/register", {"username": "bob_m14", "password": "Password123!"})
         bob.request("POST", "/api/workspace", headers={"If-Match": "0"}, expect_status=204)
 
-        spec = importlib.util.spec_from_file_location("prepomax_pmx_sdk", str(SDK_PATH))
+        spec = importlib.util.spec_from_file_location("mustelem_pmx_sdk", str(SDK_PATH))
         sdk_mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(sdk_mod)
 
@@ -601,7 +601,7 @@ print(f"ANALYTIC_U1={max_u1:.9f}")
         ok(len(after_tools) >= 25, "Restart durability: Bearer PAT & 25-tool MCP endpoint survived restart")
 
         metrics["checksPassed"] = checks
-        out_path = os.environ.get("PREPOMAX_M14_T01_OUT")
+        out_path = (os.environ.get("MUSTELEM_M14_T01_OUT") or os.environ.get("PREPOMAX_M14_T01_OUT"))
         if out_path:
             Path(out_path).parent.mkdir(parents=True, exist_ok=True)
             Path(out_path).write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
